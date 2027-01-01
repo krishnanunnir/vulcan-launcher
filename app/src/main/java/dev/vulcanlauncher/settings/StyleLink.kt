@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.home.REQ_PERMISSION
 import dev.vulcanlauncher.home.granted
@@ -117,14 +117,14 @@ fun readStyleLink(text: String): Map<String, String>? {
 
 internal fun SettingsActivity.copyStyleLink(url: String) {
     getSystemService(ClipboardManager::class.java)
-        .setPrimaryClip(ClipData.newPlainText(getString(R.string.share_style_link), url))
-    if (Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+        .setPrimaryClip(ClipData.newPlainText(getString(S.s.share_style_link), url))
+    if (Build.VERSION.SDK_INT < 33) toast(S.s.copied)
 }
 
 internal fun SettingsActivity.sendStyleLink(url: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-    runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_style_link))) }
-        .onFailure { toast(R.string.no_app_handles) }
+    runCatching { startActivity(Intent.createChooser(send, getString(S.s.share_style_link))) }
+        .onFailure { toast(S.s.no_app_handles) }
 }
 
 /**
@@ -139,7 +139,7 @@ internal fun SettingsActivity.reviewStyleLink(
 ) {
     val settings = readStyleLink(raw)
     if (settings == null) {
-        onInvalid(getString(R.string.apply_style_invalid))
+        onInvalid(getString(S.s.apply_style_invalid))
         return
     }
     onProceed()
@@ -148,18 +148,18 @@ internal fun SettingsActivity.reviewStyleLink(
         !cur.equals(value, ignoreCase = value.startsWith("#"))
     }
     if (changes.isEmpty()) {
-        toast(R.string.apply_style_no_changes)
+        toast(S.s.apply_style_no_changes)
         return
     }
     dialog()
-        .setTitle(R.string.apply_style_link)
+        .setTitle(S.s.apply_style_link)
         // Each change by name: a link from anyone can change the grid, orientation or gestures, not just colours.
         .setMessage(
-            resources.getQuantityString(R.plurals.apply_style_confirm, changes.size, changes.size) +
+            resources.getQuantityString(S.p.apply_style_confirm, changes.size, changes.size) +
                 "\n\n" +
                 changes.entries.joinToString("\n") { (k, v) ->
                     CUSTOM_COLOR_BY_KEY[k]?.let { (roleTitle, dark) ->
-                        val mode = getString(if (dark) R.string.night_dark_label else R.string.night_day_label)
+                        val mode = getString(if (dark) S.s.night_dark_label else S.s.night_day_label)
                         return@joinToString "${getString(roleTitle)} ($mode): $v"
                     }
                     LOOKS.first { it.key == k }
@@ -170,9 +170,9 @@ internal fun SettingsActivity.reviewStyleLink(
                                         val (logo, buttons) = searchIconsOf(v)
                                         val logoName =
                                             when (logo) {
-                                                "search" -> getString(R.string.search_logo_search)
-                                                "vulcan" -> getString(R.string.app_name)
-                                                else -> getString(R.string.none)
+                                                "search" -> getString(S.s.search_logo_search)
+                                                "vulcan" -> getString(S.s.app_name)
+                                                else -> getString(S.s.none)
                                             }
                                         val parts =
                                             ArrayList<String>().apply {
@@ -189,10 +189,10 @@ internal fun SettingsActivity.reviewStyleLink(
                         }
                 },
         )
-        .setPositiveButton(R.string.apply_style_apply) { _, _ ->
+        .setPositiveButton(S.s.apply_style_apply) { _, _ ->
             looks.applyStyle(changes)
             changed()
-            toast(R.string.apply_style_done)
+            toast(S.s.apply_style_done)
             val perms =
                 ArrayList<String>()
                     .apply {
@@ -209,11 +209,11 @@ internal fun SettingsActivity.reviewStyleLink(
                     !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)
             )
                 dialog()
-                    .setTitle(R.string.setup_needed)
-                    .setMessage(getString(R.string.hide_clock_help, packageName))
-                    .setPositiveButton(R.string.ok, null)
+                    .setTitle(S.s.setup_needed)
+                    .setMessage(getString(S.s.hide_clock_help, packageName))
+                    .setPositiveButton(S.s.ok, null)
                     .show()
         }
-        .setNegativeButton(R.string.cancel, null)
+        .setNegativeButton(S.s.cancel, null)
         .show()
 }

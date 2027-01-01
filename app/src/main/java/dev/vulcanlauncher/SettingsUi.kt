@@ -170,14 +170,14 @@ import org.json.JSONArray
 
 private val CATEGORY_INFO =
     mapOf(
-        HOME to ("home" to R.string.cat_home),
-        DRAWER to ("apps" to R.string.cat_drawer),
-        FOLDERS to ("folder" to R.string.cat_folders),
-        LOOK to ("palette" to R.string.cat_look),
-        BADGES to ("badge" to R.string.cat_badges),
-        GESTURES to ("gesture" to R.string.cat_gestures),
-        NOW to ("sun" to R.string.cat_now),
-        SEARCH_GROUP to ("search" to R.string.cat_search),
+        HOME to ("home" to S.s.cat_home),
+        DRAWER to ("apps" to S.s.cat_drawer),
+        FOLDERS to ("folder" to S.s.cat_folders),
+        LOOK to ("palette" to S.s.cat_look),
+        BADGES to ("badge" to S.s.cat_badges),
+        GESTURES to ("gesture" to S.s.cat_gestures),
+        NOW to ("sun" to S.s.cat_now),
+        SEARCH_GROUP to ("search" to S.s.cat_search),
     )
 
 // Launcher pages under settings home, beside the categories.
@@ -475,9 +475,9 @@ class SettingsActivity : VulcanActivity() {
         )
             return
         dialog()
-            .setMessage(R.string.permission_blocked)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.app_info) { _, _ ->
+            .setMessage(S.s.permission_blocked)
+            .setNegativeButton(S.s.cancel, null)
+            .setPositiveButton(S.s.app_info) { _, _ ->
                 runCatching {
                     startActivity(
                         Intent(
@@ -515,7 +515,7 @@ class SettingsActivity : VulcanActivity() {
     /** Every way one of Settings' hand-offs ends, once each. */
     private fun handedBack(handOff: HandOff, end: HandOffEnd, data: Intent?) {
         if (handOff.code == REQ_ACTION_SHORTCUT) return shortcutMade(end == HandOffEnd.DELIVERED, data, end)
-        if (end == HandOffEnd.FAILED) return toast(R.string.no_app_handles)
+        if (end == HandOffEnd.FAILED) return toast(S.s.no_app_handles)
         val uri = data?.data?.takeIf { end == HandOffEnd.DELIVERED } ?: return
         val h = home
         when (handOff.code) {
@@ -523,7 +523,7 @@ class SettingsActivity : VulcanActivity() {
                 val app = applicationContext
                 val s = store
                 val apps = h.repo.apps.values.toList()
-                val emptyMsg = getString(R.string.backup_empty)
+                val emptyMsg = getString(S.s.backup_empty)
                 backupIoWorker.execute {
                     val result = runCatching {
                         val bytes = s.export(apps).toByteArray()
@@ -538,16 +538,14 @@ class SettingsActivity : VulcanActivity() {
                     }
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
-                        result
-                            .onSuccess { toast(R.string.backup_saved) }
-                            .onFailure { toast(R.string.backup_failed, it.message) }
+                        result.onSuccess { toast(S.s.backup_saved) }.onFailure { toast(S.s.backup_failed, it.message) }
                     }
                 }
             }
             REQ_RESTORE -> confirmRestoreFile(uri)
             REQ_BACKUP_FOLDER ->
                 runCatching { store.setBackupFolder(uri) }
-                    .onFailure { toast(R.string.backup_folder_failed) }
+                    .onFailure { toast(S.s.backup_folder_failed) }
                     .onSuccess {
                         refresh()
                         // The copies go there now, so a folder that can't be written says so while the user is here.
@@ -559,9 +557,9 @@ class SettingsActivity : VulcanActivity() {
                                 // "Saved" only for copies really written; none means there was no backup to copy.
                                 toast(
                                     when {
-                                        copied == null -> R.string.backup_folder_failed
-                                        copied == 0 -> R.string.auto_backup_not_saved
-                                        else -> R.string.backup_folder_saved
+                                        copied == null -> S.s.backup_folder_failed
+                                        copied == 0 -> S.s.auto_backup_not_saved
+                                        else -> S.s.backup_folder_saved
                                     },
                                 )
                                 refresh()
@@ -649,16 +647,16 @@ fun SettingsActivity.showPage(
         text(
                 getString(
                     when (page) {
-                        "" -> R.string.settings
-                        COLORS -> R.string.custom_colors
-                        ICON_PACK_PAGE -> R.string.set_iconPack
-                        BACKUP -> R.string.backup_restore
-                        PERMISSIONS -> R.string.permissions
-                        CONTRIBUTORS_PAGE -> R.string.contributors
-                        SEARCH_ENGINES_PAGE -> R.string.search_engines_page
-                        SEARCH_ALIASES_PAGE -> R.string.search_aliases_page
-                        SEARCH_NOTES_PAGE -> R.string.search_notes_page
-                        SEARCH_COMMANDS_PAGE -> R.string.search_commands_page
+                        "" -> S.s.settings
+                        COLORS -> S.s.custom_colors
+                        ICON_PACK_PAGE -> S.s.set_iconPack
+                        BACKUP -> S.s.backup_restore
+                        PERMISSIONS -> S.s.permissions
+                        CONTRIBUTORS_PAGE -> S.s.contributors
+                        SEARCH_ENGINES_PAGE -> S.s.search_engines_page
+                        SEARCH_ALIASES_PAGE -> S.s.search_aliases_page
+                        SEARCH_NOTES_PAGE -> S.s.search_notes_page
+                        SEARCH_COMMANDS_PAGE -> S.s.search_commands_page
                         else -> GROUP_TITLES.getValue(page)
                     },
                 ),
@@ -674,7 +672,7 @@ fun SettingsActivity.showPage(
         EditText(this).apply {
             tag = "settingsSearch"
             visibility = View.GONE
-            hint = getString(R.string.settings_search)
+            hint = getString(S.s.settings_search)
             setSingleLine()
             textSize = 18f
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -700,7 +698,7 @@ fun SettingsActivity.showPage(
     }
     val ime = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
     val searchButton = field?.let { f ->
-        iconButton("search", getString(R.string.settings_search), m3.onSurface) { v ->
+        iconButton("search", getString(S.s.settings_search), m3.onSurface) { v ->
             v.visibility = View.GONE
             title.visibility = View.GONE
             f.visibility = View.VISIBLE
@@ -729,7 +727,7 @@ fun SettingsActivity.showPage(
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = (64 * dp).toInt() // not a fixed height: a large font scale would cut the title off
                     setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), 0)
-                    addView(iconButton("back", getString(R.string.back), m3.onSurface) { back.run() })
+                    addView(iconButton("back", getString(S.s.back), m3.onSurface) { back.run() })
                     addView(title, LinearLayout.LayoutParams(0, -2, 1f))
                     field?.let { addView(it, LinearLayout.LayoutParams(0, -1, 1f)) }
                     searchButton?.let { addView(it) }
@@ -848,7 +846,7 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                     .map { it.first }
             if (hits.isEmpty())
                 results.addView(
-                    text(getString(R.string.settings_no_match), 15f, m3.onSurfaceVariant).apply {
+                    text(getString(S.s.settings_no_match), 15f, m3.onSurfaceVariant).apply {
                         gravity = Gravity.CENTER
                         setPadding(0, (32 * dp).toInt(), 0, 0)
                     },
@@ -880,67 +878,67 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
         }
     panel(
         list,
-        getString(R.string.settings),
+        getString(S.s.settings),
         listOf(HOME, DRAWER, FOLDERS, LOOK, SEARCH_GROUP, GESTURES, NOW, BADGES).map(::category),
     )
     panel(
         list,
-        getString(R.string.panel_launcher),
+        getString(S.s.panel_launcher),
         listOf(
             listItem(
                 symbol("globe", m3.onPrimaryContainer),
-                getString(R.string.language),
-                L10n.currentLanguageTag(this)?.let(L10n::nativeLanguageName) ?: getString(R.string.language_system),
+                getString(S.s.language),
+                L10n.currentLanguageTag(this)?.let(L10n::nativeLanguageName) ?: getString(S.s.language_system),
                 tonalIcon = true,
             ) {
                 pickLanguage()
             },
             listItem(
                 symbol("archive", m3.onPrimaryContainer),
-                getString(R.string.backup_restore),
-                getString(R.string.backup_restore_info),
+                getString(S.s.backup_restore),
+                getString(S.s.backup_restore_info),
                 tonalIcon = true,
             ) {
                 showPage(BACKUP)
             },
             listItem(
                 symbol("shield", m3.onPrimaryContainer),
-                getString(R.string.permissions),
-                getString(R.string.permissions_info),
+                getString(S.s.permissions),
+                getString(S.s.permissions_info),
                 tonalIcon = true,
             ) {
                 showPage(PERMISSIONS)
             },
             listItem(
                 symbol("home", m3.onPrimaryContainer),
-                getString(R.string.default_home),
+                getString(S.s.default_home),
                 getString(
                     if (runCatching { home.launcherApps.hasShortcutHostPermission() }.getOrDefault(false))
-                        R.string.default_home_is
-                    else R.string.default_home_info,
+                        S.s.default_home_is
+                    else S.s.default_home_info,
                 ),
                 tonalIcon = true,
             ) {
                 runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-                    .onFailure { toast(R.string.no_app_handles) }
+                    .onFailure { toast(S.s.no_app_handles) }
             },
             listItem(
                 symbol("refresh", m3.onPrimaryContainer),
-                getString(R.string.restart),
-                getString(R.string.restart_info),
+                getString(S.s.restart),
+                getString(S.s.restart_info),
                 tonalIcon = true,
             ) {
                 restartHome(clearIconCache = true)
             },
             listItem(
                 symbol("person", m3.onPrimaryContainer),
-                getString(R.string.contributors),
-                getString(R.string.contrib_info),
+                getString(S.s.contributors),
+                getString(S.s.contrib_info),
                 tonalIcon = true,
             ) {
                 showPage(CONTRIBUTORS_PAGE)
             },
-            listItem(symbol("info", m3.onPrimaryContainer), getString(R.string.about), null, tonalIcon = true) {
+            listItem(symbol("info", m3.onPrimaryContainer), getString(S.s.about), null, tonalIcon = true) {
                 showAboutDialog()
             },
         ),
@@ -950,17 +948,17 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
 
 private fun SettingsActivity.showAboutDialog() {
     dialog()
-        .setTitle(R.string.app_name)
+        .setTitle(S.s.app_name)
         .setIcon(R.mipmap.ic_launcher)
-        .setMessage(R.string.about_text)
-        .setNeutralButton(R.string.privacy_policy) { _, _ -> showPrivacyPolicy() }
-        .setNegativeButton(R.string.copy_diagnostics) { _, _ ->
+        .setMessage(S.s.about_text)
+        .setNeutralButton(S.s.privacy_policy) { _, _ -> showPrivacyPolicy() }
+        .setNegativeButton(S.s.copy_diagnostics) { _, _ ->
             val text = CrashLog.deviceDiagnostics(this)
             getSystemService(android.content.ClipboardManager::class.java)
                 .setPrimaryClip(android.content.ClipData.newPlainText("Vulcan diagnostics", text))
-            if (android.os.Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+            if (android.os.Build.VERSION.SDK_INT < 33) toast(S.s.copied)
         }
-        .setPositiveButton(R.string.ok, null)
+        .setPositiveButton(S.s.ok, null)
         .show()
 }
 
@@ -970,8 +968,8 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
         val hay = "$title $subtitle $extraKeywords".lowercase()
         out += SettingsActivity.SearchEntry(title, subtitle, title.lowercase(), hay, open)
     }
-    val iconPack = Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf(""))
-    val nightIconPack = Choice(LOOK, "nightIconPack", R.string.set_nightIconPack, "", listOf(""))
+    val iconPack = Choice(LOOK, "iconPack", S.s.set_iconPack, "", listOf(""))
+    val nightIconPack = Choice(LOOK, "nightIconPack", S.s.set_nightIconPack, "", listOf(""))
     for (c in listOf(iconPack, nightIconPack) + LOOKS + PAGE_CHOICES) {
         if (c.group !in GROUP_TITLES || !shows(c)) continue
         val title = getString(c.title)
@@ -981,42 +979,42 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
         val optionNames = c.values.indices.joinToString(" ") { choiceName(c, it) }
         addEntry(title, sub, "$info $optionNames") { showPage(c.group, focus = c.key) }
     }
-    val launcher = getString(R.string.panel_launcher)
+    val launcher = getString(S.s.panel_launcher)
     val drawerTitle = getString(GROUP_TITLES.getValue(DRAWER))
     val lookTitle = getString(GROUP_TITLES.getValue(LOOK))
     val searchTitle = getString(GROUP_TITLES.getValue(SEARCH_GROUP))
     // Always index English "language" so a user who accidentally switched locales can find Language immediately.
-    addEntry(getString(R.string.language), launcher, "language locale") { pickLanguage() }
+    addEntry(getString(S.s.language), launcher, "language locale") { pickLanguage() }
     addEntry(
-        getString(R.string.backup_restore),
+        getString(S.s.backup_restore),
         launcher,
-        "${getString(R.string.backup_restore_info)} ${getString(R.string.import_launcher_backup)} backup import export restore",
+        "${getString(S.s.backup_restore_info)} ${getString(S.s.import_launcher_backup)} backup import export restore",
     ) {
         showPage(BACKUP)
     }
-    addEntry(getString(R.string.permissions), launcher, getString(R.string.permissions_info)) { showPage(PERMISSIONS) }
-    addEntry(getString(R.string.group_tabs), drawerTitle, getString(R.string.cat_drawer)) { showPage(TABS_GROUP) }
-    addEntry(getString(R.string.group_drawer_folders), drawerTitle, getString(R.string.cat_drawer)) {
+    addEntry(getString(S.s.permissions), launcher, getString(S.s.permissions_info)) { showPage(PERMISSIONS) }
+    addEntry(getString(S.s.group_tabs), drawerTitle, getString(S.s.cat_drawer)) { showPage(TABS_GROUP) }
+    addEntry(getString(S.s.group_drawer_folders), drawerTitle, getString(S.s.cat_drawer)) {
         showPage(DRAWER_FOLDERS)
     }
-    addEntry(getString(R.string.hidden_apps), drawerTitle, getString(R.string.hidden_apps_info)) { hideAppsMenu() }
-    addEntry(getString(R.string.custom_colors), lookTitle, getString(R.string.cat_look)) { showPage(COLORS) }
-    addEntry(getString(R.string.search_engines_page), searchTitle, getString(R.string.search_engines_page_info)) {
+    addEntry(getString(S.s.hidden_apps), drawerTitle, getString(S.s.hidden_apps_info)) { hideAppsMenu() }
+    addEntry(getString(S.s.custom_colors), lookTitle, getString(S.s.cat_look)) { showPage(COLORS) }
+    addEntry(getString(S.s.search_engines_page), searchTitle, getString(S.s.search_engines_page_info)) {
         showPage(SEARCH_ENGINES_PAGE)
     }
-    addEntry(getString(R.string.search_aliases_page), searchTitle, getString(R.string.search_aliases_page_info)) {
+    addEntry(getString(S.s.search_aliases_page), searchTitle, getString(S.s.search_aliases_page_info)) {
         showPage(SEARCH_ALIASES_PAGE)
     }
-    addEntry(getString(R.string.search_notes_page), searchTitle, getString(R.string.search_notes_page_info)) {
+    addEntry(getString(S.s.search_notes_page), searchTitle, getString(S.s.search_notes_page_info)) {
         showPage(SEARCH_NOTES_PAGE)
     }
-    addEntry(getString(R.string.search_commands_page), searchTitle, getString(R.string.search_commands_page_info)) {
+    addEntry(getString(S.s.search_commands_page), searchTitle, getString(S.s.search_commands_page_info)) {
         showPage(SEARCH_COMMANDS_PAGE)
     }
-    addEntry(getString(R.string.contributors), launcher, getString(R.string.contrib_info)) {
+    addEntry(getString(S.s.contributors), launcher, getString(S.s.contrib_info)) {
         showPage(CONTRIBUTORS_PAGE)
     }
-    addEntry(getString(R.string.about), launcher, "version diagnostics crash log") { showAboutDialog() }
+    addEntry(getString(S.s.about), launcher, "version diagnostics crash log") { showAboutDialog() }
     return out
 }
 
@@ -1024,9 +1022,9 @@ private fun SettingsActivity.pickLanguage() {
     val tags = L10n.availableLanguages(resources)
     val current = L10n.currentLanguageTag(this)
     val selected = if (current == null) 0 else (L10n.matchLanguageIndex(current, tags) + 1).coerceAtLeast(0)
-    val labels = (listOf(getString(R.string.language_system)) + tags.map(L10n::nativeLanguageName)).toTypedArray()
+    val labels = (listOf(getString(S.s.language_system)) + tags.map(L10n::nativeLanguageName)).toTypedArray()
     sheet()
-        .setTitle(R.string.language)
+        .setTitle(S.s.language)
         .setSingleChoiceItems(labels, selected) { d, which ->
             d.dismiss()
             val next = if (which == 0) null else tags[which - 1]
@@ -1098,14 +1096,14 @@ private fun SettingsActivity.nameplate() =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(
-                    text(getString(R.string.app_name), 34f).apply {
+                    text(getString(S.s.app_name), 34f).apply {
                         typeface =
                             android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
                         letterSpacing = -0.02f
                     },
                 )
                 addView(
-                    legend(getString(R.string.version, versionName), 11f, m3.onSurfaceVariant).apply {
+                    legend(getString(S.s.version, versionName), 11f, m3.onSurfaceVariant).apply {
                         setPadding(0, (6 * dp).toInt(), 0, 0)
                     },
                 )
@@ -1144,7 +1142,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
         sheet()
             .setTitle(c.title)
             .setSingleChoiceItems(names.toTypedArray(), checked, onPick)
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(S.s.cancel, null)
             .show()
     }
     fun pick(c: Choice) =
@@ -1164,14 +1162,14 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 ) {
                     sheetToggle(
                         getString(c.title),
-                        getString(R.string.dock_off_unused),
+                        getString(S.s.dock_off_unused),
                         checked = looks[c] == "on",
                         enabled = false,
                     ) {}
                 } else if (c.key == "dockInfinite" && looks.dockPages < 2) {
                     sheetToggle(
                         getString(c.title),
-                        getString(R.string.dock_infinite_single_page),
+                        getString(S.s.dock_infinite_single_page),
                         checked = looks[c] == "on",
                         enabled = false,
                     ) {}
@@ -1213,8 +1211,8 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "@dock" ->
                 listItem(
                     symbol("dock", m3.onPrimaryContainer),
-                    getString(R.string.group_dock),
-                    getString(R.string.cat_dock),
+                    getString(S.s.group_dock),
+                    getString(S.s.cat_dock),
                     pageArrow(),
                     tonalIcon = true,
                 ) {
@@ -1257,8 +1255,8 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "@hidden" ->
                 listItem(
                     symbol("hide", m3.onPrimaryContainer),
-                    getString(R.string.hidden_apps),
-                    getString(R.string.hidden_apps_info),
+                    getString(S.s.hidden_apps),
+                    getString(S.s.hidden_apps_info),
                     tonalIcon = true,
                 ) {
                     hideAppsMenu()
@@ -1320,9 +1318,9 @@ internal fun SettingsActivity.valueName(c: Choice) =
         c.action -> actionName(looks[c], home.repo::appLabel)
         // Under the Appliance look, "system" on a housing-coloured part draws in the housing colour.
         m3.housing && looks[c] == "system" && c.key in listOf("dockColor", "searchColor", "folderColor") ->
-            getString(R.string.housing_follows_theme)
+            getString(S.s.housing_follows_theme)
         c.isSchedule -> scheduleName(valueOf(c)) ?: valueOf(c)
-        else -> valueOf(c).let { v -> choiceValueName(c, v).ifEmpty { getString(R.string.none) } }
+        else -> valueOf(c).let { v -> choiceValueName(c, v).ifEmpty { getString(S.s.none) } }
     }
 
 /**
@@ -1356,9 +1354,9 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
     when {
         c.key == "hideClock" && value != "off" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS) ->
             dialog()
-                .setTitle(R.string.setup_needed)
-                .setMessage(getString(R.string.hide_clock_help, packageName))
-                .setPositiveButton(R.string.ok, null)
+                .setTitle(S.s.setup_needed)
+                .setMessage(getString(S.s.hide_clock_help, packageName))
+                .setPositiveButton(S.s.ok, null)
                 .show()
         perm != null && !granted(perm) -> requestPermissionsSafely(arrayOf(perm), REQ_PERMISSION)
     }
@@ -1372,17 +1370,17 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
  */
 /** What a restore left out or changed ([Store.RestoreResult]), and the apps its icons wait for. */
 fun VulcanActivity.toastRestored(result: Store.RestoreResult) {
-    if (result.rejected.isNotEmpty()) toast(R.string.skipped_settings, result.rejected.joinToString())
+    if (result.rejected.isNotEmpty()) toast(S.s.skipped_settings, result.rejected.joinToString())
     result.dropped.size.let { n ->
-        if (n > 0) toast(resources.getQuantityString(R.plurals.restore_dropped, n, n, result.dropped.joinToString()))
+        if (n > 0) toast(resources.getQuantityString(S.p.restore_dropped, n, n, result.dropped.joinToString()))
     }
-    result.repaired.size.let { n -> if (n > 0) toast(resources.getQuantityString(R.plurals.restore_repaired, n, n)) }
+    result.repaired.size.let { n -> if (n > 0) toast(resources.getQuantityString(S.p.restore_repaired, n, n)) }
     if (result.replacedLayout) toastMissing()
 }
 
 fun VulcanActivity.toastMissing() {
     val n = missingApps(store.load(looks.sub).items, home.repo::uninstalled)
-    if (n > 0) toast(resources.getQuantityString(R.plurals.restore_missing, n, n))
+    if (n > 0) toast(resources.getQuantityString(S.p.restore_missing, n, n))
 }
 
 /**
@@ -1410,10 +1408,10 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
                 pendingBackup = name to fileName
                 var restoring = false
                 dialog()
-                    .setTitle(R.string.restore_from_file)
+                    .setTitle(S.s.restore_from_file)
                     .setMessage(name)
-                    .setNegativeButton(R.string.cancel, null)
-                    .setPositiveButton(R.string.restore) { _, _ ->
+                    .setNegativeButton(S.s.cancel, null)
+                    .setPositiveButton(S.s.restore) { _, _ ->
                         restoring = true
                         pendingBackup = null
                         restoreBackup(uri, ::restartHome, onDone = { EntryActivity.deleteAsync(app, fileName) })
@@ -1442,7 +1440,7 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
 /** Restores a backup or applies an older style file off the UI thread, then [restart] rebuilds home. */
 fun VulcanActivity.restoreBackup(uri: android.net.Uri, restart: () -> Unit, onDone: (() -> Unit)? = null) {
     val app = applicationContext
-    val tooLarge = getString(R.string.backup_too_large)
+    val tooLarge = getString(S.s.backup_too_large)
     val s = store
     val h = home
     val settings = this as? SettingsActivity
@@ -1478,7 +1476,7 @@ fun VulcanActivity.restoreBackup(uri: android.net.Uri, restart: () -> Unit, onDo
                                 it.recreate()
                             }
                 }
-                .onFailure { if (live) toast(R.string.restore_failed, it.message) }
+                .onFailure { if (live) toast(S.s.restore_failed, it.message) }
         }
     }
 }
@@ -1502,24 +1500,24 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
     val pages = (layout.items.filter { !isDock(it.page) }.maxOfOrNull { it.page } ?: 0) + 1
     val held =
         listOfNotNull(
-            home.count { !it.folder }.takeIf { it > 0 }?.let { count(R.plurals.review_apps, it, it) },
-            home.count { it.folder }.takeIf { it > 0 }?.let { count(R.plurals.review_folders, it, it) },
-            pages.takeIf { it > 1 && home.isNotEmpty() }?.let { count(R.plurals.review_pages, it, it) },
+            home.count { !it.folder }.takeIf { it > 0 }?.let { count(S.p.review_apps, it, it) },
+            home.count { it.folder }.takeIf { it > 0 }?.let { count(S.p.review_folders, it, it) },
+            pages.takeIf { it > 1 && home.isNotEmpty() }?.let { count(S.p.review_pages, it, it) },
         )
     val cols = s["cols"]?.toIntOrNull()
     val rows = s["rows"]?.toIntOrNull()
     val drawer = backup.drawer
     val drawerParts =
         listOfNotNull(
-            s["drawerCols"]?.toIntOrNull()?.let { n -> count(R.plurals.review_columns, n, n) },
+            s["drawerCols"]?.toIntOrNull()?.let { n -> count(S.p.review_columns, n, n) },
             drawer.groups
                 .count { it.type == GroupType.TAB }
                 .takeIf { it > 0 }
-                ?.let { n -> count(R.plurals.review_tabs, n, n) },
+                ?.let { n -> count(S.p.review_tabs, n, n) },
             drawer.groups
                 .count { it.type == GroupType.FOLDER }
                 .takeIf { it > 0 }
-                ?.let { n -> count(R.plurals.review_folders, n, n) },
+                ?.let { n -> count(S.p.review_folders, n, n) },
         )
     val gestures = s.keys.count { it in GESTURE_KEYS || it == "homeButton" }
     // The Settings sections whose values the import changes (T3-18); gestures have their own row.
@@ -1529,7 +1527,7 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             .map { LOOKS_BY_KEY.getValue(it).group }
             .toSet()
     val changedSections = GROUP_TITLES.filterKeys { it in changed && it != GESTURES }.values.map(::getString).distinct()
-    fun onOffName(v: String) = getString(if (v == "on") R.string.on else R.string.off)
+    fun onOffName(v: String) = getString(if (v == "on") S.s.on else S.s.off)
     val dockOff = s["dock"] == "off"
     val comes =
         listOfNotNull(
@@ -1537,131 +1535,129 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                 .takeIf { it.isNotEmpty() }
                 ?.let {
                     ReviewRow(
-                        getString(R.string.review_row_home),
-                        getString(R.string.review_where, it.joinToString(", ")) +
+                        getString(S.s.review_row_home),
+                        getString(S.s.review_where, it.joinToString(", ")) +
                             (s["defaultPage"]
                                 ?.toIntOrNull()
                                 ?.takeIf { it > 0 }
-                                ?.let { getString(R.string.review_grid_start, it + 1) } ?: ""),
+                                ?.let { getString(S.s.review_grid_start, it + 1) } ?: ""),
                     )
                 },
-            if (dockOff) ReviewRow(getString(R.string.group_dock), getString(R.string.off))
+            if (dockOff) ReviewRow(getString(S.s.group_dock), getString(S.s.off))
             else
                 dock.size
                     .takeIf { it > 0 }
                     ?.let { n ->
                         ReviewRow(
-                            getString(R.string.group_dock),
-                            if (dockPages > 1) count(R.plurals.review_icons_pages, n, n, dockPages)
-                            else count(R.plurals.review_icons, n, n),
+                            getString(S.s.group_dock),
+                            if (dockPages > 1) count(S.p.review_icons_pages, n, n, dockPages)
+                            else count(S.p.review_icons, n, n),
                         )
                     },
             layout.widgets
                 .takeIf { it > 0 }
                 ?.let { n ->
                     ReviewRow(
-                        getString(R.string.review_row_widgets),
-                        getString(R.string.review_widgets_later, n),
+                        getString(S.s.review_row_widgets),
+                        getString(S.s.review_widgets_later, n),
                         signal = true,
                     )
                 },
             if (cols == null || rows == null) null
             else
                 ReviewRow(
-                    getString(R.string.sheet_tab_grid),
-                    getString(R.string.review_grid, cols, rows) +
-                        (if (layout.subgrid) getString(R.string.review_grid_half) else ""),
+                    getString(S.s.sheet_tab_grid),
+                    getString(S.s.review_grid, cols, rows) +
+                        (if (layout.subgrid) getString(S.s.review_grid_half) else ""),
                 ),
             drawerParts
                 .takeIf { it.isNotEmpty() }
-                ?.let { ReviewRow(getString(R.string.review_row_drawer), it.joinToString(", ")) },
+                ?.let { ReviewRow(getString(S.s.review_row_drawer), it.joinToString(", ")) },
             drawer.hidden.size
                 .takeIf { it > 0 }
-                ?.let { n -> ReviewRow(getString(R.string.hidden_apps), count(R.plurals.review_apps, n, n)) },
+                ?.let { n -> ReviewRow(getString(S.s.hidden_apps), count(S.p.review_apps, n, n)) },
             drawer.labels.size
                 .takeIf { it > 0 }
-                ?.let { n -> ReviewRow(getString(R.string.review_row_renamed), count(R.plurals.review_apps, n, n)) },
+                ?.let { n -> ReviewRow(getString(S.s.review_row_renamed), count(S.p.review_apps, n, n)) },
             drawer.icons.size
                 .takeIf { it > 0 }
-                ?.let { n -> ReviewRow(getString(R.string.review_row_icons), count(R.plurals.review_apps, n, n)) },
+                ?.let { n -> ReviewRow(getString(S.s.review_row_icons), count(S.p.review_apps, n, n)) },
             listOfNotNull(
-                    s["labels"]?.let { getString(R.string.review_labels_home, onOffName(it)) },
+                    s["labels"]?.let { getString(S.s.review_labels_home, onOffName(it)) },
                     s["dockLabels"]?.let {
-                        getString(R.string.review_labels_dock, onOffName(if (it == "off") it else "on"))
+                        getString(S.s.review_labels_dock, onOffName(if (it == "off") it else "on"))
                     },
                 )
                 .takeIf { it.isNotEmpty() }
-                ?.let { ReviewRow(getString(R.string.set_labels), it.joinToString(", ")) },
+                ?.let { ReviewRow(getString(S.s.set_labels), it.joinToString(", ")) },
             s["folderCols"]?.toIntOrNull()?.let { n ->
-                ReviewRow(getString(R.string.group_folders), count(R.plurals.review_columns, n, n))
+                ReviewRow(getString(S.s.group_folders), count(S.p.review_columns, n, n))
             },
             gestures
                 .takeIf { it > 0 }
-                ?.let { n -> ReviewRow(getString(R.string.sec_gestures), count(R.plurals.review_gestures, n, n)) },
+                ?.let { n -> ReviewRow(getString(S.s.sec_gestures), count(S.p.review_gestures, n, n)) },
             changedSections
                 .takeIf { it.isNotEmpty() }
-                ?.let { ReviewRow(getString(R.string.review_row_settings), it.joinToString(", ")) },
+                ?.let { ReviewRow(getString(S.s.review_row_settings), it.joinToString(", ")) },
             s["iconPack"]?.let { pkg ->
                 ReviewRow(
-                    getString(R.string.set_iconPack),
+                    getString(S.s.set_iconPack),
                     iconPacks(this).firstOrNull { it.first == pkg }?.second ?: pkg,
                 )
             },
             s["shape"]
                 ?.let { v ->
                     SHAPES.indexOf(v).takeIf { it >= 0 }?.let { getString(SHAPE_NAMES[it]) }
-                        ?: getString(R.string.shape_custom).takeIf { customCorners(v) != null }
+                        ?: getString(S.s.shape_custom).takeIf { customCorners(v) != null }
                 }
-                ?.let { ReviewRow(getString(R.string.set_shape), it) },
+                ?.let { ReviewRow(getString(S.s.set_shape), it) },
             NIGHT_MODES.indexOf(s["nightMode"])
                 .takeIf { it >= 0 }
-                ?.let { ReviewRow(getString(R.string.set_nightMode), getString(NIGHT_MODE_NAMES[it])) },
+                ?.let { ReviewRow(getString(S.s.set_nightMode), getString(NIGHT_MODE_NAMES[it])) },
         )
     val stays =
         listOfNotNull(
             layout.skipped
                 .takeIf { it > 0 }
                 ?.let { n ->
-                    ReviewRow(count(R.plurals.review_items_count, n, n), getString(R.string.review_only_in, name))
+                    ReviewRow(count(S.p.review_items_count, n, n), getString(S.s.review_only_in, name))
                 },
             layout.missing
                 .takeIf { it > 0 }
-                ?.let { n -> ReviewRow(count(R.plurals.review_apps, n, n), getString(R.string.review_not_installed)) },
+                ?.let { n -> ReviewRow(count(S.p.review_apps, n, n), getString(S.s.review_not_installed)) },
             layout.missingWidgets
                 .takeIf { it > 0 }
                 ?.let { n ->
-                    ReviewRow(count(R.plurals.review_widgets, n, n), getString(R.string.review_widget_unavailable))
+                    ReviewRow(count(S.p.review_widgets, n, n), getString(S.s.review_widget_unavailable))
                 },
             layout.shortcuts
                 .takeIf { it > 0 }
                 ?.let { n ->
-                    ReviewRow(count(R.plurals.review_shortcuts, n, n), getString(R.string.review_shortcut_kind))
+                    ReviewRow(count(S.p.review_shortcuts, n, n), getString(S.s.review_shortcut_kind))
                 },
             backup.gesturesLeft
                 .takeIf { it > 0 }
                 ?.let { n ->
-                    ReviewRow(count(R.plurals.review_gestures, n, n), getString(R.string.review_only_in, name))
+                    ReviewRow(count(S.p.review_gestures, n, n), getString(S.s.review_only_in, name))
                 },
             layout.noRoom
                 .takeIf { it > 0 }
-                ?.let { n -> ReviewRow(count(R.plurals.review_items_count, n, n), getString(R.string.review_no_room)) },
-            if (backup.wallpaper) ReviewRow(getString(R.string.wallpaper), getString(R.string.review_wallpaper))
-            else null,
+                ?.let { n -> ReviewRow(count(S.p.review_items_count, n, n), getString(S.s.review_no_room)) },
+            if (backup.wallpaper) ReviewRow(getString(S.s.wallpaper), getString(S.s.review_wallpaper)) else null,
             if (backup.settingsLeft)
-                ReviewRow(getString(R.string.review_row_settings_left), getString(R.string.review_only_in, name))
+                ReviewRow(getString(S.s.review_row_settings_left), getString(S.s.review_only_in, name))
             else null,
         )
     return ImportNote(
         when {
-            backup.damaged -> getString(R.string.review_damaged)
-            backup.newer -> getString(R.string.review_newer, name)
+            backup.damaged -> getString(S.s.review_damaged)
+            backup.newer -> getString(S.s.review_newer, name)
             else -> null
         },
         comes,
         stays,
         getString(
-            if (changed.isNotEmpty() || "iconPack" in s || "nightMode" in s) R.string.review_kept_rest
-            else R.string.review_kept,
+            if (changed.isNotEmpty() || "iconPack" in s || "nightMode" in s) S.s.review_kept_rest else S.s.review_kept,
         ),
     )
 }
@@ -1712,8 +1708,8 @@ fun VulcanActivity.applyImport(
     }
     saved.exceptionOrNull()?.let {
         toast(
-            R.string.import_failed,
-            (it as? NotSavedException)?.let { getString(R.string.restore_not_saved) } ?: it.message,
+            S.s.import_failed,
+            (it as? NotSavedException)?.let { getString(S.s.restore_not_saved) } ?: it.message,
         )
         return false
     }
@@ -1748,12 +1744,12 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
         info: Int,
         on: Boolean,
         action: String,
-        onText: Int = R.string.perm_allowed,
-        offText: Int = R.string.perm_allow,
+        onText: Int = S.s.perm_allowed,
+        offText: Int = S.s.perm_allow,
     ): View {
         val open: () -> Unit = {
             if (action == Settings.ACTION_ACCESSIBILITY_SETTINGS && !on) requestActionAccess()
-            else runCatching { startActivity(Intent(action)) }.onFailure { toast(R.string.no_app_handles) }
+            else runCatching { startActivity(Intent(action)) }.onFailure { toast(S.s.no_app_handles) }
         }
         // Granted: a quiet check and a word. Not granted: the one button on the row.
         val state =
@@ -1783,36 +1779,36 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
         }
     }
     list.addView(
-        text(getString(R.string.perm_intro), 14f, m3.onSurfaceVariant).apply {
+        text(getString(S.s.perm_intro), 14f, m3.onSurfaceVariant).apply {
             setPadding((32 * dp).toInt(), (8 * dp).toInt(), (32 * dp).toInt(), 0)
         },
     )
     panel(
         list,
-        getString(R.string.perm_count, grantedCount, 3),
+        getString(S.s.perm_count, grantedCount, 3),
         listOf(
             permRow(
                 "notifications",
-                R.string.perm_notifications,
-                R.string.perm_notifications_info,
+                S.s.perm_notifications,
+                S.s.perm_notifications_info,
                 badgeGranted,
                 Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
             ),
             permRow(
                 "lock",
-                R.string.perm_accessibility,
-                R.string.perm_accessibility_info,
+                S.s.perm_accessibility,
+                S.s.perm_accessibility_info,
                 ActionService.instance != null,
                 Settings.ACTION_ACCESSIBILITY_SETTINGS,
             ),
             permRow(
                 "home",
-                R.string.perm_default,
-                R.string.perm_default_info,
+                S.s.perm_default,
+                S.s.perm_default_info,
                 isHome,
                 Settings.ACTION_HOME_SETTINGS,
-                R.string.perm_is_default,
-                R.string.perm_set_default,
+                S.s.perm_is_default,
+                S.s.perm_set_default,
             ),
         ),
     )

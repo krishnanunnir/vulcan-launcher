@@ -21,7 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.Choice
@@ -176,14 +176,14 @@ fun SettingsActivity.stepperRow(
             background = if (m3.housing) well(12 * dp) else rounded(m3.well, 12 * dp)
             val p = (3 * dp).roundToInt()
             setPadding(p, p, p, p)
-            addView(btn("−", getString(R.string.stepper_decrease, title), enabled && value > min, -1))
+            addView(btn("−", getString(S.s.stepper_decrease, title), enabled && value > min, -1))
             addView(
                 valView,
                 LinearLayout.LayoutParams(-2, -2).apply {
                     setMargins((6 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
                 },
             )
-            addView(btn("+", getString(R.string.stepper_increase, title), enabled && value < max, 1))
+            addView(btn("+", getString(S.s.stepper_increase, title), enabled && value < max, 1))
         }
     return listItem(null, title, summary, trailing = pill, onClick = null)
 }
@@ -260,7 +260,7 @@ fun SettingsActivity.segmentedControl(
 
 /** An icon size slider's value: "Same as home · 64 dp" for "home", else its size. */
 fun SettingsActivity.sizeName(c: Choice, i: Int): String =
-    if (c.values[i] == "home") getString(R.string.same_as_home_dp, looks.int("iconSize")) else choiceName(c, i)
+    if (c.values[i] == "home") getString(S.s.same_as_home_dp, looks.int("iconSize")) else choiceName(c, i)
 
 /** Pattern #04 wrapped as a panel row with title, 2–3 item segmented bar, and optional helper [summary] below. */
 fun SettingsActivity.segmentedRow(
@@ -859,9 +859,9 @@ fun SettingsActivity.sameAsHomeSlider(
     val modes = listOfNotNull(offIdx.takeIf { it >= 0 }, homeIdx, -1)
     val names =
         listOfNotNull(
-            if (offIdx >= 0) getString(R.string.off) else null,
-            getString(R.string.labelSize_home),
-            getString(R.string.size_own),
+            if (offIdx >= 0) getString(S.s.off) else null,
+            getString(S.s.labelSize_home),
+            getString(S.s.size_own),
         )
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     fun build() {
@@ -888,7 +888,7 @@ fun SettingsActivity.sameAsHomeSlider(
                     own.lastIndex,
                     own.indexOf(idx).coerceAtLeast(0),
                     note = note,
-                    label = getString(R.string.size_own),
+                    label = getString(S.s.size_own),
                 ) { i, valView ->
                     idx = own[i]
                     lastOwn = idx
@@ -976,10 +976,10 @@ fun SettingsActivity.colorLinkRow(
     val summary =
         when {
             !enabled && disabledSummary != null -> disabledSummary
-            currentValue == "window" -> getString(R.string.folderIconColor_window)
-            currentValue == "system" && c.key == "indicatorColor" -> getString(R.string.indicatorColor_labels)
+            currentValue == "window" -> getString(S.s.folderIconColor_window)
+            currentValue == "system" && c.key == "indicatorColor" -> getString(S.s.indicatorColor_labels)
             currentValue == "system" ->
-                if (m3.housing) getString(R.string.color_follows_theme) else getString(R.string.color_system)
+                if (m3.housing) getString(S.s.color_follows_theme) else getString(S.s.color_system)
             else -> {
                 val idx = c.values.indexOf(currentValue)
                 if (idx >= 0) choiceName(c, idx) else currentValue
@@ -1084,10 +1084,10 @@ fun SettingsActivity.compositeSheet(
         }
     val builder = sheet().setTitle(title).setView(scroller)
     if (staged) {
-        builder.setNegativeButton(R.string.cancel, null)
-        builder.setPositiveButton(R.string.ok) { _, _ -> onApply?.invoke() }
+        builder.setNegativeButton(S.s.cancel, null)
+        builder.setPositiveButton(S.s.ok) { _, _ -> onApply?.invoke() }
     } else {
-        builder.setPositiveButton(R.string.done, null)
+        builder.setPositiveButton(S.s.done, null)
     }
     return builder.show()
 }

@@ -23,7 +23,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.open
@@ -89,15 +89,15 @@ import kotlin.math.roundToInt
 
 /** Category header grouping for rich search rows. */
 internal enum class HitCategory(val titleRes: Int) {
-    ENGINE(R.string.search_cat_engine),
-    COMMAND(R.string.search_commands_page),
-    SHORTCUT(R.string.search_scope_shortcuts),
-    NOTE(R.string.search_cat_notes),
-    BOOKMARK(R.string.search_scope_bookmarks),
-    CALENDAR(R.string.search_cat_calendar),
-    FOLDER(R.string.search_cat_folders),
-    SETTING(R.string.search_cat_settings),
-    VULCAN_SETTING(R.string.search_cat_vulcan),
+    ENGINE(S.s.search_cat_engine),
+    COMMAND(S.s.search_commands_page),
+    SHORTCUT(S.s.search_scope_shortcuts),
+    NOTE(S.s.search_cat_notes),
+    BOOKMARK(S.s.search_scope_bookmarks),
+    CALENDAR(S.s.search_cat_calendar),
+    FOLDER(S.s.search_cat_folders),
+    SETTING(S.s.search_cat_settings),
+    VULCAN_SETTING(S.s.search_cat_vulcan),
 }
 
 internal data class HitAction(val label: String, val symbol: String? = null, val run: () -> Unit)
@@ -160,137 +160,137 @@ private class SettingTarget(
 /** Curated Android settings pages searchable by localized title, English synonyms, and user nicknames. */
 private val SETTINGS_PAGES: List<SettingTarget> =
     listOf(
-        SettingTarget(R.string.page_wifi, Settings.ACTION_WIFI_SETTINGS, listOf("wlan", "internet", "wireless")),
+        SettingTarget(S.s.page_wifi, Settings.ACTION_WIFI_SETTINGS, listOf("wlan", "internet", "wireless")),
         SettingTarget(
-            R.string.page_bluetooth,
+            S.s.page_bluetooth,
             Settings.ACTION_BLUETOOTH_SETTINGS,
             listOf("bt", "pair", "headphones", "earbuds"),
         ),
         SettingTarget(
-            R.string.page_network,
+            S.s.page_network,
             Settings.ACTION_WIRELESS_SETTINGS,
             listOf("mobile", "cellular", "sim", "hotspot", "tethering"),
         ),
-        SettingTarget(R.string.page_data_usage, Settings.ACTION_DATA_USAGE_SETTINGS, listOf("mobile data", "sim"), 28),
-        SettingTarget(R.string.page_vpn, Settings.ACTION_VPN_SETTINGS, listOf("proxy", "tunnel")),
-        SettingTarget(R.string.page_nfc, Settings.ACTION_NFC_SETTINGS, listOf("tap to pay", "contactless")),
-        SettingTarget(R.string.page_airplane, Settings.ACTION_AIRPLANE_MODE_SETTINGS, listOf("flight")),
-        SettingTarget(R.string.page_cast, Settings.ACTION_CAST_SETTINGS, listOf("mirror", "chromecast", "tv")),
+        SettingTarget(S.s.page_data_usage, Settings.ACTION_DATA_USAGE_SETTINGS, listOf("mobile data", "sim"), 28),
+        SettingTarget(S.s.page_vpn, Settings.ACTION_VPN_SETTINGS, listOf("proxy", "tunnel")),
+        SettingTarget(S.s.page_nfc, Settings.ACTION_NFC_SETTINGS, listOf("tap to pay", "contactless")),
+        SettingTarget(S.s.page_airplane, Settings.ACTION_AIRPLANE_MODE_SETTINGS, listOf("flight")),
+        SettingTarget(S.s.page_cast, Settings.ACTION_CAST_SETTINGS, listOf("mirror", "chromecast", "tv")),
         SettingTarget(
-            R.string.page_display,
+            S.s.page_display,
             Settings.ACTION_DISPLAY_SETTINGS,
             listOf("brightness", "screen", "dark mode", "font size", "refresh rate", "timeout"),
         ),
-        SettingTarget(R.string.page_night_light, Settings.ACTION_NIGHT_DISPLAY_SETTINGS, listOf("blue light", "warm")),
+        SettingTarget(S.s.page_night_light, Settings.ACTION_NIGHT_DISPLAY_SETTINGS, listOf("blue light", "warm")),
         SettingTarget(
-            R.string.page_sound,
+            S.s.page_sound,
             Settings.ACTION_SOUND_SETTINGS,
             listOf("volume", "ringtone", "haptics", "vibrate", "audio"),
         ),
         SettingTarget(
-            R.string.page_dnd,
+            S.s.page_dnd,
             Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS,
             listOf("dnd", "silent", "mute", "quiet"),
         ),
         SettingTarget(
-            R.string.page_notifications,
+            S.s.page_notifications,
             if (Build.VERSION.SDK_INT >= 31) Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS
             else Settings.ACTION_SETTINGS,
             listOf("alerts", "app notifications"),
         ),
         SettingTarget(
-            R.string.page_notification_history,
+            S.s.page_notification_history,
             "android.settings.NOTIFICATION_HISTORY",
             listOf("past notifications", "missed"),
             30,
         ),
-        SettingTarget(R.string.page_battery, Intent.ACTION_POWER_USAGE_SUMMARY, listOf("power", "charging", "saver")),
+        SettingTarget(S.s.page_battery, Intent.ACTION_POWER_USAGE_SUMMARY, listOf("power", "charging", "saver")),
         SettingTarget(
-            R.string.page_battery_opt,
+            S.s.page_battery_opt,
             Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
             listOf("background", "sleep", "unrestricted"),
         ),
         SettingTarget(
-            R.string.page_storage,
+            S.s.page_storage,
             Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
             listOf("space", "disk", "memory"),
         ),
-        SettingTarget(R.string.page_apps, Settings.ACTION_APPLICATION_SETTINGS, listOf("manage apps", "uninstall")),
+        SettingTarget(S.s.page_apps, Settings.ACTION_APPLICATION_SETTINGS, listOf("manage apps", "uninstall")),
         SettingTarget(
-            R.string.page_default_apps,
+            S.s.page_default_apps,
             Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
             listOf("browser", "dialer", "sms"),
         ),
-        SettingTarget(R.string.page_home_app, Settings.ACTION_HOME_SETTINGS, listOf("launcher", "default launcher")),
-        SettingTarget(R.string.page_assistant, Settings.ACTION_VOICE_INPUT_SETTINGS, listOf("voice", "speech")),
-        SettingTarget(R.string.page_location, Settings.ACTION_LOCATION_SOURCE_SETTINGS, listOf("gps")),
+        SettingTarget(S.s.page_home_app, Settings.ACTION_HOME_SETTINGS, listOf("launcher", "default launcher")),
+        SettingTarget(S.s.page_assistant, Settings.ACTION_VOICE_INPUT_SETTINGS, listOf("voice", "speech")),
+        SettingTarget(S.s.page_location, Settings.ACTION_LOCATION_SOURCE_SETTINGS, listOf("gps")),
         SettingTarget(
-            R.string.page_privacy,
+            S.s.page_privacy,
             Settings.ACTION_PRIVACY_SETTINGS,
             listOf("permissions", "camera", "mic"),
             29,
         ),
         SettingTarget(
-            R.string.page_security,
+            S.s.page_security,
             Settings.ACTION_SECURITY_SETTINGS,
             listOf("lock screen", "pin", "password", "screen lock"),
         ),
         SettingTarget(
-            R.string.page_biometrics,
+            S.s.page_biometrics,
             Settings.ACTION_BIOMETRIC_ENROLL,
             listOf("fingerprint", "face unlock"),
             30,
         ),
         SettingTarget(
-            R.string.page_accounts,
+            S.s.page_accounts,
             Settings.ACTION_SYNC_SETTINGS,
             listOf("sync", "google account", "autofill"),
         ),
         SettingTarget(
-            R.string.page_accessibility,
+            S.s.page_accessibility,
             Settings.ACTION_ACCESSIBILITY_SETTINGS,
             listOf("talkback", "captions", "magnification", "font"),
         ),
-        SettingTarget(R.string.page_language, Settings.ACTION_LOCALE_SETTINGS, listOf("languages", "locale")),
+        SettingTarget(S.s.page_language, Settings.ACTION_LOCALE_SETTINGS, listOf("languages", "locale")),
         SettingTarget(
-            R.string.page_keyboard,
+            S.s.page_keyboard,
             Settings.ACTION_INPUT_METHOD_SETTINGS,
             listOf("ime", "typing", "gboard", "spell"),
         ),
-        SettingTarget(R.string.page_date, Settings.ACTION_DATE_SETTINGS, listOf("clock", "timezone", "24 hour")),
+        SettingTarget(S.s.page_date, Settings.ACTION_DATE_SETTINGS, listOf("clock", "timezone", "24 hour")),
         SettingTarget(
-            R.string.page_system_update,
+            S.s.page_system_update,
             "android.settings.SYSTEM_UPDATE_SETTINGS",
             listOf("ota", "android update", "patch"),
         ),
-        SettingTarget(R.string.page_printing, Settings.ACTION_PRINT_SETTINGS, listOf("printer")),
+        SettingTarget(S.s.page_printing, Settings.ACTION_PRINT_SETTINGS, listOf("printer")),
         SettingTarget(
-            R.string.page_usage_access,
+            S.s.page_usage_access,
             Settings.ACTION_USAGE_ACCESS_SETTINGS,
             listOf("screen time", "digital wellbeing"),
         ),
         SettingTarget(
-            R.string.page_overlay,
+            S.s.page_overlay,
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             listOf("draw over", "floating"),
         ),
         SettingTarget(
-            R.string.page_unknown_apps,
+            S.s.page_unknown_apps,
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
             listOf("sideload", "apk", "install"),
         ),
         SettingTarget(
-            R.string.page_developer,
+            S.s.page_developer,
             Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
             listOf("adb", "usb debugging", "dev", "animator"),
         ),
         SettingTarget(
-            R.string.page_about,
+            S.s.page_about,
             Settings.ACTION_DEVICE_INFO_SETTINGS,
             listOf("model", "android version", "build number", "imei"),
         ),
         SettingTarget(
-            R.string.set_searchSettings,
+            S.s.set_searchSettings,
             Settings.ACTION_SETTINGS,
             listOf("system settings", "preferences"),
         ),
@@ -385,7 +385,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     /** Copies [text] to the system clipboard; Android 13+ confirms copies natively. */
     fun copyText(text: String) {
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))
-        if (Build.VERSION.SDK_INT < 33) a.toast(R.string.copied)
+        if (Build.VERSION.SDK_INT < 33) a.toast(S.s.copied)
     }
 
     /** Records an opened query or result in opt-in local search history when enabled in [SearchConfig]. */
@@ -618,7 +618,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             val actions = ArrayList<ContactAction>()
             if (phones.isNotEmpty()) {
                 actions +=
-                    ContactAction(a.getString(R.string.search_action_call), symbol = "phone") {
+                    ContactAction(a.getString(S.s.search_action_call), symbol = "phone") {
                         pickPhoneOrRun(phones) { num ->
                             val tel = num.filter { it.isDigit() || it == '+' }
                             recordOpened("contact", lookupUri.toString(), name)
@@ -626,7 +626,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                         }
                     }
                 actions +=
-                    ContactAction(a.getString(R.string.search_action_sms), symbol = "message") {
+                    ContactAction(a.getString(S.s.search_action_sms), symbol = "message") {
                         pickPhoneOrRun(phones) { num ->
                             val tel = num.filter { it.isDigit() || it == '+' }
                             recordOpened("contact", lookupUri.toString(), name)
@@ -637,7 +637,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             val waDataId = mimes["vnd.android.cursor.item/vnd.com.whatsapp.profile"]
             if (whatsappInstalled && (waDataId != null || phones.isNotEmpty())) {
                 actions +=
-                    ContactAction(a.getString(R.string.search_action_whatsapp), badge = "WA") {
+                    ContactAction(a.getString(S.s.search_action_whatsapp), badge = "WA") {
                         recordOpened("contact", lookupUri.toString(), name)
                         if (waDataId != null) {
                             openContactMime(waDataId, "vnd.android.cursor.item/vnd.com.whatsapp.profile", name)
@@ -649,7 +649,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             val tgDataId = mimes["vnd.android.cursor.item/vnd.org.telegram.messenger.android.profile"]
             if (telegramInstalled && tgDataId != null) {
                 actions +=
-                    ContactAction(a.getString(R.string.search_action_telegram), badge = "TG") {
+                    ContactAction(a.getString(S.s.search_action_telegram), badge = "TG") {
                         recordOpened("contact", lookupUri.toString(), name)
                         openContactMime(
                             tgDataId,
@@ -661,7 +661,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             val sgDataId = mimes["vnd.android.cursor.item/vnd.org.thoughtcrime.securesms.contact"]
             if (signalInstalled && sgDataId != null) {
                 actions +=
-                    ContactAction(a.getString(R.string.search_action_signal), badge = "SG") {
+                    ContactAction(a.getString(S.s.search_action_signal), badge = "SG") {
                         recordOpened("contact", lookupUri.toString(), name)
                         openContactMime(
                             sgDataId,
@@ -679,7 +679,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                         "vnd.android.cursor.item/vnd.google.android.apps.meetings.call"
                     else "vnd.android.cursor.item/vnd.google.android.apps.tachyon.phone"
                 actions +=
-                    ContactAction(a.getString(R.string.search_action_meet), badge = "Mt") {
+                    ContactAction(a.getString(S.s.search_action_meet), badge = "Mt") {
                         recordOpened("contact", lookupUri.toString(), name)
                         openContactMime(meetDataId, meetMime, name)
                     }
@@ -706,9 +706,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             return
         }
         a.sheet()
-            .setTitle(R.string.search_choose_number)
+            .setTitle(S.s.search_choose_number)
             .setItems(phones.toTypedArray()) { _, i -> action(phones[i]) }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(S.s.cancel, null)
             .show()
     }
 
@@ -723,7 +723,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val pkg = WHATSAPP_PKGS.firstOrNull(::isInstalled)
         val uri = Uri.parse("https://api.whatsapp.com/send?phone=$digits")
         val intent = Intent(Intent.ACTION_VIEW, uri).apply { if (pkg != null) setPackage(pkg) }
-        startSafe(intent, a.getString(R.string.search_action_whatsapp))
+        startSafe(intent, a.getString(S.s.search_action_whatsapp))
     }
 
     /**
@@ -833,7 +833,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     fun targetedEngineHit(parsed: ParsedQuery): List<RichHit.Row> {
         val eng = parsed.engine ?: return emptyList()
         if (parsed.query.isEmpty()) return emptyList()
-        val label = a.getString(R.string.search_engine_for, eng.name, parsed.query)
+        val label = a.getString(S.s.search_engine_for, eng.name, parsed.query)
         // Say "Open in browser" only where a tap really goes there; where it opens the engine's app, the globe does.
         val url = engineSearchUrl(eng, parsed.query)
         val inApp =
@@ -844,14 +844,14 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             RichHit.Row(
                 category = HitCategory.ENGINE,
                 title = label,
-                subtitle = if (inApp) "" else a.getString(R.string.search_open_browser),
+                subtitle = if (inApp) "" else a.getString(S.s.search_open_browser),
                 symbol = eng.symbol,
                 onClick = { launchEngine(eng, parsed.query, forceBrowser = false) },
                 onLongClick = { launchEngine(eng, parsed.query, forceBrowser = true) },
                 trailingAction =
                     if (!inApp) null
                     else
-                        HitAction(a.getString(R.string.search_open_browser), symbol = "globe") {
+                        HitAction(a.getString(S.s.search_open_browser), symbol = "globe") {
                             launchEngine(eng, parsed.query, forceBrowser = true)
                         },
             ),
@@ -874,10 +874,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = "${wc.city} · ${wc.timeText}",
                     detail = wc.detail,
-                    badge = a.getString(R.string.search_scope_clock),
+                    badge = a.getString(S.s.search_scope_clock),
                     symbol = "clock",
-                    primaryAction =
-                        HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(wc.timeText) },
+                    primaryAction = HitAction(a.getString(S.s.search_action_copy), "copy") { copyText(wc.timeText) },
                 ),
             )
         }
@@ -890,14 +889,13 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = col.hex,
                     detail = "${col.rgbText} · ${col.hslText}",
-                    badge = a.getString(R.string.tab_color),
+                    badge = a.getString(S.s.tab_color),
                     swatchColor = col.argb,
-                    primaryAction =
-                        HitAction(a.getString(R.string.search_action_copy_hex), "copy") { copyText(col.hex) },
+                    primaryAction = HitAction(a.getString(S.s.search_action_copy_hex), "copy") { copyText(col.hex) },
                     secondaryActions =
                         listOf(
-                            HitAction(a.getString(R.string.search_action_copy_rgb)) { copyText(col.rgbText) },
-                            HitAction(a.getString(R.string.search_action_copy_hsl)) { copyText(col.hslText) },
+                            HitAction(a.getString(S.s.search_action_copy_rgb)) { copyText(col.rgbText) },
+                            HitAction(a.getString(S.s.search_action_copy_hsl)) { copyText(col.hslText) },
                         ),
                 ),
             )
@@ -911,11 +909,10 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = rhs,
                     detail = eq,
-                    badge = a.getString(R.string.search_badge_convert),
+                    badge = a.getString(S.s.search_badge_convert),
                     symbol = "refresh",
-                    primaryAction =
-                        HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(resultOnly) },
-                    secondaryActions = listOf(HitAction(a.getString(R.string.search_action_copy_eq)) { copyText(eq) }),
+                    primaryAction = HitAction(a.getString(S.s.search_action_copy), "copy") { copyText(resultOnly) },
+                    secondaryActions = listOf(HitAction(a.getString(S.s.search_action_copy_eq)) { copyText(eq) }),
                 ),
             )
         }
@@ -926,10 +923,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = dc.headline,
                     detail = dc.detail,
-                    badge = a.getString(R.string.search_badge_date),
+                    badge = a.getString(S.s.search_badge_date),
                     symbol = "calendar",
-                    primaryAction =
-                        HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(dc.copyValue) },
+                    primaryAction = HitAction(a.getString(S.s.search_action_copy), "copy") { copyText(dc.copyValue) },
                 ),
             )
         }
@@ -939,21 +935,21 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             val tel = n.filter { it.isDigit() || it == '+' }
             val extra = ArrayList<HitAction>()
             extra +=
-                HitAction(a.getString(R.string.search_action_sms), "message") {
+                HitAction(a.getString(S.s.search_action_sms), "message") {
                     startSafe(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$tel")), n)
                 }
             if (hasWhatsApp()) {
-                extra += HitAction(a.getString(R.string.search_action_whatsapp)) { openWhatsAppNumber(n) }
+                extra += HitAction(a.getString(S.s.search_action_whatsapp)) { openWhatsAppNumber(n) }
             }
-            extra += HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(n) }
+            extra += HitAction(a.getString(S.s.search_action_copy), "copy") { copyText(n) }
             return listOf(
                 RichHit.Answer(
                     headline = n,
-                    detail = a.getString(R.string.search_call, n),
-                    badge = a.getString(R.string.search_badge_phone),
+                    detail = a.getString(S.s.search_call, n),
+                    badge = a.getString(S.s.search_badge_phone),
                     symbol = "phone",
                     primaryAction =
-                        HitAction(a.getString(R.string.search_action_call), "phone") {
+                        HitAction(a.getString(S.s.search_action_call), "phone") {
                             startSafe(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")), n)
                         },
                     secondaryActions = extra,
@@ -968,15 +964,15 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = host,
                     detail = url,
-                    badge = a.getString(R.string.search_badge_link),
+                    badge = a.getString(S.s.search_badge_link),
                     symbol = "link",
                     primaryAction =
-                        HitAction(a.getString(R.string.search_action_open), "globe") {
+                        HitAction(a.getString(S.s.search_action_open), "globe") {
                             startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(url)), host)
                         },
                     secondaryActions =
                         listOf(
-                            HitAction(a.getString(R.string.search_action_save_bookmark), "bookmark") {
+                            HitAction(a.getString(S.s.search_action_save_bookmark), "bookmark") {
                                 val existing = a.store.bookmarks()
                                 if (existing.none { it.url.equals(url, ignoreCase = true) }) {
                                     val bm =
@@ -988,10 +984,10 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                                         )
                                     a.store.saveBookmarks(listOf(bm) + existing)
                                 }
-                                a.toast(R.string.search_bookmark_saved)
+                                a.toast(S.s.search_bookmark_saved)
                                 onMutate()
                             },
-                            HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(url) },
+                            HitAction(a.getString(S.s.search_action_copy), "copy") { copyText(url) },
                         ),
                 ),
             )
@@ -1004,8 +1000,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = "= $t",
                     detail = q.trim(),
-                    badge = a.getString(R.string.search_badge_calc),
-                    primaryAction = HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(t) },
+                    badge = a.getString(S.s.search_badge_calc),
+                    primaryAction = HitAction(a.getString(S.s.search_action_copy), "copy") { copyText(t) },
                 ),
             )
         }
@@ -1017,12 +1013,12 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 val formatted = DateUtils.formatElapsedTime(cmd.seconds.toLong())
                 listOf(
                     RichHit.Answer(
-                        headline = a.getString(R.string.search_timer, formatted),
+                        headline = a.getString(S.s.search_timer, formatted),
                         detail = q.trim(),
-                        badge = a.getString(R.string.search_badge_timer),
+                        badge = a.getString(S.s.search_badge_timer),
                         symbol = "clock",
                         primaryAction =
-                            HitAction(a.getString(R.string.search_action_start_timer), "clock") {
+                            HitAction(a.getString(S.s.search_action_start_timer), "clock") {
                                 runCatching {
                                     a.startActivity(
                                         Intent(AlarmClock.ACTION_SET_TIMER)
@@ -1030,7 +1026,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                     )
                                 }
-                                    .onFailure { a.toast(R.string.no_clock_app) }
+                                    .onFailure { a.toast(S.s.no_clock_app) }
                             },
                     ),
                 )
@@ -1048,12 +1044,12 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                         )
                 listOf(
                     RichHit.Answer(
-                        headline = a.getString(R.string.search_alarm, formatted),
+                        headline = a.getString(S.s.search_alarm, formatted),
                         detail = q.trim(),
-                        badge = a.getString(R.string.search_badge_alarm),
+                        badge = a.getString(S.s.search_badge_alarm),
                         symbol = "clock",
                         primaryAction =
-                            HitAction(a.getString(R.string.search_action_set_alarm), "clock") {
+                            HitAction(a.getString(S.s.search_action_set_alarm), "clock") {
                                 runCatching {
                                     a.startActivity(
                                         Intent(AlarmClock.ACTION_SET_ALARM)
@@ -1062,7 +1058,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                     )
                                 }
-                                    .onFailure { a.toast(R.string.no_clock_app) }
+                                    .onFailure { a.toast(S.s.no_clock_app) }
                             },
                     ),
                 )
@@ -1087,7 +1083,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                     RichHit.Row(
                         category = HitCategory.FOLDER,
                         title = g.name,
-                        subtitle = a.getString(R.string.group_drawer_folders),
+                        subtitle = a.getString(S.s.group_drawer_folders),
                         symbol = "folder",
                         onClick = { onOpenFolder(g) },
                     )
@@ -1095,8 +1091,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 out +=
                     RichHit.Row(
                         category = HitCategory.FOLDER,
-                        title = a.getString(R.string.search_tab, g.name),
-                        subtitle = a.getString(R.string.group_tabs),
+                        title = a.getString(S.s.search_tab, g.name),
+                        subtitle = a.getString(S.s.group_tabs),
                         symbol = "tabs",
                         onClick = { onOpenTab(g.name) },
                     )
@@ -1107,7 +1103,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Row(
                     category = HitCategory.FOLDER,
                     title = f.label,
-                    subtitle = a.getString(R.string.group_home),
+                    subtitle = a.getString(S.s.group_home),
                     symbol = "folder",
                     onClick = {
                         if (isDock(f.page)) {
@@ -1159,13 +1155,13 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 val uriStr =
                     validateCommandTarget(CommandKind.URI, resolveCommandUri(cmd.target, argument))
                         ?: run {
-                            a.toast(R.string.cant_open, cmd.name)
+                            a.toast(S.s.cant_open, cmd.name)
                             return
                         }
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 // Refuse URIs that resolve back into Vulcan's own package, matching #295's security boundary.
                 if (intent.resolveActivity(a.packageManager)?.packageName == a.packageName) {
-                    a.toast(R.string.cant_open, cmd.name)
+                    a.toast(S.s.cant_open, cmd.name)
                     return
                 }
                 recordOpened("command", uriStr, cmd.name)
@@ -1175,7 +1171,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 val (pkg, cls) =
                     parseActivityTarget(cmd.target, a.packageName)
                         ?: run {
-                            a.toast(R.string.cant_open_activity)
+                            a.toast(S.s.cant_open_activity)
                             return
                         }
                 recordOpened("command", cmd.target, cmd.name)
@@ -1190,11 +1186,11 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     private fun commandMenu(anchor: View, cmd: SearchCommand, onMutate: () -> Unit) {
         val entries =
             listOf(
-                Triple("settings", a.getString(R.string.edit)) {
+                Triple("settings", a.getString(S.s.edit)) {
                     a.drawerOrNull?.closeOnStop = true
                     a.showSettings(dev.vulcanlauncher.settings.SEARCH_COMMANDS_PAGE)
                 },
-                Triple("delete", a.getString(R.string.remove)) {
+                Triple("delete", a.getString(S.s.remove)) {
                     a.store.saveSearchCommands(a.store.searchCommands().filterNot { it.id == cmd.id })
                     onMutate()
                 },
@@ -1236,7 +1232,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             out +=
                 RichHit.Row(
                     category = HitCategory.BOOKMARK,
-                    title = a.getString(R.string.search_bookmark_new),
+                    title = a.getString(S.s.search_bookmark_new),
                     symbol = "add",
                     onClick = { showBookmarkEditor(null, q, onMutate) },
                 )
@@ -1262,13 +1258,13 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             out +=
                 RichHit.Row(
                     category = HitCategory.NOTE,
-                    title = a.getString(R.string.search_note_quick_save, q),
-                    subtitle = a.getString(R.string.search_badge_note),
+                    title = a.getString(S.s.search_note_quick_save, q),
+                    subtitle = a.getString(S.s.search_badge_note),
                     symbol = "add",
                     onClick = {
                         val note = NoteItem("note_${System.currentTimeMillis()}", "", q, System.currentTimeMillis())
                         a.store.saveNotes(listOf(note) + a.store.notes())
-                        a.toast(R.string.search_note_saved)
+                        a.toast(S.s.search_note_saved)
                         onMutate()
                     },
                 )
@@ -1278,7 +1274,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             out +=
                 RichHit.Row(
                     category = HitCategory.NOTE,
-                    title = note.headline.ifBlank { a.getString(R.string.search_badge_note) },
+                    title = note.headline.ifBlank { a.getString(S.s.search_badge_note) },
                     subtitle = note.preview,
                     symbol = "note",
                     onClick = {
@@ -1286,15 +1282,14 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                         showNoteEditor(note, onMutate)
                     },
                     onLongClick = { v -> noteMenu(v, note, onMutate) },
-                    trailingAction =
-                        HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(copyContent) },
+                    trailingAction = HitAction(a.getString(S.s.search_action_copy), "copy") { copyText(copyContent) },
                 )
         }
         if (browse && q.isEmpty()) {
             out +=
                 RichHit.Row(
                     category = HitCategory.NOTE,
-                    title = a.getString(R.string.search_note_new),
+                    title = a.getString(S.s.search_note_new),
                     symbol = "add",
                     onClick = { showNoteEditor(null, onMutate) },
                 )
@@ -1311,9 +1306,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                         act()
                     },
                 )
-            row("copy", a.getString(R.string.search_copy_url)) { copyText(bm.url) }
-            row("edit", a.getString(R.string.search_edit)) { showBookmarkEditor(bm, "", onMutate) }
-            row("delete", a.getString(R.string.remove)) {
+            row("copy", a.getString(S.s.search_copy_url)) { copyText(bm.url) }
+            row("edit", a.getString(S.s.search_edit)) { showBookmarkEditor(bm, "", onMutate) }
+            row("delete", a.getString(S.s.remove)) {
                 a.store.saveBookmarks(a.store.bookmarks().filterNot { it.id == bm.id })
                 onMutate()
             }
@@ -1329,11 +1324,11 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                         act()
                     },
                 )
-            row("copy", a.getString(R.string.search_action_copy)) {
+            row("copy", a.getString(S.s.search_action_copy)) {
                 copyText(if (note.body.isNotBlank()) note.body else note.title)
             }
-            row("edit", a.getString(R.string.search_edit)) { showNoteEditor(note, onMutate) }
-            row("delete", a.getString(R.string.remove)) {
+            row("edit", a.getString(S.s.search_edit)) { showNoteEditor(note, onMutate) }
+            row("delete", a.getString(S.s.remove)) {
                 a.store.saveNotes(a.store.notes().filterNot { it.id == note.id })
                 onMutate()
             }
@@ -1343,12 +1338,12 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     fun showBookmarkEditor(existing: BookmarkItem?, prefill: String = "", onSaved: () -> Unit) {
         val pad = (24 * a.dp).roundToInt()
         val gap = (12 * a.dp).roundToInt()
-        val titleField = a.field(existing?.title.orEmpty(), a.getString(R.string.search_bookmark_title_hint))
+        val titleField = a.field(existing?.title.orEmpty(), a.getString(S.s.search_bookmark_title_hint))
         val urlField =
-            a.field(existing?.url ?: prefill, a.getString(R.string.search_bookmark_url_hint)).apply {
+            a.field(existing?.url ?: prefill, a.getString(S.s.search_bookmark_url_hint)).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             }
-        val folderField = a.field(existing?.folder.orEmpty(), a.getString(R.string.search_bookmark_folder_hint))
+        val folderField = a.field(existing?.folder.orEmpty(), a.getString(S.s.search_bookmark_folder_hint))
         val box =
             LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1359,15 +1354,15 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             }
         val d =
             a.sheet()
-                .setTitle(if (existing == null) R.string.search_bookmark_new else R.string.search_edit)
+                .setTitle(if (existing == null) S.s.search_bookmark_new else S.s.search_edit)
                 .setView(ScrollView(a).apply { addView(box) })
-                .setPositiveButton(R.string.save, null)
-                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(S.s.save, null)
+                .setNegativeButton(S.s.cancel, null)
                 .show()
         d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val url = normalizeUrlInput(urlField.text.toString())
             if (url == null) {
-                a.toast(R.string.open_website_invalid)
+                a.toast(S.s.open_website_invalid)
                 return@setOnClickListener
             }
             val title = titleField.text.toString().trim().ifEmpty { urlLabel(url) }
@@ -1390,11 +1385,11 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     fun showNoteEditor(existing: NoteItem?, onSaved: () -> Unit) {
         val pad = (24 * a.dp).roundToInt()
         val gap = (12 * a.dp).roundToInt()
-        val titleField = a.field(existing?.title.orEmpty(), a.getString(R.string.search_note_title_hint))
+        val titleField = a.field(existing?.title.orEmpty(), a.getString(S.s.search_note_title_hint))
         val bodyField =
             EditText(a).apply {
                 setText(existing?.body.orEmpty())
-                hint = a.getString(R.string.search_note_body_hint)
+                hint = a.getString(S.s.search_note_body_hint)
                 inputType =
                     InputType.TYPE_CLASS_TEXT or
                         InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -1418,9 +1413,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             }
         val b =
             a.sheet()
-                .setTitle(if (existing == null) R.string.search_note_new else R.string.search_badge_note)
+                .setTitle(if (existing == null) S.s.search_note_new else S.s.search_badge_note)
                 .setView(ScrollView(a).apply { addView(box) })
-                .setPositiveButton(R.string.save) { _, _ ->
+                .setPositiveButton(S.s.save) { _, _ ->
                     val title = titleField.text.toString().trim()
                     val body = bodyField.text.toString().trim()
                     if (title.isEmpty() && body.isEmpty()) return@setPositiveButton
@@ -1435,9 +1430,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                     a.store.saveNotes(listOf(item) + list)
                     onSaved()
                 }
-                .setNegativeButton(R.string.cancel, null)
+                .setNegativeButton(S.s.cancel, null)
         if (existing != null) {
-            b.setNeutralButton(R.string.remove) { _, _ ->
+            b.setNeutralButton(S.s.remove) { _, _ ->
                 a.store.saveNotes(a.store.notes().filterNot { it.id == existing.id })
                 onSaved()
             }
@@ -1523,8 +1518,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         lazy(LazyThreadSafetyMode.NONE) {
             (LOOKS +
                     PAGE_CHOICES +
-                    Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")) +
-                    Choice(LOOK, "nightIconPack", R.string.set_nightIconPack, "", listOf("")))
+                    Choice(LOOK, "iconPack", S.s.set_iconPack, "", listOf("")) +
+                    Choice(LOOK, "nightIconPack", S.s.set_nightIconPack, "", listOf("")))
                 .filter {
                     it.group in GROUP_TITLES && (it.key != "hideClock" || Build.VERSION.SDK_INT < 37)
                 }
@@ -1682,7 +1677,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
 
     private fun startSafe(intent: Intent, label: String) {
         runCatching { a.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { a.toast(R.string.cant_open, label) }
+            .onFailure { a.toast(S.s.cant_open, label) }
     }
 
     private fun photo(uri: String?) = uri?.let { p ->

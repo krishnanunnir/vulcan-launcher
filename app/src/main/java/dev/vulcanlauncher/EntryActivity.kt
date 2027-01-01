@@ -111,7 +111,7 @@ class EntryActivity : Activity() {
         when (intent.action) {
             Intent.ACTION_APPLICATION_PREFERENCES -> openSettings(applicationContext, "", null)
             HOME_SETTINGS -> {
-                if (!startFirst(*homeSettingsIntents())) toast(getString(R.string.no_app_handles))
+                if (!startFirst(*homeSettingsIntents())) toast(getString(S.s.no_app_handles))
                 finish()
             }
             OPEN_SEARCH,
@@ -153,13 +153,13 @@ class EntryActivity : Activity() {
                 authority.isNullOrEmpty() ||
                 packageManager.resolveContentProvider(authority, 0)?.packageName == packageName
         ) {
-            toast(getString(R.string.not_vulcan_backup))
+            toast(getString(S.s.not_vulcan_backup))
             return finish()
         }
         // ponytail: nothing shows while a slow app (a cloud drive) sends the file, and a rotation meanwhile drops it;
         // a small progress dialog would cover both if people open big backups from the cloud.
         val app = applicationContext
-        val tooLarge = getString(R.string.backup_too_large)
+        val tooLarge = getString(S.s.backup_too_large)
         val fileName = "open-${java.util.UUID.randomUUID()}.tmp"
         Thread {
             val name =
@@ -188,7 +188,7 @@ class EntryActivity : Activity() {
                     .onSuccess { openSettings(app, BACKUP, name, fileName) }
                     .onFailure {
                         deleteAsync(app, fileName)
-                        toast(getString(R.string.restore_failed, it.message.orEmpty()))
+                        toast(getString(S.s.restore_failed, it.message.orEmpty()))
                         finish()
                     }
             }

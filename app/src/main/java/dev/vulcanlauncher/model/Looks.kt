@@ -1,7 +1,7 @@
 package dev.vulcanlauncher.model
 
 import android.content.Context
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.EFFECTS
 import dev.vulcanlauncher.home.EFFECT_NAMES
 import dev.vulcanlauncher.home.FOLDER_BGS
@@ -79,9 +79,9 @@ val Choice.takesAlpha
 fun Choice.name(i: Int, text: (Int) -> String): String =
     names.getOrNull(i)?.takeIf { it != 0 }?.let(text) ?: shown.getOrElse(i) { "" }
 
-/** What stored value [v] is called on screen; custom icon shapes map to [R.string.shape_custom]. */
+/** What stored value [v] is called on screen; custom icon shapes map to [S.s.shape_custom]. */
 fun Choice.valueLabel(v: String, text: (Int) -> String): String {
-    if (key == "shape" && customCorners(v) != null) return text(R.string.shape_custom)
+    if (key == "shape" && customCorners(v) != null) return text(S.s.shape_custom)
     val i = values.indexOf(v)
     return if (i >= 0) name(i, text) else v
 }
@@ -119,7 +119,7 @@ fun Context.choiceName(c: Choice, i: Int) =
 
 /** What stored value [v] of [c] is called on screen (including custom icon shapes and locale-formatted hours). */
 fun Context.choiceValueName(c: Choice, v: String): String {
-    if (c.key == "shape" && customCorners(v) != null) return getString(R.string.shape_custom)
+    if (c.key == "shape" && customCorners(v) != null) return getString(S.s.shape_custom)
     val i = c.values.indexOf(v)
     return if (i >= 0) choiceName(c, i) else v
 }
@@ -224,7 +224,7 @@ private fun onOff(
         title,
         if (default) "on" else "off",
         listOf("on", "off"),
-        listOf(R.string.on, R.string.off),
+        listOf(S.s.on, S.s.off),
         info = info,
         reload = reload,
     )
@@ -239,7 +239,7 @@ private fun sizes(group: String, key: String, title: Int, default: String = "48"
             title,
             default,
             h + r,
-            h.map { R.string.labelSize_home } + r.map { 0 },
+            h.map { S.s.labelSize_home } + r.map { 0 },
             shown = h.map { "" } + r.map { "$it dp" },
         )
     }
@@ -253,10 +253,10 @@ private fun labelSize(group: String, key: String, off: Boolean = false) =
         Choice(
             group,
             key,
-            R.string.set_labelSize,
+            S.s.set_labelSize,
             "home",
             listOf("home") + extra + it,
-            listOf(R.string.labelSize_home) + extra.map { R.string.off } + it.map { 0 },
+            listOf(S.s.labelSize_home) + extra.map { S.s.off } + it.map { 0 },
             shown = listOf("") + extra.map { "" } + it.map { s -> "$s sp" },
         )
     }
@@ -282,25 +282,25 @@ val COLOR_VALUES =
     )
 val COLOR_NAMES =
     listOf(
-        R.string.color_white,
-        R.string.color_black,
-        R.string.color_grey,
-        R.string.color_charcoal,
-        R.string.color_red,
-        R.string.color_orange,
-        R.string.color_yellow,
-        R.string.color_green,
-        R.string.color_teal,
-        R.string.color_blue,
-        R.string.color_indigo,
-        R.string.color_purple,
-        R.string.color_pink,
+        S.s.color_white,
+        S.s.color_black,
+        S.s.color_grey,
+        S.s.color_charcoal,
+        S.s.color_red,
+        S.s.color_orange,
+        S.s.color_yellow,
+        S.s.color_green,
+        S.s.color_teal,
+        S.s.color_blue,
+        S.s.color_indigo,
+        S.s.color_purple,
+        S.s.color_pink,
     )
 
 /** With [themed], "system" (the wallpaper-based Material colour) is offered first. */
 private fun color(group: String, key: String, title: Int, default: String, themed: Boolean = false) =
     if (themed)
-        Choice(group, key, title, default, listOf("system") + COLOR_VALUES, listOf(R.string.color_system) + COLOR_NAMES)
+        Choice(group, key, title, default, listOf("system") + COLOR_VALUES, listOf(S.s.color_system) + COLOR_NAMES)
     else Choice(group, key, title, default, COLOR_VALUES, COLOR_NAMES)
 
 const val HOME = "Home screen"
@@ -321,42 +321,42 @@ const val DRAWER_FOLDERS = "Drawer folders"
 /** Settings groups are identified by their English names (kept in saved state and backups); these are their titles. */
 val GROUP_TITLES =
     mapOf(
-        HOME to R.string.group_home,
-        DOCK_GROUP to R.string.group_dock,
-        DRAWER to R.string.group_drawer,
-        FOLDERS to R.string.group_folders,
-        LOOK to R.string.group_look,
-        BADGES to R.string.group_badges,
-        GESTURES to R.string.group_gestures,
-        NOW to R.string.group_now,
-        SEARCH_GROUP to R.string.group_search,
-        TABS_GROUP to R.string.group_tabs,
-        DRAWER_FOLDERS to R.string.group_drawer_folders,
+        HOME to S.s.group_home,
+        DOCK_GROUP to S.s.group_dock,
+        DRAWER to S.s.group_drawer,
+        FOLDERS to S.s.group_folders,
+        LOOK to S.s.group_look,
+        BADGES to S.s.group_badges,
+        GESTURES to S.s.group_gestures,
+        NOW to S.s.group_now,
+        SEARCH_GROUP to S.s.group_search,
+        TABS_GROUP to S.s.group_tabs,
+        DRAWER_FOLDERS to S.s.group_drawer_folders,
     )
 
 /**
  * Pages and Default page: rows in Settings, but stored with the layout (Store, layout version 3) so they change in the
  * same write as the items. Not in [LOOKS]; [SECTIONS] lists them as "@pages" and "@defaultPage".
  */
-val PAGES_CHOICE = Choice(HOME, "pages", R.string.set_pages, "1", range(1, MAX_PAGES))
+val PAGES_CHOICE = Choice(HOME, "pages", S.s.set_pages, "1", range(1, MAX_PAGES))
 val DEFAULT_PAGE_CHOICE =
-    Choice(HOME, "defaultPage", R.string.set_defaultPage, "0", range(0, MAX_PAGES - 1), shown = range(1, MAX_PAGES))
+    Choice(HOME, "defaultPage", S.s.set_defaultPage, "0", range(0, MAX_PAGES - 1), shown = range(1, MAX_PAGES))
 val PAGE_CHOICES = listOf(PAGES_CHOICE, DEFAULT_PAGE_CHOICE)
 
 val LOOKS =
     listOf(
-        Choice(HOME, "cols", R.string.set_drawerCols, "5", range(2, 12)),
-        Choice(HOME, "rows", R.string.set_drawerRows, "6", range(3, 12)),
-        onOff(HOME, "subgrid", R.string.set_subgrid, false, R.string.set_subgrid_info),
-        sizes(HOME, "iconSize", R.string.set_iconSize, "64"),
+        Choice(HOME, "cols", S.s.set_drawerCols, "5", range(2, 12)),
+        Choice(HOME, "rows", S.s.set_drawerRows, "6", range(3, 12)),
+        onOff(HOME, "subgrid", S.s.set_subgrid, false, S.s.set_subgrid_info),
+        sizes(HOME, "iconSize", S.s.set_iconSize, "64"),
         // #266, #227: keep the exact configured icon size on dense grids instead of letting fitIcon() shrink it.
-        onOff(HOME, "exactIconSize", R.string.set_exactIconSize, false, R.string.set_exactIconSize_info),
+        onOff(HOME, "exactIconSize", S.s.set_exactIconSize, false, S.s.set_exactIconSize_info),
         // As Nova's Padding: one row holding both, left and right x top and bottom (#96). SettingsUi.paddingRow edits
         // it.
         Choice(
             HOME,
             "pageMargin",
-            R.string.set_pageMargin,
+            S.s.set_pageMargin,
             "0x0",
             PADDING_VALUES,
             shown =
@@ -364,13 +364,13 @@ val LOOKS =
                     paddingOf(v).let { (x, t, b) -> if (t == b) "$x × $t dp" else "$x × $t / $b dp" }
                 },
         ),
-        onOff(HOME, "labels", R.string.set_labels, true),
-        Choice(HOME, "labelSize", R.string.set_labelSize, "12", range(8, 24), shown = range(8, 24).map { "$it sp" }),
-        color(HOME, "labelColor", R.string.set_labelColor, "#FFFFFF"),
+        onOff(HOME, "labels", S.s.set_labels, true),
+        Choice(HOME, "labelSize", S.s.set_labelSize, "12", range(8, 24), shown = range(8, 24).map { "$it sp" }),
+        color(HOME, "labelColor", S.s.set_labelColor, "#FFFFFF"),
         Choice(
             HOME,
             "labelFont",
-            R.string.set_labelFont,
+            S.s.set_labelFont,
             "system",
             listOf(
                 "system",
@@ -382,37 +382,37 @@ val LOOKS =
                 "monospace",
             ),
             listOf(
-                R.string.labelFont_system,
-                R.string.labelFont_sans_serif,
-                R.string.labelFont_sans_serif_medium,
-                R.string.labelFont_sans_serif_light,
-                R.string.labelFont_sans_serif_condensed,
-                R.string.labelFont_serif,
-                R.string.labelFont_monospace,
+                S.s.labelFont_system,
+                S.s.labelFont_sans_serif,
+                S.s.labelFont_sans_serif_medium,
+                S.s.labelFont_sans_serif_light,
+                S.s.labelFont_sans_serif_condensed,
+                S.s.labelFont_serif,
+                S.s.labelFont_monospace,
             ),
         ),
         Choice(
             HOME,
             "labelLines",
-            R.string.set_labelLines,
+            S.s.set_labelLines,
             "1",
             listOf("1", "2"),
-            listOf(R.string.labelLines_1, R.string.labelLines_2),
+            listOf(S.s.labelLines_1, S.s.labelLines_2),
         ),
-        onOff(HOME, "labelShadow", R.string.set_labelShadow, true),
-        Choice(HOME, "scrollEffect", R.string.set_scrollEffect, "simple", EFFECTS, EFFECT_NAMES),
+        onOff(HOME, "labelShadow", S.s.set_labelShadow, true),
+        Choice(HOME, "scrollEffect", S.s.set_scrollEffect, "simple", EFFECTS, EFFECT_NAMES),
         Choice(
             HOME,
             "indicator",
-            R.string.set_indicator,
+            S.s.set_indicator,
             "plain",
             listOf("plain", "signal", "none", "dots", "line"),
             listOf(
-                R.string.indicator_plain,
-                R.string.indicator_signal,
-                R.string.indicator_none,
-                R.string.badges_dots,
-                R.string.indicator_line,
+                S.s.indicator_plain,
+                S.s.indicator_signal,
+                S.s.indicator_none,
+                S.s.badges_dots,
+                S.s.indicator_line,
             ),
         ),
         // Nova: Home screen › Page indicator › Indicator color (desktop_scroll_indicator_color). "system" follows
@@ -420,73 +420,73 @@ val LOOKS =
         Choice(
             HOME,
             "indicatorColor",
-            R.string.set_indicatorColor,
+            S.s.set_indicatorColor,
             "system",
             listOf("system") + COLOR_VALUES,
-            listOf(R.string.indicatorColor_labels) + COLOR_NAMES,
+            listOf(S.s.indicatorColor_labels) + COLOR_NAMES,
         ),
         // Where the indicator sits across the strip under the pages (#323); its own sheet holds all of these.
         Choice(
             HOME,
             "indicatorAlign",
-            R.string.set_indicatorAlign,
+            S.s.set_indicatorAlign,
             "center",
             listOf("center", "left", "right"),
-            listOf(R.string.indicatorAlign_center, R.string.indicatorAlign_left, R.string.indicatorAlign_right),
+            listOf(S.s.indicatorAlign_center, S.s.indicatorAlign_left, S.s.indicatorAlign_right),
         ),
         // Off, the indicator stays put; on, it shows while the pages move and fades out once they settle (#323).
-        onOff(HOME, "indicatorAutoHide", R.string.set_indicatorAutoHide, false, R.string.set_indicatorAutoHide_info),
-        onOff(HOME, "infiniteScroll", R.string.set_infiniteScroll, false),
+        onOff(HOME, "indicatorAutoHide", S.s.set_indicatorAutoHide, false, S.s.set_indicatorAutoHide_info),
+        onOff(HOME, "infiniteScroll", S.s.set_infiniteScroll, false),
         Choice(
             HOME,
             "wallpaperScroll",
-            R.string.set_wallpaperScroll,
+            S.s.set_wallpaperScroll,
             "on",
             listOf("on", "off", "reverse"),
-            listOf(R.string.wallpaperScroll_on, R.string.wallpaperScroll_off, R.string.wallpaperScroll_reverse),
+            listOf(S.s.wallpaperScroll_on, S.s.wallpaperScroll_off, S.s.wallpaperScroll_reverse),
         ),
         Choice(
             HOME,
             "searchBar",
-            R.string.set_searchBar,
+            S.s.set_searchBar,
             "dockBelow",
             listOf("off", "top", "bottom", "dockAbove", "dockBelow"),
             listOf(
-                R.string.searchBar_off,
-                R.string.searchBar_top,
-                R.string.searchBar_bottom,
-                R.string.searchBar_dockabove,
-                R.string.searchBar_dockbelow,
+                S.s.searchBar_off,
+                S.s.searchBar_top,
+                S.s.searchBar_bottom,
+                S.s.searchBar_dockabove,
+                S.s.searchBar_dockbelow,
             ),
         ),
         Choice(
             HOME,
             "searchStyle",
-            R.string.set_searchStyle,
+            S.s.set_searchStyle,
             "pill",
             listOf("rect", "rounded", "pill"),
-            listOf(R.string.searchStyle_rect, R.string.searchStyle_rounded, R.string.searchStyle_pill),
+            listOf(S.s.searchStyle_rect, S.s.searchStyle_rounded, S.s.searchStyle_pill),
         ),
         // As Nova's search bar logo and its action slots (T1-10).
-        Choice(HOME, "searchIcons", R.string.set_searchIcons, "search:voice", SEARCH_ICON_VALUES),
-        color(HOME, "searchColor", R.string.set_searchColor, "system", themed = true),
+        Choice(HOME, "searchIcons", S.s.set_searchIcons, "search:voice", SEARCH_ICON_VALUES),
+        color(HOME, "searchColor", S.s.set_searchColor, "system", themed = true),
         // The clock item (long-press home → Clock). "style": a big clock with the Appliance look, the date alone
         // otherwise.
         Choice(
             HOME,
             "glanceStyle",
-            R.string.set_glanceStyle,
+            S.s.set_glanceStyle,
             "style",
             listOf("style", "clock", "date"),
-            listOf(R.string.glanceStyle_theme, R.string.glanceStyle_clock, R.string.glanceStyle_date),
+            listOf(S.s.glanceStyle_theme, S.s.glanceStyle_clock, S.s.glanceStyle_date),
         ),
-        onOff(HOME, "lockLayout", R.string.set_lockLayout, false),
-        onOff(HOME, "widgetOverlap", R.string.set_widgetOverlap, false),
+        onOff(HOME, "lockLayout", S.s.set_lockLayout, false),
+        onOff(HOME, "widgetOverlap", S.s.set_widgetOverlap, false),
         // 0: the widget keeps its own corners.
         Choice(
             HOME,
             "widgetRadius",
-            R.string.set_widgetRadius,
+            S.s.set_widgetRadius,
             "0",
             range(0, 32, 4),
             shown = range(0, 32, 4).map { "$it dp" },
@@ -495,21 +495,21 @@ val LOOKS =
         Choice(
             HOME,
             "widgetPadding",
-            R.string.set_widgetPadding,
+            S.s.set_widgetPadding,
             "100",
             range(0, 200, 25),
             shown = range(0, 200, 25).map { "$it%" },
         ),
-        onOff(HOME, "autoAdd", R.string.set_autoAdd, false),
+        onOff(HOME, "autoAdd", S.s.set_autoAdd, false),
         // As Nova: on every page, or only the default one (where a clock widget usually sits).
         Choice(
             HOME,
             "hideClock",
-            R.string.set_hideClock,
+            S.s.set_hideClock,
             "off",
             listOf("off", "page", "on"),
-            listOf(R.string.off, R.string.action_defaultpage, R.string.hideClock_on),
-            info = R.string.set_hideClock_info,
+            listOf(S.s.off, S.s.action_defaultpage, S.s.hideClock_on),
+            info = S.s.set_hideClock_info,
         ),
         // "solid": painted in the theme's background instead of showing the wallpaper, the navigation bar too.
         // "shadow": the wallpaper with a soft shade at the top and bottom edges, so the bars' icons read (Nova's Show
@@ -517,54 +517,54 @@ val LOOKS =
         Choice(
             HOME,
             "statusBar",
-            R.string.set_statusBar,
+            S.s.set_statusBar,
             "show",
             listOf("show", "shadow", "solid", "hide"),
             listOf(
-                R.string.statusBar_show,
-                R.string.statusBar_shadow,
-                R.string.statusBar_solid,
-                R.string.hide,
+                S.s.statusBar_show,
+                S.s.statusBar_shadow,
+                S.s.statusBar_solid,
+                S.s.hide,
             ),
         ),
         // "auto": dark or light, whichever reads on the wallpaper (or the solid bar). "off" is Light, "on" Dark.
         Choice(
             HOME,
             "darkStatusIcons",
-            R.string.set_darkStatusIcons,
+            S.s.set_darkStatusIcons,
             "auto",
             listOf("auto", "off", "on"),
-            listOf(R.string.darkStatusIcons_auto, R.string.darkStatusIcons_off, R.string.darkStatusIcons_on),
+            listOf(S.s.darkStatusIcons_auto, S.s.darkStatusIcons_off, S.s.darkStatusIcons_on),
         ),
         // Portrait by default: landscape is opt-in (a phone grid held sideways is cramped).
         Choice(
             HOME,
             "orientation",
-            R.string.set_orientation,
+            S.s.set_orientation,
             "portrait",
             listOf("portrait", "auto", "landscape"),
-            listOf(R.string.orientation_portrait, R.string.orientation_auto, R.string.orientation_landscape),
+            listOf(S.s.orientation_portrait, S.s.orientation_auto, S.s.orientation_landscape),
         ),
-        onOff(DOCK_GROUP, "dock", R.string.group_dock, true),
-        Choice(DOCK_GROUP, "dockCols", R.string.set_dockCols, "5", range(2, 9)),
-        Choice(DOCK_GROUP, "dockPages", R.string.set_dockPages, "1", range(1, 5)),
-        sizes(DOCK_GROUP, "dockIconSize", R.string.set_iconSize, "home", home = true),
+        onOff(DOCK_GROUP, "dock", S.s.group_dock, true),
+        Choice(DOCK_GROUP, "dockCols", S.s.set_dockCols, "5", range(2, 9)),
+        Choice(DOCK_GROUP, "dockPages", S.s.set_dockPages, "1", range(1, 5)),
+        sizes(DOCK_GROUP, "dockIconSize", S.s.set_iconSize, "home", home = true),
         // Off, the home screen's label size ("on", the old switch's value) or the dock's own (Nova's dock label size).
         range(8, 24).let {
             Choice(
                 DOCK_GROUP,
                 "dockLabels",
-                R.string.set_labels,
+                S.s.set_labels,
                 "off",
                 listOf("off", "on") + it,
-                listOf(R.string.off, R.string.labelSize_home) + it.map { 0 },
+                listOf(S.s.off, S.s.labelSize_home) + it.map { 0 },
                 shown = listOf("", "") + it.map { s -> "$s sp" },
             )
         },
         Choice(
             DOCK_GROUP,
             "dockPadding",
-            R.string.set_dockPadding,
+            S.s.set_dockPadding,
             "0x0",
             DOCK_PADDING_VALUES,
             shown = DOCK_PADDING_VALUES.map { v -> dockPaddingOf(v).let { (x, y) -> "$x × $y dp" } },
@@ -572,176 +572,176 @@ val LOOKS =
         Choice(
             DOCK_GROUP,
             "dockBg",
-            R.string.set_dockBg,
+            S.s.set_dockBg,
             "none",
             listOf("housing", "glass", "none", "rect", "rounded", "card"),
             listOf(
-                R.string.dockBg_housing,
-                R.string.dockBg_glass,
-                R.string.dockBg_none,
-                R.string.dockBg_rect,
-                R.string.dockBg_rounded,
-                R.string.dockBg_card,
+                S.s.dockBg_housing,
+                S.s.dockBg_glass,
+                S.s.dockBg_none,
+                S.s.dockBg_rect,
+                S.s.dockBg_rounded,
+                S.s.dockBg_card,
             ),
         ),
-        color(DOCK_GROUP, "dockColor", R.string.set_dockColor, "system", themed = true),
-        percent(DOCK_GROUP, "dockAlpha", R.string.set_drawerAlpha, "50"),
-        onOff(DOCK_GROUP, "dockBehindNav", R.string.set_dockBehindNav, true),
-        onOff(DOCK_GROUP, "swipeIndicator", R.string.set_swipeIndicator, false),
-        onOff(DOCK_GROUP, "dockShadow", R.string.set_dockShadow, false),
-        onOff(DOCK_GROUP, "dockOverlay", R.string.set_dockOverlay, false, R.string.set_dockOverlay_info),
-        onOff(DOCK_GROUP, "dockInfinite", R.string.set_dockInfinite, false, R.string.set_dockInfinite_info),
+        color(DOCK_GROUP, "dockColor", S.s.set_dockColor, "system", themed = true),
+        percent(DOCK_GROUP, "dockAlpha", S.s.set_drawerAlpha, "50"),
+        onOff(DOCK_GROUP, "dockBehindNav", S.s.set_dockBehindNav, true),
+        onOff(DOCK_GROUP, "swipeIndicator", S.s.set_swipeIndicator, false),
+        onOff(DOCK_GROUP, "dockShadow", S.s.set_dockShadow, false),
+        onOff(DOCK_GROUP, "dockOverlay", S.s.set_dockOverlay, false, S.s.set_dockOverlay_info),
+        onOff(DOCK_GROUP, "dockInfinite", S.s.set_dockInfinite, false, S.s.set_dockInfinite_info),
         // Nova's Remember position (off: "first") and Automatically close ("close").
         Choice(
             DOCK_GROUP,
             "dockAfterLaunch",
-            R.string.set_dockAfterLaunch,
+            S.s.set_dockAfterLaunch,
             "stay",
             listOf("stay", "first", "close"),
-            listOf(R.string.dockAfterLaunch_stay, R.string.dockAfterLaunch_first, R.string.dockAfterLaunch_close),
+            listOf(S.s.dockAfterLaunch_stay, S.s.dockAfterLaunch_first, S.s.dockAfterLaunch_close),
         ),
         Choice(
             DOCK_GROUP,
             "dockLandscape",
-            R.string.set_dockLandscape,
+            S.s.set_dockLandscape,
             "auto",
             listOf("auto", "side", "bottom"),
-            listOf(R.string.dockLandscape_auto, R.string.dockLandscape_side, R.string.dockLandscape_bottom),
+            listOf(S.s.dockLandscape_auto, S.s.dockLandscape_side, S.s.dockLandscape_bottom),
         ),
         Choice(
             DRAWER,
             "drawerStyle",
-            R.string.set_drawerStyle,
+            S.s.set_drawerStyle,
             "grid",
             listOf("housing", "glass", "grid", "list", "pages"),
             listOf(
-                R.string.drawerStyle_housing,
-                R.string.drawerStyle_glass,
-                R.string.drawerStyle_grid,
-                R.string.drawerStyle_list,
-                R.string.drawerStyle_pages,
+                S.s.drawerStyle_housing,
+                S.s.drawerStyle_glass,
+                S.s.drawerStyle_grid,
+                S.s.drawerStyle_list,
+                S.s.drawerStyle_pages,
             ),
         ),
         // As Nova: None, Top or Bottom; "style" keeps the drawer style's own place (bottom for glass and housing).
         Choice(
             DRAWER,
             "drawerSearch",
-            R.string.set_searchBar,
+            S.s.set_searchBar,
             "style",
             listOf("style", "off", "top", "bottom"),
             listOf(
-                R.string.drawerSearch_style,
-                R.string.searchBar_off,
-                R.string.searchBar_top,
-                R.string.searchBar_bottom,
+                S.s.drawerSearch_style,
+                S.s.searchBar_off,
+                S.s.searchBar_top,
+                S.s.searchBar_bottom,
             ),
         ),
-        Choice(DRAWER, "drawerCols", R.string.set_drawerCols, "4", range(3, 12)),
+        Choice(DRAWER, "drawerCols", S.s.set_drawerCols, "4", range(3, 12)),
         // As Nova: rows size the cells in every grid style, not just pages.
-        Choice(DRAWER, "drawerRows", R.string.set_drawerRows, "6", range(3, 12)),
+        Choice(DRAWER, "drawerRows", S.s.set_drawerRows, "6", range(3, 12)),
         // As Nova's landscape drawer grid (T2-TL-01).
-        Choice(DRAWER, "drawerGridLand", R.string.set_drawerGridLand, "auto", DRAWER_LAND_VALUES),
-        sizes(DRAWER, "drawerIconSize", R.string.set_iconSize, "60", home = true),
-        onOff(DRAWER, "drawerLabels", R.string.set_labels, true),
+        Choice(DRAWER, "drawerGridLand", S.s.set_drawerGridLand, "auto", DRAWER_LAND_VALUES),
+        sizes(DRAWER, "drawerIconSize", S.s.set_iconSize, "60", home = true),
+        onOff(DRAWER, "drawerLabels", S.s.set_labels, true),
         labelSize(DRAWER, "drawerLabelSize"),
-        color(DRAWER, "drawerLabelColor", R.string.set_labelColor, "system", themed = true),
+        color(DRAWER, "drawerLabelColor", S.s.set_labelColor, "system", themed = true),
         Choice(
             DRAWER,
             "drawerTheme",
-            R.string.set_drawerTheme,
+            S.s.set_drawerTheme,
             "auto",
             listOf("auto", "dark", "light"),
-            listOf(R.string.drawerTheme_auto, R.string.drawerTheme_dark, R.string.drawerTheme_light),
+            listOf(S.s.drawerTheme_auto, S.s.drawerTheme_dark, S.s.drawerTheme_light),
         ),
-        percent(DRAWER, "drawerAlpha", R.string.set_drawerAlpha, "100"),
+        percent(DRAWER, "drawerAlpha", S.s.set_drawerAlpha, "100"),
         // As Nova's drawer animation (T1-16): how the drawer comes in when it opens.
         Choice(
             DRAWER,
             "drawerAnim",
-            R.string.set_drawerAnim,
+            S.s.set_drawerAnim,
             "slide",
             listOf("slide", "zoom", "fade"),
-            listOf(R.string.drawerAnim_slide, R.string.drawerAnim_zoom, R.string.drawerAnim_fade),
+            listOf(S.s.drawerAnim_slide, S.s.drawerAnim_zoom, S.s.drawerAnim_fade),
         ),
-        Choice(DRAWER, "drawerSort", R.string.set_drawerSort, "az", SORTS, SORT_NAMES),
+        Choice(DRAWER, "drawerSort", S.s.set_drawerSort, "az", SORTS, SORT_NAMES),
         Choice(
             DRAWER,
             "fillFromBottom",
-            R.string.set_fillFromBottom,
+            S.s.set_fillFromBottom,
             "off",
             listOf("off", "controls", "on"),
-            listOf(R.string.fillFromBottom_off, R.string.fillFromBottom_controls, R.string.fillFromBottom_on),
-            info = R.string.set_fillFromBottom_info,
+            listOf(S.s.fillFromBottom_off, S.s.fillFromBottom_controls, S.s.fillFromBottom_on),
+            info = S.s.set_fillFromBottom_info,
         ),
         // "shortcuts" adds the shortcuts used most under the apps, as Nova's suggested shortcuts (T1-07).
         Choice(
             DRAWER,
             "frequent",
-            R.string.set_frequent,
+            S.s.set_frequent,
             "on",
             listOf("off", "on", "shortcuts"),
-            listOf(R.string.off, R.string.frequent_apps, R.string.frequent_shortcuts),
+            listOf(S.s.off, S.s.frequent_apps, S.s.frequent_shortcuts),
         ),
-        onOff(DRAWER, "showKeyboard", R.string.set_showKeyboard, false),
-        onOff(DRAWER, "pullToSearch", R.string.set_pullToSearch, false, R.string.set_pullToSearch_info),
-        onOff(DRAWER, "rememberPosition", R.string.set_rememberPosition, false, R.string.set_rememberPosition_info),
-        onOff(DRAWER, "closeAfterLaunch", R.string.set_closeAfterLaunch, true, R.string.set_closeAfterLaunch_info),
-        onOff(DRAWER, "fastScroll", R.string.set_fastScroll, true),
+        onOff(DRAWER, "showKeyboard", S.s.set_showKeyboard, false),
+        onOff(DRAWER, "pullToSearch", S.s.set_pullToSearch, false, S.s.set_pullToSearch_info),
+        onOff(DRAWER, "rememberPosition", S.s.set_rememberPosition, false, S.s.set_rememberPosition_info),
+        onOff(DRAWER, "closeAfterLaunch", S.s.set_closeAfterLaunch, true, S.s.set_closeAfterLaunch_info),
+        onOff(DRAWER, "fastScroll", S.s.set_fastScroll, true),
         // Its own, as Nova's: the drawer's tabs (and a lone tab's pages) wrap round, apart from home's pages
         // (T2-DR-01).
-        onOff(DRAWER, "drawerInfinite", R.string.set_drawerInfinite, false, R.string.set_drawerInfinite_info),
+        onOff(DRAWER, "drawerInfinite", S.s.set_drawerInfinite, false, S.s.set_drawerInfinite_info),
         Choice(
             TABS_GROUP,
             "tabBar",
-            R.string.set_tabBar,
+            S.s.set_tabBar,
             "wrap",
             // "underline": Nova's Classic tabs; "off": no bar, tabs change by swiping (Nova's tab bar None).
             listOf("scroll", "wrap", "equal", "underline", "off"),
             listOf(
-                R.string.tab_bar_scroll,
-                R.string.tab_bar_wrap,
-                R.string.tab_bar_equal,
-                R.string.tab_bar_underline,
-                R.string.tab_bar_off,
+                S.s.tab_bar_scroll,
+                S.s.tab_bar_wrap,
+                S.s.tab_bar_equal,
+                S.s.tab_bar_underline,
+                S.s.tab_bar_off,
             ),
         ),
-        onOff(TABS_GROUP, "keepInAll", R.string.set_keepInAll, true),
-        onOff(TABS_GROUP, "isolateTabs", R.string.set_isolateTabs, false, R.string.set_isolateTabs_info),
-        onOff(DRAWER_FOLDERS, "foldersFirst", R.string.set_foldersFirst, true),
-        onOff(SEARCH_GROUP, "webSearch", R.string.set_webSearch, true, R.string.set_webSearch_info),
-        Choice(SEARCH_GROUP, "searchEngine", R.string.set_searchEngine, "browser", SEARCH_ENGINES, SEARCH_ENGINE_NAMES),
-        onOff(SEARCH_GROUP, "contactSearch", R.string.set_contactSearch, false, R.string.set_nowContacts_info),
-        onOff(SEARCH_GROUP, "searchShortcuts", R.string.set_searchShortcuts, true, R.string.set_searchShortcuts_info),
-        onOff(SEARCH_GROUP, "searchSettings", R.string.set_searchSettings, true, R.string.set_searchSettings_info),
-        onOff(SEARCH_GROUP, "quickAnswers", R.string.set_quickAnswers, true, R.string.set_quickAnswers_info),
-        onOff(SEARCH_GROUP, "calendarSearch", R.string.set_calendarSearch, false, R.string.set_calendarSearch_info),
-        onOff(SEARCH_GROUP, "hiddenSearch", R.string.set_hiddenSearch, false, R.string.set_hiddenSearch_info),
-        Choice(FOLDERS, "folderPreview", R.string.set_folderPreview, "grid", PREVIEWS, PREVIEW_NAMES),
-        Choice(FOLDERS, "folderBg", R.string.set_folderBg, "icon", FOLDER_BGS, FOLDER_BG_NAMES),
+        onOff(TABS_GROUP, "keepInAll", S.s.set_keepInAll, true),
+        onOff(TABS_GROUP, "isolateTabs", S.s.set_isolateTabs, false, S.s.set_isolateTabs_info),
+        onOff(DRAWER_FOLDERS, "foldersFirst", S.s.set_foldersFirst, true),
+        onOff(SEARCH_GROUP, "webSearch", S.s.set_webSearch, true, S.s.set_webSearch_info),
+        Choice(SEARCH_GROUP, "searchEngine", S.s.set_searchEngine, "browser", SEARCH_ENGINES, SEARCH_ENGINE_NAMES),
+        onOff(SEARCH_GROUP, "contactSearch", S.s.set_contactSearch, false, S.s.set_nowContacts_info),
+        onOff(SEARCH_GROUP, "searchShortcuts", S.s.set_searchShortcuts, true, S.s.set_searchShortcuts_info),
+        onOff(SEARCH_GROUP, "searchSettings", S.s.set_searchSettings, true, S.s.set_searchSettings_info),
+        onOff(SEARCH_GROUP, "quickAnswers", S.s.set_quickAnswers, true, S.s.set_quickAnswers_info),
+        onOff(SEARCH_GROUP, "calendarSearch", S.s.set_calendarSearch, false, S.s.set_calendarSearch_info),
+        onOff(SEARCH_GROUP, "hiddenSearch", S.s.set_hiddenSearch, false, S.s.set_hiddenSearch_info),
+        Choice(FOLDERS, "folderPreview", S.s.set_folderPreview, "grid", PREVIEWS, PREVIEW_NAMES),
+        Choice(FOLDERS, "folderBg", S.s.set_folderBg, "icon", FOLDER_BGS, FOLDER_BG_NAMES),
         Choice(
             FOLDERS,
             "folderIconColor",
-            R.string.set_folderIconColor,
+            S.s.set_folderIconColor,
             "window",
             listOf("window") + COLOR_VALUES,
-            listOf(R.string.folderIconColor_window) + COLOR_NAMES,
+            listOf(S.s.folderIconColor_window) + COLOR_NAMES,
         ),
-        color(FOLDERS, "folderColor", R.string.set_folderColor, "system", themed = true),
+        color(FOLDERS, "folderColor", S.s.set_folderColor, "system", themed = true),
         // The open folder's window, as the drawer's Background opacity.
-        percent(FOLDERS, "folderAlpha", R.string.set_drawerAlpha, "100"),
+        percent(FOLDERS, "folderAlpha", S.s.set_drawerAlpha, "100"),
         Choice(
             FOLDERS,
             "folderClip",
-            R.string.set_folderClip,
+            S.s.set_folderClip,
             "off",
             listOf("off", "on", "overhang"),
-            listOf(R.string.folderClip_off, R.string.folderClip_on, R.string.folderClip_overhang),
+            listOf(S.s.folderClip_off, S.s.folderClip_on, S.s.folderClip_overhang),
         ),
-        onOff(FOLDERS, "folderFirstBig", R.string.set_folderFirstBig, false),
+        onOff(FOLDERS, "folderFirstBig", S.s.set_folderFirstBig, false),
         Choice(
             FOLDERS,
             "folderRadius",
-            R.string.set_folderRadius,
+            S.s.set_folderRadius,
             "28",
             range(0, 48, 4),
             shown = range(0, 48, 4).map { "$it dp" },
@@ -749,34 +749,34 @@ val LOOKS =
         Choice(
             FOLDERS,
             "folderWindow",
-            R.string.set_folderWindow,
+            S.s.set_folderWindow,
             "popup",
             listOf("popup", "bottom", "fullscreen"),
-            listOf(R.string.folderWindow_popup, R.string.folderWindow_bottom, R.string.folderWindow_fullscreen),
+            listOf(S.s.folderWindow_popup, S.s.folderWindow_bottom, S.s.folderWindow_fullscreen),
         ),
         Choice(
             FOLDERS,
             "folderScroll",
-            R.string.set_folderScroll,
+            S.s.set_folderScroll,
             "vertical",
             listOf("vertical", "horizontal"),
-            listOf(R.string.folderScroll_vertical, R.string.folderScroll_horizontal),
+            listOf(S.s.folderScroll_vertical, S.s.folderScroll_horizontal),
         ),
-        sizes(FOLDERS, "folderIconSize", R.string.set_folderIconSize, "home", home = true),
-        onOff(FOLDERS, "folderSwipe", R.string.set_folderSwipe, false, R.string.set_folderSwipe_info),
+        sizes(FOLDERS, "folderIconSize", S.s.set_folderIconSize, "home", home = true),
+        onOff(FOLDERS, "folderSwipe", S.s.set_folderSwipe, false, S.s.set_folderSwipe_info),
         Choice(
             FOLDERS,
             "folderNames",
-            R.string.set_folderNames,
+            S.s.set_folderNames,
             "bottom",
             listOf("off", "top", "bottom"),
-            listOf(R.string.none, R.string.padding_top, R.string.padding_bottom),
+            listOf(S.s.none, S.s.padding_top, S.s.padding_bottom),
         ),
         labelSize(FOLDERS, "folderLabelSize", off = true),
         Choice(
             FOLDERS,
             "folderLabelFont",
-            R.string.set_labelFont,
+            S.s.set_labelFont,
             "home",
             listOf(
                 "home",
@@ -789,179 +789,179 @@ val LOOKS =
                 "monospace",
             ),
             listOf(
-                R.string.labelSize_home,
-                R.string.labelFont_system,
-                R.string.labelFont_sans_serif,
-                R.string.labelFont_sans_serif_medium,
-                R.string.labelFont_sans_serif_light,
-                R.string.labelFont_sans_serif_condensed,
-                R.string.labelFont_serif,
-                R.string.labelFont_monospace,
+                S.s.labelSize_home,
+                S.s.labelFont_system,
+                S.s.labelFont_sans_serif,
+                S.s.labelFont_sans_serif_medium,
+                S.s.labelFont_sans_serif_light,
+                S.s.labelFont_sans_serif_condensed,
+                S.s.labelFont_serif,
+                S.s.labelFont_monospace,
             ),
         ),
-        color(FOLDERS, "folderLabelColor", R.string.set_labelColor, "system", themed = true),
+        color(FOLDERS, "folderLabelColor", S.s.set_labelColor, "system", themed = true),
         // Auto: sized to the contents (folderGrid); a number fixes the columns, or how many rows show before it
         // scrolls.
         Choice(
             FOLDERS,
             "folderCols",
-            R.string.set_drawerCols,
+            S.s.set_drawerCols,
             "auto",
             listOf("auto") + range(2, 6),
-            listOf(R.string.folderGrid_auto),
+            listOf(S.s.folderGrid_auto),
             shown = listOf("") + range(2, 6),
         ),
         Choice(
             FOLDERS,
             "folderRows",
-            R.string.set_drawerRows,
+            S.s.set_drawerRows,
             "auto",
             listOf("auto") + range(1, 6),
-            listOf(R.string.folderGrid_auto),
+            listOf(S.s.folderGrid_auto),
             shown = listOf("") + range(1, 6),
         ),
-        Choice(LOOK, "shape", R.string.set_shape, "system", SHAPES, SHAPE_NAMES),
+        Choice(LOOK, "shape", S.s.set_shape, "system", SHAPES, SHAPE_NAMES),
         Choice(
             LOOK,
             "reshape",
-            R.string.set_reshape,
+            S.s.set_reshape,
             "unthemed",
             listOf("off", "unthemed", "always"),
-            listOf(R.string.reshape_off, R.string.reshape_unthemed, R.string.reshape_always),
+            listOf(S.s.reshape_off, S.s.reshape_unthemed, S.s.reshape_always),
         ),
-        onOff(LOOK, "autogen", R.string.set_autogen, true),
-        onOff(LOOK, "normalize", R.string.set_normalize, false),
-        onOff(LOOK, "themedIcons", R.string.set_themedIcons, false, R.string.set_themedIcons_info),
-        onOff(LOOK, "iconShadow", R.string.set_iconShadow, false),
+        onOff(LOOK, "autogen", S.s.set_autogen, true),
+        onOff(LOOK, "normalize", S.s.set_normalize, false),
+        onOff(LOOK, "themedIcons", S.s.set_themedIcons, false, S.s.set_themedIcons_info),
+        onOff(LOOK, "iconShadow", S.s.set_iconShadow, false),
         // Nova's Icon style › Android 7.1 icons: an app's older bitmap, where it ships one (icons/OlderIcons.kt).
-        onOff(LOOK, "legacyIcons", R.string.set_legacyIcons, false, R.string.set_legacyIcons_info),
+        onOff(LOOK, "legacyIcons", S.s.set_legacyIcons, false, S.s.set_legacyIcons_info),
         // On, a work profile app's icon wears Android's briefcase badge; off, only that badge goes, its notifications
         // and Private Space's badge stay (#338).
-        onOff(LOOK, "workBadge", R.string.set_workBadge, true, R.string.set_workBadge_info),
+        onOff(LOOK, "workBadge", S.s.set_workBadge, true, S.s.set_workBadge_info),
         // Subtle directional bars on icons that have a swipe-up or swipe-down action (#285).
-        onOff(LOOK, "iconSwipeHints", R.string.set_iconSwipeHints, false, R.string.set_iconSwipeHints_info),
+        onOff(LOOK, "iconSwipeHints", S.s.set_iconSwipeHints, false, S.s.set_iconSwipeHints_info),
         // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
-        onOff(LOOK, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
+        onOff(LOOK, "haptics", S.s.set_haptics, true, S.s.set_haptics_info, reload = Reload.LIVE),
         // Off; the held icon's picture sways in its shape (Nova's adaptive-icon animation, home/SwayShadow.kt); every
         // icon on the page rocks ("on", the old switch's value).
         Choice(
             LOOK,
             "wiggle",
-            R.string.set_wiggle,
+            S.s.set_wiggle,
             "off",
             listOf("off", "held", "on"),
-            listOf(R.string.off, R.string.wiggle_held, R.string.wiggle_all),
+            listOf(S.s.off, S.s.wiggle_held, S.s.wiggle_all),
         ),
         Choice(
             LOOK,
             "launchAnim",
-            R.string.set_launchAnim,
+            S.s.set_launchAnim,
             "zoom",
             listOf("system", "zoom", "reveal", "circle", "fade", "slideUp", "slideLeft", "none"),
             listOf(
-                R.string.launchAnim_system,
-                R.string.launchAnim_zoom,
-                R.string.launchAnim_reveal,
-                R.string.launchAnim_circle,
-                R.string.launchAnim_fade,
-                R.string.launchAnim_slideup,
-                R.string.launchAnim_slideleft,
-                R.string.launchAnim_none,
+                S.s.launchAnim_system,
+                S.s.launchAnim_zoom,
+                S.s.launchAnim_reveal,
+                S.s.launchAnim_circle,
+                S.s.launchAnim_fade,
+                S.s.launchAnim_slideup,
+                S.s.launchAnim_slideleft,
+                S.s.launchAnim_none,
             ),
         ),
         Choice(
             LOOK,
             "accent",
-            R.string.set_accent,
+            S.s.set_accent,
             "appliance",
             listOf("appliance", "system", "wallpaper", "amoled") + COLOR_VALUES,
             // Android 12+ has system colours of its own, which may not follow the wallpaper; before, they are the
             // wallpaper's.
             listOf(
-                R.string.accent_appliance,
-                if (android.os.Build.VERSION.SDK_INT >= 31) R.string.theme_system else R.string.color_system,
-                R.string.theme_wallpaper,
-                R.string.accent_amoled,
+                S.s.accent_appliance,
+                if (android.os.Build.VERSION.SDK_INT >= 31) S.s.theme_system else S.s.color_system,
+                S.s.theme_wallpaper,
+                S.s.accent_amoled,
             ) + COLOR_NAMES,
         ),
         // The note only where it applies: it read as a fault on Android 12 and later.
         onOff(
             LOOK,
             "blur",
-            R.string.set_blur,
+            S.s.set_blur,
             false,
-            if (android.os.Build.VERSION.SDK_INT < 31) R.string.set_blur_info else 0,
+            if (android.os.Build.VERSION.SDK_INT < 31) S.s.set_blur_info else 0,
         ),
-        onOff(LOOK, "popupShortcuts", R.string.set_popupShortcuts, true),
-        onOff(LOOK, "popupNotifications", R.string.set_popupNotifications, true),
+        onOff(LOOK, "popupShortcuts", S.s.set_popupShortcuts, true),
+        onOff(LOOK, "popupNotifications", S.s.set_popupNotifications, true),
         // Nova's Card background off is "separate"; its 8 dp corners "square".
         Choice(
             LOOK,
             "popupStyle",
-            R.string.set_popupStyle,
+            S.s.set_popupStyle,
             "rounded",
             listOf("rounded", "separate", "square"),
-            listOf(R.string.popupStyle_rounded, R.string.popupStyle_separate, R.string.popupStyle_square),
+            listOf(S.s.popupStyle_rounded, S.s.popupStyle_separate, S.s.popupStyle_square),
         ),
         // Any list of POPUP_ITEMS tokens (Choice.accepts): the one value here is the default.
-        Choice(LOOK, "popupItems", R.string.set_popupItems, POPUP_ITEMS_DEFAULT, listOf(POPUP_ITEMS_DEFAULT)),
-        onOff(LOOK, "dragZoom", R.string.set_dragZoom, false, R.string.set_dragZoom_info),
-        onOff(LOOK, "undoBar", R.string.set_undoBar, true),
-        Choice(LOOK, "nightMode", R.string.set_nightMode, "system", NIGHT_MODES, NIGHT_MODE_NAMES),
-        Choice(LOOK, "nightStart", R.string.set_nightStart, "20", range(0, 23), shown = range(0, 23).map { "$it:00" }),
-        Choice(LOOK, "nightEnd", R.string.set_nightEnd, "7", range(0, 23), shown = range(0, 23).map { "$it:00" }),
+        Choice(LOOK, "popupItems", S.s.set_popupItems, POPUP_ITEMS_DEFAULT, listOf(POPUP_ITEMS_DEFAULT)),
+        onOff(LOOK, "dragZoom", S.s.set_dragZoom, false, S.s.set_dragZoom_info),
+        onOff(LOOK, "undoBar", S.s.set_undoBar, true),
+        Choice(LOOK, "nightMode", S.s.set_nightMode, "system", NIGHT_MODES, NIGHT_MODE_NAMES),
+        Choice(LOOK, "nightStart", S.s.set_nightStart, "20", range(0, 23), shown = range(0, 23).map { "$it:00" }),
+        Choice(LOOK, "nightEnd", S.s.set_nightEnd, "7", range(0, 23), shown = range(0, 23).map { "$it:00" }),
         Choice(
             BADGES,
             "badges",
-            R.string.set_badges,
+            S.s.set_badges,
             "off",
             listOf("off", "dots", "numeric", "dynamic"),
-            listOf(R.string.badges_off, R.string.badges_dots, R.string.badges_numeric, R.string.badges_dynamic),
+            listOf(S.s.badges_off, S.s.badges_dots, S.s.badges_numeric, S.s.badges_dynamic),
         ),
         Choice(
             BADGES,
             "badgePos",
-            R.string.set_badgePos,
+            S.s.set_badgePos,
             "topRight",
             listOf("topLeft", "topRight", "bottomLeft", "bottomRight"),
             listOf(
-                R.string.badgePos_topleft,
-                R.string.badgePos_topright,
-                R.string.badgePos_bottomleft,
-                R.string.badgePos_bottomright,
+                S.s.badgePos_topleft,
+                S.s.badgePos_topright,
+                S.s.badgePos_bottomleft,
+                S.s.badgePos_bottomright,
             ),
         ),
         Choice(
             BADGES,
             "badgeShape",
-            R.string.set_badgeShape,
+            S.s.set_badgeShape,
             "circle",
             listOf("circle", "teardrop", "squircle", "rounded"),
-            listOf(R.string.shape_circle, R.string.shape_teardrop, R.string.shape_squircle, R.string.shape_rounded),
+            listOf(S.s.shape_circle, S.s.shape_teardrop, S.s.shape_squircle, S.s.shape_rounded),
         ),
         Choice(
             BADGES,
             "badgeSize",
-            R.string.sheet_tab_size,
+            S.s.sheet_tab_size,
             "medium",
             listOf("small", "medium", "large"),
-            listOf(R.string.badgeSize_small, R.string.badgeSize_medium, R.string.badgeSize_large),
+            listOf(S.s.badgeSize_small, S.s.badgeSize_medium, S.s.badgeSize_large),
         ),
         // "match": each badge in its own app icon's main colour.
         Choice(
             BADGES,
             "badgeColor",
-            R.string.tab_color,
+            S.s.tab_color,
             "#E53935",
             listOf("match") + COLOR_VALUES,
-            listOf(R.string.badgeColor_icon) + COLOR_NAMES,
+            listOf(S.s.badgeColor_icon) + COLOR_NAMES,
         ),
-        onOff(NOW, "nowPage", R.string.group_now, true, R.string.set_nowPage_info),
-        onOff(NOW, "nowClock", R.string.set_nowClock, true),
-        onOff(NOW, "nowMedia", R.string.set_nowMedia, true, R.string.set_nowMedia_info),
-        onOff(NOW, "nowCalendar", R.string.set_nowCalendar, false, R.string.set_nowCalendar_info),
-        onOff(NOW, "nowContacts", R.string.set_nowContacts, false, R.string.set_nowContacts_info),
-        onOff(NOW, "nowApps", R.string.set_nowApps, true),
+        onOff(NOW, "nowPage", S.s.group_now, true, S.s.set_nowPage_info),
+        onOff(NOW, "nowClock", S.s.set_nowClock, true),
+        onOff(NOW, "nowMedia", S.s.set_nowMedia, true, S.s.set_nowMedia_info),
+        onOff(NOW, "nowCalendar", S.s.set_nowCalendar, false, S.s.set_nowCalendar_info),
+        onOff(NOW, "nowContacts", S.s.set_nowContacts, false, S.s.set_nowContacts_info),
+        onOff(NOW, "nowApps", S.s.set_nowApps, true),
     ) +
         GESTURE_KEYS.indices.map {
             Choice(
@@ -979,20 +979,20 @@ val LOOKS =
             Choice(
                 GESTURES,
                 "homeButton",
-                R.string.set_homeButton,
+                S.s.set_homeButton,
                 "defaultpage",
                 ACTIONS,
                 ACTION_NAMES,
                 action = true,
                 reload = Reload.LIVE,
             ),
-            onOff(GESTURES, "homeFirst", R.string.set_homeFirst, true, reload = Reload.LIVE),
+            onOff(GESTURES, "homeFirst", S.s.set_homeFirst, true, reload = Reload.LIVE),
             // A keyboard's Menu key held, as Nova's Long-press Menu (fresh default Search); a press opens the home
             // menu.
             Choice(
                 GESTURES,
                 "longMenu",
-                R.string.set_longMenu,
+                S.s.set_longMenu,
                 "search",
                 ACTIONS,
                 ACTION_NAMES,
@@ -1012,14 +1012,14 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
     mapOf(
         HOME to
             listOf(
-                R.string.sec_layout_appearance to
+                S.s.sec_layout_appearance to
                     listOf(
                         "cols+rows+subgrid+pageMargin",
                         "iconSize+exactIconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
                         "searchBar+searchStyle+searchIcons+searchColor",
                         "@dock",
                     ),
-                R.string.sec_pages_scrolling to
+                S.s.sec_pages_scrolling to
                     listOf(
                         "@pages",
                         "@defaultPage",
@@ -1028,29 +1028,29 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "wallpaperScroll",
                         "infiniteScroll",
                     ),
-                R.string.sec_widgets_status to
+                S.s.sec_widgets_status to
                     listOf(
                         "widgetRadius+widgetPadding+widgetOverlap",
                         "glanceStyle",
                         "statusBar+darkStatusIcons+hideClock",
                     ),
-                R.string.sec_behavior_orientation to listOf("autoAdd", "lockLayout", "orientation"),
+                S.s.sec_behavior_orientation to listOf("autoAdd", "lockLayout", "orientation"),
             ),
         DOCK_GROUP to
             listOf(
-                R.string.sec_layout_appearance to
+                S.s.sec_layout_appearance to
                     listOf(
                         "dock",
                         "dockCols+dockPages+dockIconSize+dockLabels+dockPadding",
                         "dockBg+dockColor+dockAlpha+dockShadow",
                         "dockBehindNav",
                     ),
-                R.string.sec_dock_behavior to
+                S.s.sec_dock_behavior to
                     listOf("swipeIndicator", "dockOverlay", "dockInfinite", "dockAfterLaunch", "dockLandscape"),
             ),
         DRAWER to
             listOf(
-                R.string.sec_drawer_appearance to
+                S.s.sec_drawer_appearance to
                     listOf(
                         "drawerStyle+drawerAlpha+drawerTheme",
                         "drawerCols+drawerRows+drawerGridLand",
@@ -1058,28 +1058,28 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "drawerSearch+pullToSearch+showKeyboard",
                         "drawerAnim",
                     ),
-                R.string.sec_drawer_browsing to
+                S.s.sec_drawer_browsing to
                     listOf("drawerSort", "frequent", "fillFromBottom", "fastScroll", "drawerInfinite"),
-                R.string.sec_drawer_groups to listOf("@tabs", "@folders", "@hidden"),
-                R.string.sec_advanced to listOf("closeAfterLaunch", "rememberPosition"),
+                S.s.sec_drawer_groups to listOf("@tabs", "@folders", "@hidden"),
+                S.s.sec_advanced to listOf("closeAfterLaunch", "rememberPosition"),
             ),
         // Laid out by hand around the tabs and folders themselves; listed so search and the tests know where they live.
-        TABS_GROUP to listOf(R.string.group_tabs to listOf("tabBar", "keepInAll", "isolateTabs")),
-        DRAWER_FOLDERS to listOf(R.string.group_drawer_folders to listOf("foldersFirst")),
+        TABS_GROUP to listOf(S.s.group_tabs to listOf("tabBar", "keepInAll", "isolateTabs")),
+        DRAWER_FOLDERS to listOf(S.s.group_drawer_folders to listOf("foldersFirst")),
         FOLDERS to
             listOf(
-                R.string.sec_folder_appearance to
+                S.s.sec_folder_appearance to
                     listOf(
                         "folderPreview+folderBg+folderClip+folderFirstBig+folderIconColor",
                         "folderWindow+folderScroll+folderColor+folderAlpha+folderRadius",
                         "folderCols+folderRows",
                         "folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor",
                     ),
-                R.string.sec_folder_interaction to listOf("folderSwipe"),
+                S.s.sec_folder_interaction to listOf("folderSwipe"),
             ),
         SEARCH_GROUP to
             listOf(
-                R.string.sec_on_device to
+                S.s.sec_on_device to
                     listOf(
                         "searchShortcuts",
                         "searchSettings",
@@ -1088,33 +1088,32 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "calendarSearch",
                         "hiddenSearch",
                     ),
-                R.string.sec_web_search to listOf("webSearch", "searchEngine", "@searchEnginesBar"),
-                R.string.sec_search_power to listOf("@searchAliases", "@searchBookmarksNotes", "@searchCommands"),
+                S.s.sec_web_search to listOf("webSearch", "searchEngine", "@searchEnginesBar"),
+                S.s.sec_search_power to listOf("@searchAliases", "@searchBookmarksNotes", "@searchCommands"),
             ),
         LOOK to
             listOf(
-                R.string.sec_icons to
+                S.s.sec_icons to
                     listOf(
                         "iconPack+nightIconPack+themedIcons+autogen",
                         "shape+reshape+normalize+iconShadow+legacyIcons",
                         "workBadge",
                         "iconSwipeHints",
                     ),
-                R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
-                R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur", "haptics"),
-                R.string.sec_popups to
+                S.s.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
+                S.s.sec_motion_blur to listOf("launchAnim", "wiggle", "blur", "haptics"),
+                S.s.sec_popups to
                     listOf("popupShortcuts", "popupNotifications", "popupStyle", "popupItems", "dragZoom", "undoBar"),
             ),
         NOW to
             listOf(
-                R.string.sec_general to listOf("nowPage", "@colors"),
-                R.string.sec_cards to
-                    listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
+                S.s.sec_general to listOf("nowPage", "@colors"),
+                S.s.sec_cards to listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
             ),
         GESTURES to
             listOf(
-                R.string.sec_buttons to listOf("homeButton", "homeFirst", "longMenu"),
-                R.string.sec_swipes to
+                S.s.sec_buttons to listOf("homeButton", "homeFirst", "longMenu"),
+                S.s.sec_swipes to
                     listOf(
                         "g_swipeUp",
                         "g_swipeDown",
@@ -1123,8 +1122,8 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "g_swipeUp2",
                         "g_swipeDown2",
                     ),
-                R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
-                R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
+                S.s.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
+                S.s.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
             ),
     )
 

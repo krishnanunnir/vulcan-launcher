@@ -12,7 +12,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.ClipboardHit
 import dev.vulcanlauncher.model.SearchConfig
 import dev.vulcanlauncher.model.SearchEngineDef
@@ -187,7 +187,7 @@ internal class SearchPanel(
         }
 
         if (contacts.isNotEmpty()) {
-            addSectionPanel(a.getString(R.string.search_scope_contacts), contacts.map(::contactRow))
+            addSectionPanel(a.getString(S.s.search_scope_contacts), contacts.map(::contactRow))
         }
 
         // Preserve category order defined in HitCategory.
@@ -277,7 +277,7 @@ internal class SearchPanel(
         val manage =
             ImageView(a).apply {
                 setImageDrawable(a.symbol("settings", m3.onSurfaceVariant, 18f))
-                contentDescription = a.getString(R.string.search_engines_page)
+                contentDescription = a.getString(S.s.search_engines_page)
                 scaleType = ImageView.ScaleType.CENTER
                 background = a.pressable(a.well(24 * dp, m3.well, m3.dark), 24 * dp)
                 setOnClickListener { onManage() }
@@ -318,7 +318,7 @@ internal class SearchPanel(
             val modeChip =
                 a.text(
                         a.getString(
-                            if (historyShowItems) R.string.search_history_recent else R.string.search_history_queries,
+                            if (historyShowItems) S.s.search_history_recent else S.s.search_history_queries,
                         ),
                         12f,
                         onColor(m3.onSurface),
@@ -381,7 +381,7 @@ internal class SearchPanel(
         }
 
         val clearBtn =
-            a.text(a.getString(R.string.search_history_clear), 12f, m3.onSurfaceVariant, medium = true).apply {
+            a.text(a.getString(S.s.search_history_clear), 12f, m3.onSurfaceVariant, medium = true).apply {
                 gravity = Gravity.CENTER
                 minimumHeight = (48 * dp).roundToInt()
                 setPadding((12 * dp).roundToInt(), 0, (12 * dp).roundToInt(), 0)
@@ -777,8 +777,8 @@ internal class SearchPanel(
                 is ClipboardHit.ColorHit ->
                     Quad(
                         hit.preview.hex,
-                        "${a.getString(R.string.clipboard_label)} · ${hit.preview.rgbText}",
-                        a.getString(R.string.clipboard_action_inspect),
+                        "${a.getString(S.s.clipboard_label)} · ${hit.preview.rgbText}",
+                        a.getString(S.s.clipboard_action_inspect),
                         View(a).apply {
                             background =
                                 a.rounded(hit.preview.argb, 12 * dp, stroke = m3.outlineVariant, strokeWidth = dp)
@@ -786,9 +786,9 @@ internal class SearchPanel(
                     )
                 is ClipboardHit.UrlHit ->
                     Quad(
-                        a.getString(R.string.clipboard_open_url, hit.label),
-                        a.getString(R.string.clipboard_label),
-                        a.getString(R.string.save),
+                        a.getString(S.s.clipboard_open_url, hit.label),
+                        a.getString(S.s.clipboard_label),
+                        a.getString(S.s.save),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("globe", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
@@ -796,9 +796,9 @@ internal class SearchPanel(
                     )
                 is ClipboardHit.PhoneHit ->
                     Quad(
-                        a.getString(R.string.clipboard_call_number, hit.number),
-                        a.getString(R.string.clipboard_label),
-                        a.getString(R.string.search_action_sms),
+                        a.getString(S.s.clipboard_call_number, hit.number),
+                        a.getString(S.s.clipboard_label),
+                        a.getString(S.s.search_action_sms),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("phone", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
@@ -807,8 +807,8 @@ internal class SearchPanel(
                 is ClipboardHit.UnitHit ->
                     Quad(
                         hit.conversion,
-                        "${a.getString(R.string.clipboard_label)} · ${hit.raw}",
-                        a.getString(R.string.clipboard_action_inspect),
+                        "${a.getString(S.s.clipboard_label)} · ${hit.raw}",
+                        a.getString(S.s.clipboard_action_inspect),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("sparkle", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
@@ -817,8 +817,8 @@ internal class SearchPanel(
                 is ClipboardHit.CalcHit ->
                     Quad(
                         "= ${hit.result}",
-                        "${a.getString(R.string.clipboard_label)} · ${hit.raw}",
-                        a.getString(R.string.clipboard_action_inspect),
+                        "${a.getString(S.s.clipboard_label)} · ${hit.raw}",
+                        a.getString(S.s.clipboard_action_inspect),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("sparkle", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
@@ -827,8 +827,8 @@ internal class SearchPanel(
                 is ClipboardHit.DateHit ->
                     Quad(
                         hit.result.headline,
-                        "${a.getString(R.string.clipboard_label)} · ${hit.raw}",
-                        a.getString(R.string.clipboard_action_inspect),
+                        "${a.getString(S.s.clipboard_label)} · ${hit.raw}",
+                        a.getString(S.s.clipboard_action_inspect),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("calendar", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
@@ -837,8 +837,8 @@ internal class SearchPanel(
                 is ClipboardHit.ClockHit ->
                     Quad(
                         "${hit.result.city} · ${hit.result.timeText}",
-                        "${a.getString(R.string.clipboard_label)} · ${hit.result.detail}",
-                        a.getString(R.string.clipboard_action_inspect),
+                        "${a.getString(S.s.clipboard_label)} · ${hit.result.detail}",
+                        a.getString(S.s.clipboard_action_inspect),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("clock", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
@@ -931,7 +931,7 @@ internal class SearchPanel(
                 val dismissBtn =
                     ImageView(a).apply {
                         setImageDrawable(a.symbol("close", m3.onSurfaceVariant, 16f))
-                        contentDescription = a.getString(R.string.clipboard_dismiss)
+                        contentDescription = a.getString(S.s.clipboard_dismiss)
                         scaleType = ImageView.ScaleType.CENTER
                         background = android.graphics.drawable.InsetDrawable(a.pressable(null, 16 * dp), dismissInset)
                         setOnClickListener { onDismiss() }

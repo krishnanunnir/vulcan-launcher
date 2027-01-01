@@ -2,7 +2,7 @@ package dev.vulcanlauncher.home
 
 import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.settings.pickWidgetColor
 import dev.vulcanlauncher.settings.sheetSlider
@@ -30,7 +30,7 @@ fun MainActivity.padWidget(item: Item) {
     fun build() {
         box.removeAllViews()
         box.addView(
-            sheetToggle(getString(R.string.widget_pad_same, "$global%"), checked = same) { on ->
+            sheetToggle(getString(S.s.widget_pad_same, "$global%"), checked = same) { on ->
                 same = on
                 show()
                 build()
@@ -39,7 +39,7 @@ fun MainActivity.padWidget(item: Item) {
         val shownPct = if (same) global else pct
         box.addView(
             sheetSlider(
-                getString(R.string.widget_padding),
+                getString(S.s.widget_padding),
                 "$shownPct%",
                 8,
                 (shownPct / 25).coerceIn(0, 8),
@@ -53,13 +53,13 @@ fun MainActivity.padWidget(item: Item) {
     }
     build()
     sheet()
-        .setTitle(R.string.widget_padding)
+        .setTitle(S.s.widget_padding)
         .setView(box)
-        .setPositiveButton(R.string.done) { _, _ ->
+        .setPositiveButton(S.s.done) { _, _ ->
             saved = true
             save(item, item.copy(pad = if (same) -1 else pct))
         }
-        .setNegativeButton(R.string.cancel, null)
+        .setNegativeButton(S.s.cancel, null)
         .setOnDismissListener { if (!saved) widgetFlow.previewPadding(item, if (item.pad < 0) global else item.pad) }
         .show()
 }

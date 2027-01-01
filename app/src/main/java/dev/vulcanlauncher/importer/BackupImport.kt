@@ -2,7 +2,7 @@ package dev.vulcanlauncher.importer
 
 import android.content.Context
 import android.net.Uri
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
@@ -742,7 +742,7 @@ val BACKUP_FORMATS = listOf<BackupFormat>(InfoPbFormat, JsonTablesFormat, NovaFo
 fun Context.importLaunchers(): String {
     val names = BACKUP_FORMATS.filter { it.listed }.map { getString(it.name) }.sorted()
     return if (names.size < 2) names.joinToString()
-    else getString(R.string.list_or, names.dropLast(1).joinToString(", "), names.last())
+    else getString(S.s.list_or, names.dropLast(1).joinToString(", "), names.last())
 }
 
 /** [text] (with one %1$s) filled in with [importLaunchers]. */
@@ -752,18 +752,18 @@ fun Context.withLaunchers(text: Int): String = getString(text, importLaunchers()
 fun readLauncherBackup(context: Context, uri: Uri): ImportedBackup {
     val archive =
         (context.contentResolver.openInputStream(uri)
-                ?: throw ImportProblem(context.withLaunchers(R.string.not_launcher_backup)))
+                ?: throw ImportProblem(context.withLaunchers(S.s.not_launcher_backup)))
             .use {
                 readArchive(
                     it,
-                    context.getString(R.string.backup_too_large),
-                    context.getString(R.string.import_damaged),
+                    context.getString(S.s.backup_too_large),
+                    context.getString(S.s.import_damaged),
                 )
             }
-    if (archive.isJson) throw ImportProblem(context.getString(R.string.import_is_vulcan))
+    if (archive.isJson) throw ImportProblem(context.getString(S.s.import_is_vulcan))
     val format =
         BACKUP_FORMATS.firstOrNull { it.matches(archive) }
-            ?: throw ImportProblem(context.withLaunchers(R.string.not_launcher_backup))
+            ?: throw ImportProblem(context.withLaunchers(S.s.not_launcher_backup))
     return try {
         format.read(context, archive)
     } catch (e: ImportProblem) {
@@ -774,7 +774,7 @@ fun readLauncherBackup(context: Context, uri: Uri): ImportedBackup {
             e is android.database.sqlite.SQLiteDatabaseCorruptException ||
                 e is IllegalArgumentException && e !is NumberFormatException
         )
-            throw ImportProblem(context.getString(R.string.import_damaged))
-        throw ImportProblem(context.getString(R.string.import_unreadable, context.getString(format.name)))
+            throw ImportProblem(context.getString(S.s.import_damaged))
+        throw ImportProblem(context.getString(S.s.import_unreadable, context.getString(format.name)))
     }
 }

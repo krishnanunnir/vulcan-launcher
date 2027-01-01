@@ -152,7 +152,7 @@ class ReviewCheck(private val test: Instrumentation) {
             a.editItems { it += Item(DOCK, 0, 0, action = "drawer", label = "Drawer") }
         }
         settle(300)
-        val undo = all(a.root).filterIsInstance<TextView>().first { it.text == a.getString(R.string.undo) }
+        val undo = all(a.root).filterIsInstance<TextView>().first { it.text == a.getString(S.s.undo) }
         ui { undo.performClick() }
         settle()
         val back = a.items.firstOrNull { it.widgetId == left.widgetId }
@@ -299,7 +299,7 @@ class ReviewCheck(private val test: Instrumentation) {
         L10n.setLanguage(a, "de")
         ui { a.recreate() }
         a = current(a)
-        val german = a.getString(R.string.undo)
+        val german = a.getString(S.s.undo)
         val monitor = test.addMonitor(PinActivity::class.java.name, null, false)
         val sm = a.getSystemService(ShortcutManager::class.java)
         val info =
@@ -312,8 +312,8 @@ class ReviewCheck(private val test: Instrumentation) {
         expect("pin dialog opened", pin != null)
         if (pin != null) {
             expect(
-                "pin dialog in the app language (${pin.getString(R.string.undo)} vs $german)",
-                pin.getString(R.string.undo) == german,
+                "pin dialog in the app language (${pin.getString(S.s.undo)} vs $german)",
+                pin.getString(S.s.undo) == german,
             )
             ui { pin.finish() }
         }

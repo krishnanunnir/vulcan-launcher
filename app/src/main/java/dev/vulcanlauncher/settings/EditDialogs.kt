@@ -12,7 +12,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import dev.vulcanlauncher.IconGridActivity
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.icons.imageIcon
 import dev.vulcanlauncher.icons.loadIconPack
@@ -102,11 +102,11 @@ fun MainActivity.editDialog(
             orientation = LinearLayout.VERTICAL
             setPadding(pad, (8 * dp).toInt(), pad, 0)
         }
-    val name = field(edit.label, defaultLabel.ifEmpty { getString(R.string.label) })
+    val name = field(edit.label, defaultLabel.ifEmpty { getString(S.s.label) })
     // As Nova: the icon sits beside the name; tap it to change it.
     val iconView =
         ImageView(this).apply {
-            contentDescription = getString(R.string.icon)
+            contentDescription = getString(S.s.icon)
             val p = (8 * dp).toInt()
             setPadding(p, p, p, p)
             background = pressable(rounded(m3.surfaceHighest, 16 * dp), 16 * dp)
@@ -120,7 +120,7 @@ fun MainActivity.editDialog(
         reshapeBox.removeAllViews()
         val (uri, reshape) = imageIcon(iconV) ?: return
         reshapeBox.addView(
-            checkRow(getString(R.string.reshape_icon), reshape) { on ->
+            checkRow(getString(S.s.reshape_icon), reshape) { on ->
                 iconV = if (on) "uri:$uri" else "uriraw:$uri"
                 show()
             },
@@ -155,8 +155,8 @@ fun MainActivity.editDialog(
             // A folder keeps "none", so it can opt out of the global Swipe to open; "" follows that setting.
             val shown = swipeV.ifEmpty { if (folder && looks.on("folderSwipe")) "folder" else "none" }
             rows.addView(
-                listItem(symbol("up"), getString(R.string.swipe_up_action), actionName(shown, repo::appLabel)) {
-                    pickAction(getString(R.string.swipe_up_action), folder) {
+                listItem(symbol("up"), getString(S.s.swipe_up_action), actionName(shown, repo::appLabel)) {
+                    pickAction(getString(S.s.swipe_up_action), folder) {
                         swipeV = if (it == "none" && !folder) "" else it
                         fillRows()
                     }
@@ -167,10 +167,10 @@ fun MainActivity.editDialog(
             rows.addView(
                 listItem(
                     symbol("down"),
-                    getString(R.string.swipe_down_action),
+                    getString(S.s.swipe_down_action),
                     actionName(swipeDownV.ifEmpty { "none" }, repo::appLabel),
                 ) {
-                    pickAction(getString(R.string.swipe_down_action), folder) {
+                    pickAction(getString(S.s.swipe_down_action), folder) {
                         swipeDownV = if (it == "none") "" else it
                         fillRows()
                     }
@@ -181,8 +181,8 @@ fun MainActivity.editDialog(
             rows.addView(
                 listItem(
                     symbol("moon"),
-                    getString(R.string.night_icon),
-                    if (nightV.isEmpty()) getString(R.string.night_icon_same) else iconSource(nightV),
+                    getString(S.s.night_icon),
+                    if (nightV.isEmpty()) getString(S.s.night_icon_same) else iconSource(nightV),
                     trailing =
                         nightV
                             .takeIf { it.isNotEmpty() }
@@ -193,13 +193,13 @@ fun MainActivity.editDialog(
                                 }
                             },
                 ) {
-                    pickIcon(folder, getString(R.string.night_icon_same_option), appComponent, onNightPicked)
+                    pickIcon(folder, getString(S.s.night_icon_same_option), appComponent, onNightPicked)
                 },
             )
         if (edit.nightIcon != null && looks.nightMode() != NightMode.OFF) {
             imageIcon(nightV)?.let { (uri, reshape) ->
                 rows.addView(
-                    checkRow(getString(R.string.reshape_icon), reshape) { on ->
+                    checkRow(getString(S.s.reshape_icon), reshape) { on ->
                         nightV = if (on) "uri:$uri" else "uriraw:$uri"
                         fillRows()
                     },
@@ -209,17 +209,17 @@ fun MainActivity.editDialog(
         if (edit.nicknames != null) {
             val summary =
                 listOfNotNull(
-                        nickV.takeIf { it.isNotBlank() }?.let { getString(R.string.search_nickname_summary, it) },
-                        trigV.takeIf { it.isNotBlank() }?.let { getString(R.string.search_trigger_summary, it) },
+                        nickV.takeIf { it.isNotBlank() }?.let { getString(S.s.search_nickname_summary, it) },
+                        trigV.takeIf { it.isNotBlank() }?.let { getString(S.s.search_trigger_summary, it) },
                     )
                     .joinToString(" · ")
-                    .ifEmpty { getString(R.string.search_nickname_none) }
+                    .ifEmpty { getString(S.s.search_nickname_none) }
             rows.addView(
-                listItem(symbol("tag"), getString(R.string.search_edit_nickname), summary) {
+                listItem(symbol("tag"), getString(S.s.search_edit_nickname), summary) {
                     val p = (24 * dp).toInt()
                     val g = (12 * dp).toInt()
-                    val nf = field(nickV, getString(R.string.search_nickname_hint))
-                    val tf = field(trigV, getString(R.string.search_trigger_hint))
+                    val nf = field(nickV, getString(S.s.search_nickname_hint))
+                    val tf = field(trigV, getString(S.s.search_trigger_hint))
                     val form =
                         LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
@@ -228,9 +228,9 @@ fun MainActivity.editDialog(
                             addView(tf, LinearLayout.LayoutParams(-1, -2).apply { topMargin = g })
                         }
                     sheet()
-                        .setTitle(R.string.search_edit_nickname)
+                        .setTitle(S.s.search_edit_nickname)
                         .setView(form)
-                        .setPositiveButton(R.string.ok) { _, _ ->
+                        .setPositiveButton(S.s.ok) { _, _ ->
                             nickV =
                                 nf.text
                                     .toString()
@@ -241,7 +241,7 @@ fun MainActivity.editDialog(
                             trigV = tf.text.toString().trim().lowercase(Locale.ROOT).filter { !it.isWhitespace() }
                             fillRows()
                         }
-                        .setNegativeButton(R.string.cancel, null)
+                        .setNegativeButton(S.s.cancel, null)
                         .show()
                 },
             )
@@ -249,10 +249,10 @@ fun MainActivity.editDialog(
         // Only while badges are on, as there is nothing to hide otherwise.
         if (edit.badge != null && looks.badgeMode().shows) {
             val who = { name.text.toString().trim().ifEmpty { defaultLabel } }
-            fun summary() = getString(if (badgeV) R.string.badge_shown_for else R.string.badge_hidden_for, who())
+            fun summary() = getString(if (badgeV) S.s.badge_shown_for else S.s.badge_hidden_for, who())
             val toggle = Toggle(this, badgeV)
             rows.addView(
-                listItem(symbol("badge"), getString(R.string.notification_badge), summary(), trailing = toggle) { row ->
+                listItem(symbol("badge"), getString(S.s.notification_badge), summary(), trailing = toggle) { row ->
                         badgeV = !badgeV
                         toggle.checked = badgeV
                         (((row as LinearLayout).getChildAt(1) as LinearLayout).getChildAt(1) as TextView).text =
@@ -262,7 +262,7 @@ fun MainActivity.editDialog(
             )
             if (pkg != null)
                 rows.addView(
-                    listItem(symbol("notifications"), getString(R.string.app_notification_settings)) {
+                    listItem(symbol("notifications"), getString(S.s.app_notification_settings)) {
                         runCatching {
                             startActivity(
                                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -286,7 +286,7 @@ fun MainActivity.editDialog(
     sheet()
         .setTitle(title)
         .setView(ScrollView(this).apply { addView(box) })
-        .setPositiveButton(R.string.save) { _, _ ->
+        .setPositiveButton(S.s.save) { _, _ ->
             onSave(
                 ItemEdit(
                     name.text.toString().trim(),
@@ -300,7 +300,7 @@ fun MainActivity.editDialog(
                 ),
             )
         }
-        .setNegativeButton(R.string.cancel, null)
+        .setNegativeButton(S.s.cancel, null)
         .setOnDismissListener {
             if (IconGridActivity.onPicked === onIconPicked || IconGridActivity.onPicked === onNightPicked)
                 IconGridActivity.onPicked = null
@@ -313,11 +313,11 @@ private fun MainActivity.iconSource(icon: String): String =
     when {
         icon.startsWith("pack:") ->
             icon.removePrefix("pack:").substringBefore(':').let { p ->
-                getString(R.string.icon_from_pack, iconPacks(this).firstOrNull { it.first == p }?.second ?: p)
+                getString(S.s.icon_from_pack, iconPacks(this).firstOrNull { it.first == p }?.second ?: p)
             }
-        icon.startsWith("app:") -> getString(R.string.icon_from_app)
-        icon == "first" -> getString(R.string.icon_first_app)
-        else -> getString(R.string.icon_from_gallery)
+        icon.startsWith("app:") -> getString(S.s.icon_from_app)
+        icon == "first" -> getString(S.s.icon_first_app)
+        else -> getString(S.s.icon_from_gallery)
     }
 
 /** Whether [key]'s app shows its notification badge: on unless its Edit sheet turned it off. */
@@ -353,7 +353,7 @@ fun MainActivity.editItem(
 ) {
     val default =
         when {
-            item.folder -> getString(R.string.folder)
+            item.folder -> getString(S.s.folder)
             item.isApp -> repo.appLabel(item.appKey) ?: ""
             else -> resolve(item.copy(label = ""))?.first?.toString() ?: ""
         }
@@ -361,7 +361,7 @@ fun MainActivity.editItem(
     // that one could never be undone from the home screen (#92). Saved as no override, the drawer's icon cleared.
     val own = if (item.isApp) ownIconCode(item.pkg, item.cls, item.user) else ""
     editDialog(
-        getString(if (item.folder) R.string.edit_folder else R.string.edit),
+        getString(if (item.folder) S.s.edit_folder else S.s.edit),
         ItemEdit(
             item.label,
             item.icon,
@@ -406,7 +406,7 @@ fun MainActivity.editApp(app: App) {
     val own = ownIconCode(app.pkg, app.cls, app.serial)
     val existingNick = store.nicknames().firstOrNull { it.kind == "app" && it.target == app.key }
     editDialog(
-        getString(R.string.edit_app),
+        getString(S.s.edit_app),
         ItemEdit(
             c?.optString("label") ?: "",
             c?.optString("icon") ?: "",
@@ -512,7 +512,7 @@ private val packMatchLoader =
  */
 fun MainActivity.pickIcon(
     folder: Boolean = false,
-    default: String = getString(R.string.icon_default_option),
+    default: String = getString(S.s.icon_default_option),
     appComponent: Pair<String, String>? = null,
     onPicked: (String) -> Unit,
 ) {
@@ -520,25 +520,25 @@ fun MainActivity.pickIcon(
     val firstApp = if (folder) 1 else 0
     val rows =
         listOf(symbol("refresh") to default) +
-            (if (folder) listOf(symbol("folder") to getString(R.string.icon_first_app)) else emptyList()) +
+            (if (folder) listOf(symbol("folder") to getString(S.s.icon_first_app)) else emptyList()) +
             packs.map { (pkg, name) ->
                 runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() to
-                    getString(R.string.icon_from_pack, name)
+                    getString(S.s.icon_from_pack, name)
             } +
-            (symbol("apps") to getString(R.string.icon_from_app)) +
-            (symbol("image") to getString(R.string.icon_from_gallery))
+            (symbol("apps") to getString(S.s.icon_from_app)) +
+            (symbol("image") to getString(S.s.icon_from_gallery))
     fun handlePick(i: Int) {
         when {
             i == 0 -> onPicked("")
             folder && i == 1 -> onPicked("first")
             i <= packs.size + firstApp -> pickPackIcon(packs[i - 1 - firstApp].first, onPicked)
             i == packs.size + 1 + firstApp ->
-                pickApp(getString(R.string.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
+                pickApp(getString(S.s.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
             else -> pickImage { onPicked("uri:$it") }
         }
     }
     if (appComponent == null || packs.isEmpty()) {
-        pickList(getString(R.string.icon), rows, onPick = ::handlePick)
+        pickList(getString(S.s.icon), rows, onPick = ::handlePick)
         return
     }
     val hPad = (24 * dp).toInt()
@@ -553,7 +553,7 @@ fun MainActivity.pickIcon(
             setPadding(hPad, (4 * dp).toInt(), hPad, (8 * dp).toInt())
         }
     stripBox.addView(
-        legend(getString(R.string.icon_pack_matches), 11f).apply {
+        legend(getString(S.s.icon_pack_matches), 11f).apply {
             setPadding(hPad, (8 * dp).toInt(), hPad, (4 * dp).toInt())
         },
     )
@@ -590,9 +590,9 @@ fun MainActivity.pickIcon(
     val dismissed = java.util.concurrent.atomic.AtomicBoolean(false)
     dlg =
         sheet()
-            .setTitle(R.string.icon)
+            .setTitle(S.s.icon)
             .setView(ScrollView(this).apply { addView(content) })
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(S.s.cancel, null)
             .setOnDismissListener { dismissed.set(true) }
             .show()
     val alive = lifetime.token()
@@ -651,7 +651,7 @@ fun MainActivity.pickIcon(
 /** Opens [pkg]'s icon grid; [onPicked] gets the icon chosen there. */
 private fun MainActivity.pickPackIcon(pkg: String, onPicked: (String) -> Unit) {
     if (loadIconPack(this, pkg) == null) {
-        toast(getString(R.string.icon_pack_unreadable))
+        toast(getString(S.s.icon_pack_unreadable))
         return
     }
     val token = IconGridActivity.setPick(onPicked)

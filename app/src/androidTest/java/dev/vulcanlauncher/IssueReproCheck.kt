@@ -607,7 +607,7 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                     .let { m -> ui { m.invoke(a.homeMenus) } }
                 settle()
                 val choose = dialogs().last()
-                val wantShortcut = a.getString(R.string.app_shortcut)
+                val wantShortcut = a.getString(S.s.app_shortcut)
                 ui {
                     val lv = choose.listView
                     val idx = (0 until lv.adapter.count).first { lv.adapter.getItem(it)?.toString() == wantShortcut }
@@ -672,7 +672,7 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                     "#6/contrast",
                     dialogs(s).isNotEmpty() &&
                         all(dialogs(s).last().window!!.decorView).filterIsInstance<TextView>().any {
-                            it.text.toString() == s.getString(R.string.low_contrast)
+                            it.text.toString() == s.getString(S.s.low_contrast)
                         },
                     "low contrast asks before saving",
                 )
@@ -693,7 +693,7 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                 )
                 ui { s.showPage(GESTURES) }
                 settle()
-                tap(text(s.root, s.getString(R.string.gesture_swipeup)))
+                tap(text(s.root, s.getString(S.s.gesture_swipeup)))
                 shot("15-gesture-actions")
                 back()
                 clean()
@@ -794,12 +794,12 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                     shot("08-russian-home")
                     check(
                         "#2",
-                        s.getString(R.string.settings) != "Settings",
-                        "Russian resource title=${s.getString(R.string.settings)}",
+                        s.getString(S.s.settings) != "Settings",
+                        "Russian resource title=${s.getString(S.s.settings)}",
                     )
                     val title =
                         all(s.root).filterIsInstance<TextView>().first {
-                            it.text.toString() == s.getString(R.string.set_hideClock)
+                            it.text.toString() == s.getString(S.s.set_hideClock)
                         }
                     check(
                         "#8",
@@ -858,7 +858,7 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                     "privateUser=${a.repo.spaces.privateUser}; locked=${a.repo.spaces.privateLocked}; private apps=${a.repo.apps.values.count { a.repo.spaces.isPrivate(it) }}; tabKeys=${field(a.drawer,"tabKeys")}",
                 )
                 if (a.repo.spaces.privateUser != null) {
-                    tap(text(field(a.drawer, "tabs") as View, a.getString(R.string.tab_private)))
+                    tap(text(field(a.drawer, "tabs") as View, a.getString(S.s.tab_private)))
                     shot("03-private-locked")
                     check(
                         "#3/locked",

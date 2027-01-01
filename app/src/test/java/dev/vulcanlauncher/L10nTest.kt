@@ -15,42 +15,39 @@ class L10nTest {
     ): ByteArray {
         val out = ByteArrayOutputStream()
         DataOutputStream(out).use { d ->
-            d.writeByte('V'.code)
-            d.writeByte(1)
-            val s = strings.sortedBy { it.first }
-            d.writeShort(s.size)
-            if (s.isNotEmpty()) {
-                var prev = s[0].first
-                d.writeInt(prev)
-                val utf8s = s.map { (id, txt) ->
-                    d.writeShort(id - prev)
-                    prev = id
-                    txt.toByteArray(Charsets.UTF_8)
+            fun writeIds(ids: List<Int>) {
+                d.writeShort(ids.size)
+                if (ids.isEmpty()) return
+                val base = ids.first()
+                val span = ids.last() - base + 1
+                d.writeInt(base)
+                d.writeInt(span)
+                val bitmap = ByteArray((span + 7) ushr 3)
+                for (id in ids) {
+                    val k = id - base
+                    bitmap[k ushr 3] = (bitmap[k ushr 3].toInt() or (1 shl (k and 7))).toByte()
                 }
-                for (b in utf8s) d.writeShort(b.size)
-                for (b in utf8s) d.write(b)
+                d.write(bitmap)
+            }
+            d.writeByte('V'.code)
+            d.writeByte(2)
+            val s = strings.sortedBy { it.first }
+            writeIds(s.map { it.first })
+            for ((_, txt) in s) {
+                d.write(txt.toByteArray(Charsets.UTF_8))
+                d.writeByte(0)
             }
             val p = plurals.sortedBy { it.first }
-            d.writeShort(p.size)
-            if (p.isNotEmpty()) {
-                var prev = p[0].first
-                d.writeInt(prev)
-                for ((id, _) in p) {
-                    d.writeShort(id - prev)
-                    prev = id
+            writeIds(p.map { it.first })
+            for ((_, items) in p) {
+                val sorted = items.sortedBy { it.first }
+                var mask = 0
+                for ((code, _) in sorted) mask = mask or (1 shl code.toInt())
+                d.writeByte(mask)
+                for ((_, txt) in sorted) {
+                    d.write(txt.toByteArray(Charsets.UTF_8))
+                    d.writeByte(0)
                 }
-                val allBytes = p.map { (_, items) ->
-                    val sorted = items.sortedBy { it.first }
-                    d.writeByte(sorted.size)
-                    sorted.map { (code, txt) -> code to txt.toByteArray(Charsets.UTF_8) }
-                }
-                for (items in allBytes) {
-                    for ((code, b) in items) {
-                        d.writeByte(code.toInt())
-                        d.writeShort(b.size)
-                    }
-                }
-                for (items in allBytes) for ((_, b) in items) d.write(b)
             }
         }
         return out.toByteArray()
@@ -87,6 +84,17 @@ class L10nTest {
         assertEquals("%1\$d App", child.plural(0x7f050000, 1))
         assertEquals("%1\$d Apps", child.plural(0x7f050000, 3))
         assertNull(child.plural(0x7f050099, 1))
+
+        // Collapsed plural (only `other` stored): requested `one` falls back cleanly to `other`.
+        val collapsedBytes =
+            encodePack(
+                strings = emptyList(),
+                plurals = listOf(0x7f200000 to listOf(L10n.quantityCode("other") to "%1\$d items")),
+            )
+        val collapsed =
+            L10nPack.read(ByteArrayInputStream(collapsedBytes), Locale.ENGLISH, pluralSelector = simpleSelector)
+        assertEquals("%1\$d items", collapsed.plural(0x7f200000, 1))
+        assertEquals("%1\$d items", collapsed.plural(0x7f200000, 5))
     }
 
     @Test
@@ -120,6 +128,13 @@ class L10nTest {
         )
         assertEquals(listOf("id"), L10n.resolveLocaleTags(listOf(Locale("in", "ID")), withExtras)?.tags)
         assertEquals(listOf("yi"), L10n.resolveLocaleTags(listOf(Locale("ji")), withExtras)?.tags)
+
+        // Release builds bundle "en" in available: English and unsupported locales resolve to en.l10n.
+        val releaseAvailable = available + setOf("en", "en-gb")
+        assertEquals(listOf("en"), L10n.resolveLocaleTags(listOf(Locale.US, Locale.GERMAN), releaseAvailable)?.tags)
+        assertEquals(listOf("en-gb", "en"), L10n.resolveLocaleTags(listOf(Locale.UK), releaseAvailable)?.tags)
+        assertEquals(listOf("en"), L10n.resolveLocaleTags(listOf(Locale.KOREAN), releaseAvailable)?.tags)
+        assertEquals(listOf("de"), L10n.resolveLocaleTags(listOf(Locale.GERMAN), releaseAvailable)?.tags)
     }
 
     @Test

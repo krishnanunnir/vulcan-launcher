@@ -97,21 +97,21 @@ abstract class VulcanActivity : Activity() {
     /** Both gestures and the Permissions page show this before opening Android's grant screen. */
     fun requestActionAccess() {
         dialog()
-            .setTitle(R.string.accessibility_title)
-            .setMessage(R.string.accessibility_text)
-            .setPositiveButton(R.string.agree_open_settings) { _, _ ->
+            .setTitle(S.s.accessibility_title)
+            .setMessage(S.s.accessibility_text)
+            .setPositiveButton(S.s.agree_open_settings) { _, _ ->
                 runCatching {
                     startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
-                    .onFailure { toast(R.string.no_app_handles) }
+                    .onFailure { toast(S.s.no_app_handles) }
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(S.s.cancel, null)
             .show()
     }
 
     fun showPrivacyPolicy() {
         val policy = resources.openRawResource(R.raw.privacy_policy).bufferedReader().use { it.readText() }
-        dialog().setTitle(R.string.privacy_policy).setMessage(policy).setPositiveButton(R.string.ok, null).show()
+        dialog().setTitle(S.s.privacy_policy).setMessage(policy).setPositiveButton(S.s.ok, null).show()
     }
 
     lateinit var store: Store
@@ -358,7 +358,7 @@ abstract class VulcanActivity : Activity() {
                     this@VulcanActivity,
                     repo.icon(it),
                     repo.badgeKey(it.pkg, it.serial),
-                ) to if (repo.spaces.isWork(it)) getString(R.string.work_app, repo.label(it)) else repo.label(it)
+                ) to if (repo.spaces.isWork(it)) getString(S.s.work_app, repo.label(it)) else repo.label(it)
             },
             appIcon = true,
         ) {
@@ -373,22 +373,22 @@ abstract class VulcanActivity : Activity() {
     fun pickAction(title: String, folder: Boolean = false, shortcut: Boolean = true, onPicked: (String) -> Unit) {
         val extra =
             listOfNotNull<Triple<String, Int, () -> Unit>>(
-                Triple("carousel", R.string.jump_to_page_item) {
+                Triple("carousel", S.s.jump_to_page_item) {
                     sheet()
-                        .setTitle(R.string.page)
-                        .setItems(Array(home.pageLayout.pages) { getString(R.string.page_n, it + 1) }) { _, p ->
+                        .setTitle(S.s.page)
+                        .setItems(Array(home.pageLayout.pages) { getString(S.s.page_n, it + 1) }) { _, p ->
                             onPicked("page:$p")
                         }
                         .show()
                 },
-                Triple("apps", R.string.open_app_item) {
-                    pickApp(getString(R.string.open_app)) { onPicked("app:${it.key}") }
+                Triple("apps", S.s.open_app_item) {
+                    pickApp(getString(S.s.open_app)) { onPicked("app:${it.key}") }
                 },
-                Triple("globe", R.string.open_website_item) { askWebsiteUrl(onPicked = onPicked) },
-                Triple("bolt", R.string.intent_uri_item) { askIntentUri(onPicked = onPicked) },
-                if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
-                if (folder) Triple("apps", R.string.action_first_in_folder) { onPicked("first") } else null,
-                if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
+                Triple("globe", S.s.open_website_item) { askWebsiteUrl(onPicked = onPicked) },
+                Triple("bolt", S.s.intent_uri_item) { askIntentUri(onPicked = onPicked) },
+                if (shortcut) Triple("link", S.s.app_shortcut_item) { pickShortcut(onPicked) } else null,
+                if (folder) Triple("apps", S.s.action_first_in_folder) { onPicked("first") } else null,
+                if (folder) Triple("folder", S.s.action_open_folder) { onPicked("folder") } else null,
             )
         val rows =
             ACTIONS.zip(ACTION_NAMES).map { (a, n) -> ACTION_SYMBOLS[a]?.let { symbol(it) } to getString(n) } +
@@ -402,10 +402,10 @@ abstract class VulcanActivity : Activity() {
      */
     fun askWebsiteUrl(current: String = "", onPicked: (String) -> Unit) =
         askUri(
-            R.string.open_website_item,
-            R.string.open_website_hint,
+            S.s.open_website_item,
+            S.s.open_website_hint,
             current,
-            R.string.open_website_invalid,
+            S.s.open_website_invalid,
             { normalizeUrlInput(it)?.let { url -> "url:$url" } },
             onPicked,
         )
@@ -416,10 +416,10 @@ abstract class VulcanActivity : Activity() {
      */
     fun askIntentUri(current: String = "", onPicked: (String) -> Unit) =
         askUri(
-            R.string.intent_uri_item,
-            R.string.intent_uri_hint,
+            S.s.intent_uri_item,
+            S.s.intent_uri_hint,
             current.removePrefix(URI_ACTION),
-            R.string.intent_uri_invalid,
+            S.s.intent_uri_invalid,
             { intentUriCode(it, packageName) },
             onPicked,
         )
@@ -451,8 +451,8 @@ abstract class VulcanActivity : Activity() {
             sheet()
                 .setTitle(title)
                 .setView(box)
-                .setPositiveButton(R.string.save, null)
-                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(S.s.save, null)
+                .setNegativeButton(S.s.cancel, null)
                 .show()
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val code = validate(input.text.toString())
@@ -473,10 +473,10 @@ abstract class VulcanActivity : Activity() {
      */
     fun pickShortcut(onPicked: (String) -> Unit) {
         if (!runCatching { home.launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) {
-            toast(R.string.shortcut_requires_home)
+            toast(S.s.shortcut_requires_home)
             return
         }
-        pickApp(getString(R.string.app_shortcut)) { app ->
+        pickApp(getString(S.s.app_shortcut)) { app ->
             val listed = home.repo.shortcutsFor(app)
             // PackageManager only queries the personal profile and startActivityForResult launches in it: skip
             // mismatched personal-profile shortcut makers for non-personal apps (#42) and Vulcan's own shortcut screen.
@@ -490,7 +490,7 @@ abstract class VulcanActivity : Activity() {
                         )
                         .filter { it.activityInfo.exported && it.activityInfo.packageName != packageName }
             if (listed.isEmpty() && makers.isEmpty()) {
-                toast(R.string.no_app_shortcuts, home.repo.label(app))
+                toast(S.s.no_app_shortcuts, home.repo.label(app))
                 return@pickApp
             }
             val rows =
@@ -527,7 +527,7 @@ abstract class VulcanActivity : Activity() {
      */
     fun shortcutMade(ok: Boolean, data: android.content.Intent?, end: HandOffEnd) {
         val done = onShortcutMade.also { onShortcutMade = null } ?: return
-        if (end == HandOffEnd.FAILED) return toast(R.string.shortcut_unavailable)
+        if (end == HandOffEnd.FAILED) return toast(S.s.shortcut_unavailable)
         if (!ok || data == null) return
         val req = runCatching { home.launcherApps.getPinItemRequest(data) }.getOrNull()
         if (req == null) {
@@ -536,13 +536,13 @@ abstract class VulcanActivity : Activity() {
         }
         val s = req.shortcutInfo ?: return
         if (home.repo.isProfileHidden(s.userHandle)) {
-            toast(R.string.shortcut_unavailable)
+            toast(S.s.shortcut_unavailable)
             return
         }
         // The default home app can change while the other app's screen is open.
         if (runCatching { req.accept() }.getOrDefault(false))
             done(shortcutCode(s.`package`, s.id, home.um.getSerialNumberForUser(s.userHandle)))
-        else toast(R.string.shortcut_requires_home)
+        else toast(S.s.shortcut_requires_home)
     }
 
     /**

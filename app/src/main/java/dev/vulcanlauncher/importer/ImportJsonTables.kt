@@ -3,7 +3,7 @@ package dev.vulcanlauncher.importer
 import android.content.Context
 import android.os.UserHandle
 import android.os.UserManager
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import org.json.JSONArray
@@ -308,7 +308,7 @@ fun jsonTablesDrawer(tables: Map<String, String>, serialOf: (Int) -> Long): Impo
 }
 
 object JsonTablesFormat : BackupFormat {
-    override val name = R.string.format_octopi
+    override val name = S.s.format_octopi
     override val reads = listOf(".txt")
 
     override fun matches(archive: BackupArchive) = "Screen.txt" in archive && "HomeScreenIcon.txt" in archive
@@ -332,7 +332,7 @@ object JsonTablesFormat : BackupFormat {
                 rows,
                 ranks,
                 settings["dockCols"]?.toInt() ?: 5,
-                folderName = context.getString(R.string.folder),
+                folderName = context.getString(S.s.folder),
             ),
             settings,
             name,

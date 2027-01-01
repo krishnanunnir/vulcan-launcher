@@ -18,23 +18,22 @@ import android.util.AttributeSet
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import dev.vulcanlauncher.model.editSaved
-import java.io.BufferedInputStream
-import java.io.DataInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.Arrays
 import java.util.Locale
 
 /**
- * Runtime loader for compressed non-English translation packs (`assets/l10n/<tag>.l10n`).
+ * Runtime loader for compressed translation packs (`assets/l10n/<tag>.l10n`).
  *
- * Android 11+ requires `resources.arsc` to be stored uncompressed in the APK, so keeping all translated strings there
- * costs ~45 KB per language. Storing non-English strings in compressed APK assets cuts that to ~8 KB per language while
- * keeping translators on standard `res/values-<lang>/strings.xml` files. English users never load a pack (zero memory
- * and zero wrapper overhead).
+ * Android 11+ requires `resources.arsc` to be stored uncompressed in the APK. Keeping strings and plurals in compressed
+ * v2 packs (including `en.l10n` in release builds, leaving only manifest/xml and untranslatable entries in
+ * `resources.arsc`) keeps translators on standard `res/values-<lang>/strings.xml` files while cutting ~185 KB from the
+ * APK. Debug builds keep English in `resources.arsc` so Android's `en-XA` pseudo-locale stays intact.
  */
 object L10n {
     private const val MAGIC = 'V'.code
-    private const val VERSION = 1
+    private const val VERSION = 2
     /** Stored in `data` SharedPreferences on API < 33; API 33+ uses Android's `LocaleManager`. */
     const val PREF_LANGUAGE = "appLanguage"
 
@@ -96,8 +95,9 @@ object L10n {
             }
         val tags = available(base)
         if (tags.isEmpty()) return base
-        // Fast path: English (including debug en-XA) lives in resources.arsc unless a specific en-* pack exists.
-        if (locales[0].language.equals("en", ignoreCase = true) && tags.none { it.startsWith("en-") }) return base
+        // Fast path (debug builds without en.l10n): English and en-XA live in resources.arsc.
+        if (locales[0].language.equals("en", ignoreCase = true) && tags.none { it == "en" || it.startsWith("en-") })
+            return base
         val resolved = resolveLocaleTags(locales, tags) ?: return base
         val pack = loadChain(base, resolved.tags, resolved.locale) ?: return base
         return L10nResources(base, pack)
@@ -222,11 +222,10 @@ object L10n {
             if (cachedKey == key) return cachedPack
             var parent: L10nPack? = null
             // Load from broadest fallback (e.g. "pt") to most specific (e.g. "pt-br").
-            for (tag in tags.asReversed()) {
+            for (i in tags.indices.reversed()) {
+                val tag = tags[i]
                 val decoded = runCatching {
-                    base.assets.open("l10n/$tag.l10n").use { raw ->
-                        L10nPack.read(BufferedInputStream(raw), locale, parent)
-                    }
+                    base.assets.open("l10n/$tag.l10n").use { raw -> L10nPack.read(raw, locale, parent) }
                 }
                     .getOrNull()
                 if (decoded != null) parent = decoded
@@ -263,12 +262,16 @@ object L10n {
                 val t = "$lang-$country"
                 if (t in available) chain += t
             }
-            // Base English lives in resources.arsc; stop here if no regional English pack matched above.
-            if (lang == "en") return if (chain.isNotEmpty()) ResolvedLocale(chain, loc) else null
+            // Stop on English: in release builds "en" is bundled in assets/l10n/en.l10n; in debug it lives in arsc.
+            if (lang == "en") {
+                if ("en" in available) chain += "en"
+                return if (chain.isNotEmpty()) ResolvedLocale(chain, loc) else null
+            }
             if (lang in available) chain += lang
             if (chain.isNotEmpty()) return ResolvedLocale(chain, loc)
         }
-        return null
+        // Unsupported system locale(s) on release builds fall back to bundled en.l10n rather than missing arsc entries.
+        return if ("en" in available) ResolvedLocale(listOf("en"), Locale.ENGLISH) else null
     }
 
     /** Java's legacy ISO-639 codes (`iw`→`he`, `in`→`id`, `ji`→`yi`) normalized to modern BCP-47 tags. */
@@ -290,9 +293,10 @@ object L10n {
             else -> 5 // "other"
         }
 
-    fun readPackHeader(input: DataInputStream) {
-        val magic = input.readUnsignedByte()
-        val version = input.readUnsignedByte()
+    fun readPackHeader(bytes: ByteArray) {
+        require(bytes.size >= 2) { "Truncated L10n pack" }
+        val magic = bytes[0].toInt() and 0xFF
+        val version = bytes[1].toInt() and 0xFF
         require(magic == MAGIC && version == VERSION) { "Bad L10n header: $magic/$version" }
     }
 }
@@ -336,64 +340,72 @@ class L10nPack(
             return { qty -> L10n.quantityCode(rules.select(qty.toDouble())) }
         }
 
+        private fun readAll(stream: InputStream): ByteArray {
+            val out = ByteArrayOutputStream(maxOf(4096, stream.available()))
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+            }
+            return out.toByteArray()
+        }
+
         fun read(
             stream: InputStream,
             locale: Locale,
             parent: L10nPack? = null,
             pluralSelector: (Int) -> Byte = defaultPluralSelector(locale),
         ): L10nPack {
-            val d = DataInputStream(stream)
-            L10n.readPackHeader(d)
-
-            val sCount = d.readUnsignedShort()
-            val sIds = IntArray(sCount)
-            val sVals = Array(sCount) { "" }
-            if (sCount > 0) {
-                var cur = d.readInt()
-                for (i in 0 until sCount) {
-                    cur += d.readUnsignedShort()
-                    sIds[i] = cur
+            val b = readAll(stream)
+            L10n.readPackHeader(b)
+            var pos = 2
+            fun u8(): Int = b[pos++].toInt() and 0xFF
+            fun u16(): Int = (u8() shl 8) or u8()
+            fun i32(): Int = (u8() shl 24) or (u8() shl 16) or (u8() shl 8) or u8()
+            fun readStr(): String {
+                val start = pos
+                while (b[pos].toInt() != 0) pos++
+                val s = String(b, start, pos - start, Charsets.UTF_8)
+                pos++ // NUL terminator
+                return s
+            }
+            fun readIds(): IntArray {
+                val count = u16()
+                val ids = IntArray(count)
+                if (count == 0) return ids
+                val base = i32()
+                val span = i32()
+                val bmStart = pos
+                pos += (span + 7) ushr 3
+                var idx = 0
+                for (k in 0 until span) {
+                    if ((b[bmStart + (k ushr 3)].toInt() and (1 shl (k and 7))) != 0) ids[idx++] = base + k
                 }
-                val lens = IntArray(sCount) { d.readUnsignedShort() }
-                for (i in 0 until sCount) {
-                    val buf = ByteArray(lens[i])
-                    d.readFully(buf)
-                    sVals[i] = String(buf, Charsets.UTF_8)
-                }
+                return ids
             }
 
-            val pCount = d.readUnsignedShort()
-            val pIds = IntArray(pCount)
-            val pCodes = Array(pCount) { ByteArray(0) }
-            val pVals = Array(pCount) { emptyArray<String>() }
-            if (pCount > 0) {
-                var cur = d.readInt()
-                for (i in 0 until pCount) {
-                    cur += d.readUnsignedShort()
-                    pIds[i] = cur
-                }
-                val counts = IntArray(pCount) { d.readUnsignedByte() }
-                val allLens =
-                    Array(pCount) { i ->
-                        val n = counts[i]
-                        val codes = ByteArray(n)
-                        val lens = IntArray(n)
-                        for (j in 0 until n) {
-                            codes[j] = d.readByte()
-                            lens[j] = d.readUnsignedShort()
-                        }
-                        pCodes[i] = codes
-                        lens
+            val sIds = readIds()
+            val sVals = Array(sIds.size) { readStr() }
+
+            val pIds = readIds()
+            val pCodes = Array(pIds.size) { ByteArray(0) }
+            val pVals = Array(pIds.size) { emptyArray<String>() }
+            for (i in pIds.indices) {
+                val mask = u8()
+                val n = Integer.bitCount(mask)
+                val codes = ByteArray(n)
+                val vals = Array(n) { "" }
+                var j = 0
+                for (code in 0..5) {
+                    if ((mask and (1 shl code)) != 0) {
+                        codes[j] = code.toByte()
+                        vals[j] = readStr()
+                        j++
                     }
-                for (i in 0 until pCount) {
-                    val lens = allLens[i]
-                    pVals[i] =
-                        Array(lens.size) { j ->
-                            val buf = ByteArray(lens[j])
-                            d.readFully(buf)
-                            String(buf, Charsets.UTF_8)
-                        }
                 }
+                pCodes[i] = codes
+                pVals[i] = vals
             }
             return L10nPack(locale, sIds, sVals, pIds, pCodes, pVals, parent, pluralSelector)
         }

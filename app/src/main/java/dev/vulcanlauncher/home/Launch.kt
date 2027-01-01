@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.icons.IconImage
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.App
@@ -44,15 +45,15 @@ fun MainActivity.open(item: Item, v: View?) {
                 leftForApp()
             } catch (e: Exception) {
                 endCircle()
-                unavailableToast(item) ?: toast(R.string.cant_open_activity)
+                unavailableToast(item) ?: toast(S.s.cant_open_activity)
             }
-        else -> repo.app(item)?.let { launch(it, v) } ?: unavailableToast(item) ?: toast(R.string.app_not_installed)
+        else -> repo.app(item)?.let { launch(it, v) } ?: unavailableToast(item) ?: toast(S.s.app_not_installed)
     }
 }
 
 /** For a greyed item (#173): Android still has its app, it just can't open now. Null when it doesn't. */
 private fun MainActivity.unavailableToast(item: Item) =
-    repo.appInfo(item)?.let { toast(R.string.app_unavailable, it.loadLabel(packageManager)) }
+    repo.appInfo(item)?.let { toast(S.s.app_unavailable, it.loadLabel(packageManager)) }
 
 fun MainActivity.launch(a: App, v: View?) {
     var target = a
@@ -84,7 +85,7 @@ fun MainActivity.launch(a: App, v: View?) {
     if (!ok) {
         endCircle()
         android.util.Log.w("Vulcan", "can't launch ${a.key}", err)
-        toast(R.string.cant_open, repo.label(a))
+        toast(S.s.cant_open, repo.label(a))
         return
     }
     store.countLaunch(target.key)
@@ -128,7 +129,7 @@ fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: Vie
     .onFailure {
         endCircle()
         android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
-        toast(R.string.shortcut_unavailable)
+        toast(S.s.shortcut_unavailable)
     }
     .isSuccess
 
@@ -228,7 +229,7 @@ fun android.content.Context.legacyShortcut(data: Intent): LegacyShortcut? {
         ?.let(::saveShortcutIcon)
     return LegacyShortcut(
         LEGACY_INTENT + target.toUri(0),
-        name.ifEmpty { getString(R.string.app_shortcut) },
+        name.ifEmpty { getString(S.s.app_shortcut) },
         icon.orEmpty(),
     )
 }
@@ -318,19 +319,19 @@ fun MainActivity.startLegacyShortcut(code: String): Boolean {
     val i =
         runCatching { Intent.parseUri(code.removePrefix(LEGACY_INTENT), 0) }.getOrNull()?.let(::untrusted)
             ?: run {
-                toast(R.string.shortcut_unavailable)
+                toast(S.s.shortcut_unavailable)
                 return false
             }
     val target = i.component?.packageName ?: i.`package` ?: i.resolveActivity(packageManager)?.packageName
     if (target == null || target == packageName) {
-        toast(R.string.shortcut_unavailable)
+        toast(S.s.shortcut_unavailable)
         return false
     }
     return runCatching { startActivity(i) }
         .onSuccess { leftForApp() }
         .onFailure {
             android.util.Log.w("Vulcan", "can't start legacy shortcut", it)
-            toast(R.string.shortcut_unavailable)
+            toast(S.s.shortcut_unavailable)
         }
         .isSuccess
 }
@@ -345,7 +346,7 @@ fun MainActivity.startIntentUri(code: String): Boolean {
     val uri =
         intentUriAction(code, packageName)
             ?: run {
-                toast(R.string.intent_uri_invalid)
+                toast(S.s.intent_uri_invalid)
                 return false
             }
     val i =
@@ -372,7 +373,7 @@ fun MainActivity.startIntentUri(code: String): Boolean {
     // third-party apps throw NameNotFoundException there even though startActivity() launches exported activities fine
     // and Android's AMS rejects non-exported activities with SecurityException.
     if (i.resolveActivity(packageManager)?.packageName == packageName) {
-        toast(R.string.intent_uri_invalid)
+        toast(S.s.intent_uri_invalid)
         return false
     }
     return runCatching { startActivity(i) }
@@ -382,7 +383,7 @@ fun MainActivity.startIntentUri(code: String): Boolean {
         }
         .onFailure {
             android.util.Log.w("Vulcan", "can't start custom intent uri", it)
-            toast(R.string.no_app_handles)
+            toast(S.s.no_app_handles)
         }
         .isSuccess
 }

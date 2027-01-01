@@ -62,29 +62,29 @@ class ApplyIconPackActivity : Activity() {
         }
         val match = packs.firstOrNull { it.first == requested }
         if (match == null) {
-            Toast.makeText(applicationContext, getString(R.string.icon_pack_unreadable), Toast.LENGTH_SHORT).show()
+            Toast.makeText(applicationContext, getString(S.s.icon_pack_unreadable), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         val (pkg, label) = match
         dialog =
             AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.apply_icon_pack)
-                .setMessage(getString(R.string.apply_icon_pack_confirm, label))
-                .setNegativeButton(R.string.cancel) { _, _ -> finish() }
-                .setPositiveButton(R.string.apply_style_apply) { _, _ ->
+                .setTitle(S.s.apply_icon_pack)
+                .setMessage(getString(S.s.apply_icon_pack_confirm, label))
+                .setNegativeButton(S.s.cancel) { _, _ -> finish() }
+                .setPositiveButton(S.s.apply_style_apply) { _, _ ->
                     val stillInstalled = iconPacks(this).any { it.first == pkg }
                     if (stillInstalled) {
                         Looks(this)["iconPack"] = pkg
                         MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.stale = true
                         Toast.makeText(
                                 applicationContext,
-                                getString(R.string.icon_pack_applied, label),
+                                getString(S.s.icon_pack_applied, label),
                                 Toast.LENGTH_SHORT,
                             )
                             .show()
                     } else {
-                        Toast.makeText(applicationContext, getString(R.string.icon_pack_unreadable), Toast.LENGTH_SHORT)
+                        Toast.makeText(applicationContext, getString(S.s.icon_pack_unreadable), Toast.LENGTH_SHORT)
                             .show()
                     }
                     finish()

@@ -577,7 +577,7 @@ class MainActivity : VulcanActivity() {
     val lastDown = PointF()
 
     /** A picker's result reached a launcher that was restarted meanwhile, so what it was for is gone. */
-    private fun restarted() = toast(R.string.picker_restarted)
+    private fun restarted() = toast(S.s.picker_restarted)
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1860,7 +1860,7 @@ class MainActivity : VulcanActivity() {
             if (url != null) Intent(Intent.ACTION_VIEW, Uri.parse(url))
             else Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, q)
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { toast(R.string.no_web_search_app) }
+            .onFailure { toast(S.s.no_web_search_app) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -2376,8 +2376,7 @@ class MainActivity : VulcanActivity() {
             // fit.
             item.isAction ->
                 item.label.ifEmpty {
-                    if (item.action == "settings") getString(R.string.app_name)
-                    else actionName(item.action, repo::appLabel)
+                    if (item.action == "settings") getString(S.s.app_name) else actionName(item.action, repo::appLabel)
                 } to
                     (icons.custom(item.icon)
                         ?: if (item.action == "settings")
@@ -2440,7 +2439,7 @@ class MainActivity : VulcanActivity() {
         return IconView(this, label, icon, style, badge, key, showProfile = !item.folder).apply {
             if (item.folder)
                 contentDescription =
-                    if (label.isEmpty()) getString(R.string.folder) else getString(R.string.a11y_folder_item, label)
+                    if (label.isEmpty()) getString(S.s.folder) else getString(S.s.a11y_folder_item, label)
             setOnClickListener { open(item, it) }
             onSwipe =
                 when {
@@ -2527,8 +2526,8 @@ class MainActivity : VulcanActivity() {
             }
             if (!moved) return false
             val msg =
-                if (dockItem) getString(R.string.moved_to_slot, nx + 1)
-                else getString(R.string.moved_to_grid, ny / sub + 1, nx / sub + 1)
+                if (dockItem) getString(S.s.moved_to_slot, nx + 1)
+                else getString(S.s.moved_to_grid, ny / sub + 1, nx / sub + 1)
             root.announceForAccessibility(msg)
             return true
         }
@@ -2547,8 +2546,8 @@ class MainActivity : VulcanActivity() {
             if (isDock(item.page)) homeSpans(item, sub, looks.cols * sub, looks.rows * sub)
             else listOf(item.w to item.h)
         sheet()
-            .setTitle(R.string.move_to_page)
-            .setItems(Array(pages.size) { getString(R.string.page_n, it + 1) }) { _, p ->
+            .setTitle(S.s.move_to_page)
+            .setItems(Array(pages.size) { getString(S.s.page_n, it + 1) }) { _, p ->
                 if (locked) return@setItems
                 var spot: Item? = null
                 var found = false
@@ -2569,7 +2568,7 @@ class MainActivity : VulcanActivity() {
                 if (!found) return@setItems
                 val dest = spot
                 if (dest == null) {
-                    toast(R.string.no_room)
+                    toast(S.s.no_room)
                     return@setItems
                 }
                 workspace.snapTo(dest.page)
@@ -2614,7 +2613,7 @@ class MainActivity : VulcanActivity() {
                 Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")).putExtra(Intent.EXTRA_USER, a.info.user),
             )
         }
-            .onFailure { toast(R.string.no_app_handles) }
+            .onFailure { toast(S.s.no_app_handles) }
     }
 
     /** Puts an item on the first free spot, starting at the current page; on a new last page when they are all full. */
@@ -2629,10 +2628,10 @@ class MainActivity : VulcanActivity() {
             roomy.copy(items = roomy.items + item.copy(page = spot.page, x = spot.x, y = spot.y))
         }
         if (!added) {
-            if (!quiet) toast(R.string.no_room)
+            if (!quiet) toast(S.s.no_room)
             return false
         }
-        if (!quiet) toast(R.string.added_to_home)
+        if (!quiet) toast(S.s.added_to_home)
         return true
     }
 
@@ -2654,8 +2653,8 @@ class MainActivity : VulcanActivity() {
             addedCount = n
             if (n == 0) current else next
         }
-        if (addedCount == 0) return toast(R.string.no_room)
-        toast(resources.getQuantityString(R.plurals.apps_added, addedCount, addedCount))
+        if (addedCount == 0) return toast(S.s.no_room)
+        toast(resources.getQuantityString(S.p.apps_added, addedCount, addedCount))
     }
 
     @Suppress("DEPRECATION")
@@ -2814,14 +2813,14 @@ class MainActivity : VulcanActivity() {
     /** An app's own "add a shortcut" screen answered: with a pin request, or as before Android 8 (#260). */
     private fun addShortcut(data: Intent) {
         if (locked) {
-            toast(R.string.layout_locked)
+            toast(S.s.layout_locked)
             return
         }
         val req =
             try {
                 launcherApps.getPinItemRequest(data)
             } catch (_: SecurityException) {
-                toast(R.string.shortcut_requires_home)
+                toast(S.s.shortcut_requires_home)
                 return
             } catch (_: Exception) {
                 null
@@ -2831,7 +2830,7 @@ class MainActivity : VulcanActivity() {
             if (legacy != null) {
                 addItem(Item(0, 0, 0, sub, sub, action = legacy.code, label = legacy.label, icon = legacy.icon))
             } else if (data.hasExtra(LauncherApps.EXTRA_PIN_ITEM_REQUEST)) {
-                toast(R.string.shortcut_unavailable)
+                toast(S.s.shortcut_unavailable)
             }
             return
         }
@@ -2840,7 +2839,7 @@ class MainActivity : VulcanActivity() {
             try {
                 addPinned(this, req)
             } catch (_: SecurityException) {
-                toast(R.string.shortcut_requires_home)
+                toast(S.s.shortcut_requires_home)
                 false
             }
         if (added) reloadItems()

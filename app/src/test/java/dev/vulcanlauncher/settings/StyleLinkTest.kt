@@ -1,6 +1,6 @@
 package dev.vulcanlauncher.settings
 
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.valueLabel
 import java.util.Base64
@@ -71,7 +71,7 @@ class StyleLinkTest {
         val url = styleLink({ if (it.key == "shape") custom else it.default }) { null }
         assertEquals(mapOf("shape" to custom), readStyleLink(url))
         val shapeChoice = LOOKS.first { it.key == "shape" }
-        assertEquals("Custom", shapeChoice.valueLabel(custom) { if (it == R.string.shape_custom) "Custom" else "?$it" })
+        assertEquals("Custom", shapeChoice.valueLabel(custom) { if (it == S.s.shape_custom) "Custom" else "?$it" })
     }
 
     @Test

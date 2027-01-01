@@ -46,7 +46,7 @@ class ActionShortcutActivity : Activity() {
         val labels = actions.map { getString(it.name) }.toTypedArray()
         dialog =
             AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.launcher_action)
+                .setTitle(S.s.launcher_action)
                 .setItems(labels) { _, which ->
                     val picked = actions[which]
                     val launch =

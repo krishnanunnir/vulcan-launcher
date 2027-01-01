@@ -2,7 +2,7 @@ package dev.vulcanlauncher.home
 
 import android.graphics.Rect
 import android.view.View
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import kotlin.math.abs
 
 val EFFECTS =
@@ -23,19 +23,19 @@ val EFFECTS =
     )
 val EFFECT_NAMES =
     listOf(
-        R.string.effect_simple,
-        R.string.effect_cube,
-        R.string.effect_flip,
-        R.string.effect_flipvertical,
-        R.string.dockBg_glass,
-        R.string.effect_accordion,
-        R.string.effect_cardstack,
-        R.string.effect_inout,
-        R.string.effect_revolvingdoor,
-        R.string.effect_tablet,
-        R.string.effect_throw,
-        R.string.effect_wipe,
-        R.string.effect_zoomfade,
+        S.s.effect_simple,
+        S.s.effect_cube,
+        S.s.effect_flip,
+        S.s.effect_flipvertical,
+        S.s.dockBg_glass,
+        S.s.effect_accordion,
+        S.s.effect_cardstack,
+        S.s.effect_inout,
+        S.s.effect_revolvingdoor,
+        S.s.effect_tablet,
+        S.s.effect_throw,
+        S.s.effect_wipe,
+        S.s.effect_zoomfade,
     )
 
 /**

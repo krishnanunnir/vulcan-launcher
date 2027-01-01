@@ -5,7 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.panel
@@ -30,36 +30,36 @@ val CONTRIBUTORS =
     listOf(
         Persona(
             "Krishnanunni R",
-            R.string.contrib_creator,
-            R.string.persona_architect,
-            R.string.persona_architect_line,
-            R.string.persona_architect_signature,
+            S.s.contrib_creator,
+            S.s.persona_architect,
+            S.s.persona_architect_line,
+            S.s.persona_architect_signature,
             Hat.HARD_HAT,
         ),
         Persona(
             "LiterBol",
-            R.string.contrib_translations,
-            R.string.persona_polyglot,
-            R.string.persona_polyglot_line,
-            R.string.persona_polyglot_signature,
+            S.s.contrib_translations,
+            S.s.persona_polyglot,
+            S.s.persona_polyglot_line,
+            S.s.persona_polyglot_signature,
             Hat.SPEECH_BUBBLE,
         ),
         // Android 11 device testing, crash traces and follow-up verification in fdroiddata!54678.
         Persona(
             "HatsyRei",
-            R.string.contrib_testing,
-            R.string.persona_bug_hunter,
-            R.string.persona_bug_hunter_line,
-            R.string.persona_bug_hunter_signature,
+            S.s.contrib_testing,
+            S.s.persona_bug_hunter,
+            S.s.persona_bug_hunter_line,
+            S.s.persona_bug_hunter_signature,
             Hat.MAGNIFIER,
         ),
         // Usability and feature feedback across GitHub issues, including #20, #24, #26 and #33.
         Persona(
             "SadieVane",
-            R.string.contrib_feedback,
-            R.string.persona_refiner,
-            R.string.persona_refiner_line,
-            R.string.persona_refiner_signature,
+            S.s.contrib_feedback,
+            S.s.persona_refiner,
+            S.s.persona_refiner_line,
+            S.s.persona_refiner_signature,
             Hat.RULER,
         ),
     )
@@ -70,7 +70,7 @@ fun initials(name: String) =
 
 fun SettingsActivity.contributorsPage(list: LinearLayout) {
     list.addView(
-        text(getString(R.string.contrib_thanks), 16f, m3.onSurfaceVariant).apply {
+        text(getString(S.s.contrib_thanks), 16f, m3.onSurfaceVariant).apply {
             setLineSpacing(2 * dp, 1f)
             setPadding((32 * dp).toInt(), (12 * dp).toInt(), (32 * dp).toInt(), (16 * dp).toInt())
         },
@@ -122,7 +122,7 @@ fun SettingsActivity.contributorsPage(list: LinearLayout) {
         },
     )
     list.addView(
-        text(getString(R.string.persona_hint), 13f, m3.onSurfaceVariant).apply {
+        text(getString(S.s.persona_hint), 13f, m3.onSurfaceVariant).apply {
             setLineSpacing(dp, 1f)
             setPadding((32 * dp).toInt(), (16 * dp).toInt(), (32 * dp).toInt(), (12 * dp).toInt())
         },

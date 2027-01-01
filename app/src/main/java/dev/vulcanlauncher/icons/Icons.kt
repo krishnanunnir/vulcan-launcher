@@ -23,7 +23,7 @@ import android.graphics.drawable.InsetDrawable
 import android.media.ExifInterface
 import android.net.Uri
 import android.provider.Settings
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.NightMode
@@ -65,21 +65,21 @@ val SHAPES =
     )
 val SHAPE_NAMES =
     listOf(
-        R.string.shape_system,
-        R.string.shape_circle,
-        R.string.shape_square,
-        R.string.shape_rounded,
-        R.string.shape_squircle,
-        R.string.shape_teardrop,
-        R.string.shape_pebble,
-        R.string.shape_flower,
-        R.string.shape_vessel,
-        R.string.shape_tapered,
-        R.string.shape_crop,
-        R.string.shape_pentagon,
-        R.string.shape_hexagon,
-        R.string.shape_heptagon,
-        R.string.shape_octagon,
+        S.s.shape_system,
+        S.s.shape_circle,
+        S.s.shape_square,
+        S.s.shape_rounded,
+        S.s.shape_squircle,
+        S.s.shape_teardrop,
+        S.s.shape_pebble,
+        S.s.shape_flower,
+        S.s.shape_vessel,
+        S.s.shape_tapered,
+        S.s.shape_crop,
+        S.s.shape_pentagon,
+        S.s.shape_hexagon,
+        S.s.shape_heptagon,
+        S.s.shape_octagon,
     )
 
 private val shapeOutlines = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Float, Float>>>()

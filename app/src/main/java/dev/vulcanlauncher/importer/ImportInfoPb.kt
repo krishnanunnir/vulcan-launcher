@@ -3,7 +3,7 @@ package dev.vulcanlauncher.importer
 import android.content.Context
 import android.os.UserHandle
 import android.os.UserManager
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.appKey
 
@@ -259,7 +259,7 @@ fun infoPbSettings(info: ByteArray, prefsXml: String, dataStore: ByteArray?): Ma
 private const val PREFS = "com.android.launcher3.prefs.xml"
 
 object InfoPbFormat : BackupFormat {
-    override val name = R.string.format_lawnchair
+    override val name = S.s.format_lawnchair
     // "preferences" is Lawnchair's own database, with its app-drawer folders and icon changes.
     override val reads = listOf("info.pb", "launcher.db", PREFS, "preferences.preferences_pb", "preferences")
 
@@ -272,7 +272,7 @@ object InfoPbFormat : BackupFormat {
         val db = archive["launcher.db"]
         // A backup of the wallpaper alone has no layout.
         if (db == null || contents and 1L == 0L)
-            throw ImportProblem(context.getString(R.string.import_no_layout, context.getString(name)))
+            throw ImportProblem(context.getString(S.s.import_no_layout, context.getString(name)))
         val settings = infoPbSettings(info, archive.text(PREFS), archive["preferences.preferences_pb"])
         val (rows, ranks) = readFavorites(context, db)
         val serials = HashMap<Long, Long?>()
@@ -303,7 +303,7 @@ object InfoPbFormat : BackupFormat {
                 ranks.ifEmpty { usedScreenRanks(rows) },
                 dockCols,
                 dockPages = 1,
-                folderName = context.getString(R.string.folder),
+                folderName = context.getString(S.s.folder),
             ),
             settings + own.settings,
             name,

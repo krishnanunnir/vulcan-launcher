@@ -4,7 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.net.Uri
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.model.Group
@@ -1127,7 +1127,7 @@ open class FavoritesFormat(override val name: Int, private val prefs: List<Strin
                 runCatching { readFavorites(context, candidate) }.unlessCorrupt { null }?.let { candidate to it }
             }
                 // A database without a layout table isn't a launcher backup at all.
-                ?: throw ImportProblem(context.withLaunchers(R.string.not_launcher_backup))
+                ?: throw ImportProblem(context.withLaunchers(S.s.not_launcher_backup))
         val (rows, ranks) = loaded
         val xml = prefs.joinToString("") { archive.text(it) }
         return withLauncherOwn(context, db, rows, ranks, prefValues(xml), importedPrefs(xml))
@@ -1151,15 +1151,14 @@ open class FavoritesFormat(override val name: Int, private val prefs: List<Strin
                 ranks,
                 settings["dockCols"]?.toInt() ?: 5,
                 subgrid = settings["subgrid"] == "on",
-                folderName = context.getString(R.string.folder),
+                folderName = context.getString(S.s.folder),
             ),
             settings,
             name,
         )
 }
 
-object NovaFormat :
-    FavoritesFormat(R.string.format_nova, listOf("nova.xml", "com.teslacoilsw.launcher_preferences.xml")) {
+object NovaFormat : FavoritesFormat(S.s.format_nova, listOf("nova.xml", "com.teslacoilsw.launcher_preferences.xml")) {
     override fun withLauncherOwn(
         context: Context,
         db: ByteArray,
@@ -1211,7 +1210,7 @@ object NovaFormat :
                 pages,
                 dockCols,
                 subgrid = settings["subgrid"] == "on",
-                folderName = context.getString(R.string.folder),
+                folderName = context.getString(S.s.folder),
             ),
             settings + novaLooks(all) + gestures + listOfNotNull(novaDefaultPage(all["desktop_default_page"], pages)),
             name,
@@ -1223,6 +1222,6 @@ object NovaFormat :
 }
 
 /** Any other Launcher3-style backup: its layout comes over, its settings (whose names only it knows) don't. */
-object Launcher3Format : FavoritesFormat(R.string.format_launcher3, emptyList()) {
+object Launcher3Format : FavoritesFormat(S.s.format_launcher3, emptyList()) {
     override val listed = false
 }

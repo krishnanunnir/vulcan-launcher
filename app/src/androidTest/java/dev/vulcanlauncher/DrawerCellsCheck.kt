@@ -185,7 +185,7 @@ class DrawerCellsCheck(private val test: Instrumentation) {
         same("a query typed")
         // Apps come one row at a time, then a key for the rest: open them all, so the results run past the screen.
         ui {
-            val more = all(grid).filterIsInstance<TextView>().firstOrNull { it.text == a.getString(R.string.more_apps) }
+            val more = all(grid).filterIsInstance<TextView>().firstOrNull { it.text == a.getString(S.s.more_apps) }
             if (more != null) grid.performItemClick(more, grid.getPositionForView(more), 0)
         }
         settle(600)

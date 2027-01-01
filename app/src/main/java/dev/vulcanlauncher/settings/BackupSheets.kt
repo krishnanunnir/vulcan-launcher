@@ -28,7 +28,7 @@ import android.widget.TextView
 import dev.vulcanlauncher.BackupProvider
 import dev.vulcanlauncher.EntryActivity
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.home.REQ_BACKUP
 import dev.vulcanlauncher.home.REQ_BACKUP_FOLDER
@@ -138,11 +138,11 @@ internal fun SettingsActivity.sendBackup() {
                     .apply { clipData = ClipData.newUri(contentResolver, name, uri) }
             // Not Vulcan's own "Restore in Vulcan": it refuses Vulcan's providers, this one included.
             val chooser =
-                Intent.createChooser(send, getString(R.string.backup_send))
+                Intent.createChooser(send, getString(S.s.backup_send))
                     .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, EntryActivity::class.java)))
-            runCatching { startActivity(chooser) }.onFailure { toast(R.string.no_app_handles) }
+            runCatching { startActivity(chooser) }.onFailure { toast(S.s.no_app_handles) }
         }
-        .onFailure { toast(R.string.backup_failed, it.message) }
+        .onFailure { toast(S.s.backup_failed, it.message) }
 }
 
 /** Asks before replacing the current setup with a backup file chosen from Android's picker. */
@@ -153,14 +153,12 @@ internal fun SettingsActivity.confirmRestoreFile(uri: Uri) {
         }
     }
         .getOrNull()
-    val msg =
-        if (name != null) getString(R.string.restore_file_confirm_named, name)
-        else getString(R.string.restore_file_confirm)
+    val msg = if (name != null) getString(S.s.restore_file_confirm_named, name) else getString(S.s.restore_file_confirm)
     dialog()
-        .setTitle(R.string.restore_from_file)
+        .setTitle(S.s.restore_from_file)
         .setMessage(msg)
-        .setNegativeButton(R.string.cancel, null)
-        .setPositiveButton(R.string.restore) { _, _ -> restoreBackup(uri, ::restartHome) }
+        .setNegativeButton(S.s.cancel, null)
+        .setPositiveButton(S.s.restore) { _, _ -> restoreBackup(uri, ::restartHome) }
         .show()
 }
 
@@ -172,11 +170,11 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
     val changedStyleCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
 
     val dailySummary =
-        if (autos.isEmpty()) getString(R.string.backup_daily_none_summary)
+        if (autos.isEmpty()) getString(S.s.backup_daily_none_summary)
         else
             "\u2068" +
                 resources.getQuantityString(
-                    R.plurals.backup_daily_summary,
+                    S.p.backup_daily_summary,
                     autos.size,
                     autos.size,
                     "\u2068${formatBackupDate(autos[0].lastModified())}\u2069",
@@ -184,22 +182,22 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
                 "\u2069"
     val folderSummary =
         when (fState) {
-            FolderState.OFF -> getString(R.string.backup_folder_off_summary)
+            FolderState.OFF -> getString(S.s.backup_folder_off_summary)
             FolderState.PENDING -> fName.orEmpty()
-            FolderState.SYNCED -> getString(R.string.backup_folder_on_summary, fName, formatBackupDate(fSaved))
-            FolderState.ERROR -> getString(R.string.backup_folder_err_summary, fName)
+            FolderState.SYNCED -> getString(S.s.backup_folder_on_summary, fName, formatBackupDate(fSaved))
+            FolderState.ERROR -> getString(S.s.backup_folder_err_summary, fName)
         }
     val folderRow =
-        thumbRow(getString(R.string.backup_folder_title), folderSummary, folderThumbDrawable(fState)) {
+        thumbRow(getString(S.s.backup_folder_title), folderSummary, folderThumbDrawable(fState)) {
                 showBackupFolderSheet()
             }
             .apply { if (fState == FolderState.ERROR) tintRowSummary(m3.error) }
 
     panel(
         list,
-        getString(R.string.backup_panel_auto),
+        getString(S.s.backup_panel_auto),
         listOf(
-            thumbRow(getString(R.string.backup_daily_title), dailySummary, dailyThumbDrawable(autos.size)) {
+            thumbRow(getString(S.s.backup_daily_title), dailySummary, dailyThumbDrawable(autos.size)) {
                 showDailyBackupsSheet()
             },
             folderRow,
@@ -208,14 +206,14 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
 
     panel(
         list,
-        getString(R.string.backup_panel_manual),
+        getString(S.s.backup_panel_manual),
         listOf(
-            thumbRow(getString(R.string.backup_to_file), getString(R.string.backup_save_summary), saveThumbDrawable()) {
+            thumbRow(getString(S.s.backup_to_file), getString(S.s.backup_save_summary), saveThumbDrawable()) {
                 showSaveBackupSheet()
             },
             thumbRow(
-                getString(R.string.restore_from_file),
-                getString(R.string.backup_restore_file_summary),
+                getString(S.s.restore_from_file),
+                getString(S.s.backup_restore_file_summary),
                 restoreThumbDrawable(),
             ) {
                 pickFile(REQ_RESTORE)
@@ -225,17 +223,17 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
 
     val styleSummary =
         if (changedStyleCount > 0)
-            resources.getQuantityString(R.plurals.backup_style_summary, changedStyleCount, changedStyleCount)
-        else getString(R.string.backup_style_default_summary)
+            resources.getQuantityString(S.p.backup_style_summary, changedStyleCount, changedStyleCount)
+        else getString(S.s.backup_style_default_summary)
 
     panel(
         list,
-        getString(R.string.backup_panel_style_migration),
+        getString(S.s.backup_panel_style_migration),
         listOf(
-            thumbRow(getString(R.string.backup_style_links), styleSummary, styleLinksThumbDrawable()) {
+            thumbRow(getString(S.s.backup_style_links), styleSummary, styleLinksThumbDrawable()) {
                 showStyleLinksSheet()
             },
-            thumbRow(getString(R.string.import_launcher_backup), importLaunchers(), importLauncherThumbDrawable()) {
+            thumbRow(getString(S.s.import_launcher_backup), importLaunchers(), importLauncherThumbDrawable()) {
                 pickFile(REQ_DOC)
             },
         ),
@@ -243,19 +241,19 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
 
     panel(
         list,
-        getString(R.string.backup_panel_reset),
+        getString(S.s.backup_panel_reset),
         listOf(
             thumbRow(
-                getString(R.string.quick_start),
-                getString(R.string.backup_quick_start_summary),
+                getString(S.s.quick_start),
+                getString(S.s.backup_quick_start_summary),
                 quickStartThumbDrawable(),
             ) {
                 home.showQuickStart()
                 finish()
             },
             thumbRow(
-                getString(R.string.reset_defaults),
-                getString(R.string.backup_reset_summary),
+                getString(S.s.reset_defaults),
+                getString(S.s.backup_reset_summary),
                 resetThumbDrawable(),
             ) {
                 confirmReset()
@@ -273,9 +271,9 @@ private fun View.tintRowSummary(color: Int) {
 private fun SettingsActivity.confirmReset() {
     val d =
         dialog()
-            .setTitle(R.string.reset_defaults)
-            .setMessage(R.string.reset_confirm)
-            .setPositiveButton(R.string.reset) { _, _ ->
+            .setTitle(S.s.reset_defaults)
+            .setMessage(S.s.reset_confirm)
+            .setPositiveButton(S.s.reset) { _, _ ->
                 val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
                 if (h == null) {
                     finish()
@@ -287,14 +285,14 @@ private fun SettingsActivity.confirmReset() {
                     store.reset()
                 }
                     .getOrElse {
-                        toast(getString(R.string.reset_not_saved))
+                        toast(getString(S.s.reset_not_saved))
                         return@setPositiveButton
                     }
-                if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
+                if (notBackedUp != null) toast(getString(S.s.auto_backup_not_saved))
                 widgetIds.forEach(h.widgetFlow::dropWidget)
                 restartHome()
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(S.s.cancel, null)
             .show()
     val inset = (4 * dp).roundToInt()
     d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
@@ -326,8 +324,8 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                     }
                 val slotLabel =
                     when {
-                        latest -> getString(R.string.backup_slot_latest)
-                        else -> getString(R.string.backup_slot_num, i + 1)
+                        latest -> getString(S.s.backup_slot_latest)
+                        else -> getString(S.s.backup_slot_num, i + 1)
                     }
                 val card =
                     LinearLayout(context).apply {
@@ -366,7 +364,7 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                         addView(
                             text(
                                     if (file != null) formatShortDay(file.lastModified())
-                                    else if (i == 0) getString(R.string.backup_slot_waiting) else "—",
+                                    else if (i == 0) getString(S.s.backup_slot_waiting) else "—",
                                     12f,
                                     if (file != null) m3.onSurface else m3.onSurfaceVariant,
                                     medium = file != null,
@@ -376,7 +374,7 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                         addView(
                             text(
                                 if (file != null) formatShortTime(file.lastModified())
-                                else getString(R.string.backup_slot_empty),
+                                else getString(S.s.backup_slot_empty),
                                 10.5f,
                                 m3.onSurfaceVariant,
                             ),
@@ -394,9 +392,9 @@ private fun SettingsActivity.showDailyBackupsSheet() {
     val folderNote =
         when (fState) {
             FolderState.SYNCED,
-            FolderState.PENDING -> getString(R.string.backup_daily_mirrored, fName)
-            FolderState.ERROR -> getString(R.string.backup_daily_folder_err)
-            FolderState.OFF -> getString(R.string.backup_daily_phone_only)
+            FolderState.PENDING -> getString(S.s.backup_daily_mirrored, fName)
+            FolderState.ERROR -> getString(S.s.backup_daily_folder_err)
+            FolderState.OFF -> getString(S.s.backup_daily_phone_only)
         }
     val stageContent =
         LinearLayout(this).apply {
@@ -406,7 +404,7 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                 LinearLayout(context).apply {
                     setPadding(0, (8 * dp).roundToInt(), 0, 0)
                     addView(
-                        text(getString(R.string.backup_daily_stage_policy), 11f, m3.onSurfaceVariant),
+                        text(getString(S.s.backup_daily_stage_policy), 11f, m3.onSurfaceVariant),
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
                     addView(
@@ -425,8 +423,8 @@ private fun SettingsActivity.showDailyBackupsSheet() {
         if (autos.isEmpty()) {
             listOf(
                 actionPillRow(
-                    title = getString(R.string.restore_auto_none),
-                    summary = getString(R.string.restore_auto_none_info),
+                    title = getString(S.s.restore_auto_none),
+                    summary = getString(S.s.restore_auto_none_info),
                     pill = null,
                     onClick = null,
                 ),
@@ -436,14 +434,14 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                 val saved = formatBackupDate(file.lastModified())
                 val sub =
                     when (idx) {
-                        0 -> getString(R.string.backup_copy_latest)
-                        1 -> getString(R.string.backup_copy_previous)
-                        else -> getString(R.string.backup_copy_oldest)
+                        0 -> getString(S.s.backup_copy_latest)
+                        1 -> getString(S.s.backup_copy_previous)
+                        else -> getString(S.s.backup_copy_oldest)
                     }
                 actionPillRow(
                     title = saved,
                     summary = sub,
-                    pill = getString(R.string.restore),
+                    pill = getString(S.s.restore),
                     accentPill = idx == 0,
                 ) {
                     confirmRestoreAuto(file, saved) { sheetDlg?.dismiss() }
@@ -460,21 +458,21 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
             )
         }
-    sheetDlg = compositeSheet(R.string.backup_daily_title, root, staged = false)
+    sheetDlg = compositeSheet(S.s.backup_daily_title, root, staged = false)
 }
 
 private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRestored: () -> Unit) {
     dialog()
-        .setTitle(R.string.backup_daily_restore_title)
-        .setMessage(getString(R.string.restore_auto_confirm, saved))
-        .setPositiveButton(R.string.restore) { _, _ ->
+        .setTitle(S.s.backup_daily_restore_title)
+        .setMessage(getString(S.s.restore_auto_confirm, saved))
+        .setPositiveButton(S.s.restore) { _, _ ->
             val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
             if (h == null) {
                 finish()
                 return@setPositiveButton
             }
             val s = store
-            val tooLarge = getString(R.string.backup_too_large)
+            val tooLarge = getString(S.s.backup_too_large)
             dev.vulcanlauncher.home.backupIoWorker.execute {
                 val res = runCatching {
                     val raw = file.inputStream().use { it.readAtMost(MAX_BACKUP_BYTES, tooLarge) }.decodeToString()
@@ -488,11 +486,11 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
                             h.repinShortcuts()
                             restartHome()
                         }
-                        .onFailure { toast(getString(R.string.restore_failed, it.message)) }
+                        .onFailure { toast(getString(S.s.restore_failed, it.message)) }
                 }
             }
         }
-        .setNegativeButton(R.string.cancel, null)
+        .setNegativeButton(S.s.cancel, null)
         .show()
 }
 
@@ -509,10 +507,10 @@ private fun SettingsActivity.showBackupFolderSheet() {
             background = rounded(m3.raised, 12 * dp, m3.outlineVariant, dp)
             val p = (10 * dp).roundToInt()
             setPadding(p, (8 * dp).roundToInt(), p, (8 * dp).roundToInt())
-            addView(text(getString(R.string.backup_folder_node_phone), 12.5f, m3.onSurface, medium = true))
+            addView(text(getString(S.s.backup_folder_node_phone), 12.5f, m3.onSurface, medium = true))
             addView(
                 text(
-                    resources.getQuantityString(R.plurals.backup_folder_node_copies, autos.size, autos.size),
+                    resources.getQuantityString(S.p.backup_folder_node_copies, autos.size, autos.size),
                     11f,
                     m3.onSurfaceVariant,
                 ),
@@ -540,10 +538,10 @@ private fun SettingsActivity.showBackupFolderSheet() {
         }
     val folderMeta =
         when (fState) {
-            FolderState.SYNCED -> getString(R.string.restore_auto_info, formatBackupDate(fSaved))
-            FolderState.ERROR -> getString(R.string.backup_folder_stage_err)
-            FolderState.PENDING -> getString(R.string.backup_status_ready)
-            FolderState.OFF -> getString(R.string.backup_folder_stage_tap)
+            FolderState.SYNCED -> getString(S.s.restore_auto_info, formatBackupDate(fSaved))
+            FolderState.ERROR -> getString(S.s.backup_folder_stage_err)
+            FolderState.PENDING -> getString(S.s.backup_status_ready)
+            FolderState.OFF -> getString(S.s.backup_folder_stage_tap)
         }
     val folderNode =
         LinearLayout(this).apply {
@@ -553,7 +551,7 @@ private fun SettingsActivity.showBackupFolderSheet() {
             setPadding(p, (8 * dp).roundToInt(), p, (8 * dp).roundToInt())
             addView(
                 text(
-                        if (fState == FolderState.OFF) getString(R.string.backup_folder_none) else fName.orEmpty(),
+                        if (fState == FolderState.OFF) getString(S.s.backup_folder_none) else fName.orEmpty(),
                         12.5f,
                         if (fState == FolderState.OFF) m3.onSurfaceVariant else m3.onSurface,
                         medium = true,
@@ -573,10 +571,10 @@ private fun SettingsActivity.showBackupFolderSheet() {
 
     val statusBadge =
         when (fState) {
-            FolderState.SYNCED -> statusPill(getString(R.string.backup_status_synced), m3.on)
-            FolderState.ERROR -> statusPill(getString(R.string.backup_status_reconnect), m3.error)
-            FolderState.PENDING -> statusPill(getString(R.string.backup_status_ready), null)
-            FolderState.OFF -> statusPill(getString(R.string.backup_status_off), null)
+            FolderState.SYNCED -> statusPill(getString(S.s.backup_status_synced), m3.on)
+            FolderState.ERROR -> statusPill(getString(S.s.backup_status_reconnect), m3.error)
+            FolderState.PENDING -> statusPill(getString(S.s.backup_status_ready), null)
+            FolderState.OFF -> statusPill(getString(S.s.backup_status_off), null)
         }
 
     val stageContent =
@@ -596,7 +594,7 @@ private fun SettingsActivity.showBackupFolderSheet() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, (8 * dp).roundToInt(), 0, 0)
                     addView(
-                        text(getString(R.string.backup_folder_stage_note), 11f, m3.onSurfaceVariant),
+                        text(getString(S.s.backup_folder_stage_note), 11f, m3.onSurfaceVariant),
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
                     addView(
@@ -611,9 +609,9 @@ private fun SettingsActivity.showBackupFolderSheet() {
         if (fState == FolderState.OFF) {
             listOf(
                 actionPillRow(
-                    title = getString(R.string.backup_folder_choose),
-                    summary = getString(R.string.backup_folder_choose_info),
-                    pill = getString(R.string.backup_action_choose),
+                    title = getString(S.s.backup_folder_choose),
+                    summary = getString(S.s.backup_folder_choose_info),
+                    pill = getString(S.s.backup_action_choose),
                 ) {
                     sheetDlg?.dismiss()
                     pickFolder()
@@ -624,19 +622,19 @@ private fun SettingsActivity.showBackupFolderSheet() {
                 actionPillRow(
                     title =
                         getString(
-                            if (fState == FolderState.ERROR) R.string.backup_folder_reconnect
-                            else R.string.backup_folder_change_title,
+                            if (fState == FolderState.ERROR) S.s.backup_folder_reconnect
+                            else S.s.backup_folder_change_title,
                         ),
-                    summary = getString(R.string.backup_folder_change_info),
-                    pill = getString(R.string.backup_action_change),
+                    summary = getString(S.s.backup_folder_change_info),
+                    pill = getString(S.s.backup_action_change),
                 ) {
                     sheetDlg?.dismiss()
                     pickFolder()
                 },
                 actionPillRow(
-                    title = getString(R.string.backup_folder_stop_title),
-                    summary = getString(R.string.backup_folder_stop_info, fName),
-                    pill = getString(R.string.backup_folder_stop),
+                    title = getString(S.s.backup_folder_stop_title),
+                    summary = getString(S.s.backup_folder_stop_info, fName),
+                    pill = getString(S.s.backup_folder_stop),
                 ) {
                     store.setBackupFolder(null)
                     sheetDlg?.dismiss()
@@ -654,7 +652,7 @@ private fun SettingsActivity.showBackupFolderSheet() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
             )
         }
-    sheetDlg = compositeSheet(R.string.backup_folder_title, root, staged = false)
+    sheetDlg = compositeSheet(S.s.backup_folder_title, root, staged = false)
 }
 
 // ---- Sheet 3: Save a backup ----
@@ -667,9 +665,9 @@ private fun SettingsActivity.showSaveBackupSheet() {
     val stageContent =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(getString(R.string.backup_save_stage_title), 14f, 0xFFFAF9F5.toInt(), medium = true))
+            addView(text(getString(S.s.backup_save_stage_title), 14f, 0xFFFAF9F5.toInt(), medium = true))
             addView(
-                text(getString(R.string.backup_save_stage_sub), 12f, withAlpha(0xFFF3F2EE.toInt(), 0xBF)).apply {
+                text(getString(S.s.backup_save_stage_sub), 12f, withAlpha(0xFFF3F2EE.toInt(), 0xBF)).apply {
                     setPadding(0, (2 * dp).roundToInt(), 0, 0)
                 },
             )
@@ -682,17 +680,17 @@ private fun SettingsActivity.showSaveBackupSheet() {
                             val chips =
                                 listOf(
                                     resources.getQuantityString(
-                                        R.plurals.backup_chip_pages,
+                                        S.p.backup_chip_pages,
                                         layout.pages,
                                         layout.pages,
                                     ),
                                     resources.getQuantityString(
-                                        R.plurals.backup_chip_items,
+                                        S.p.backup_chip_items,
                                         layout.items.size,
                                         layout.items.size,
                                     ),
                                     resources.getQuantityString(
-                                        R.plurals.backup_chip_settings,
+                                        S.p.backup_chip_settings,
                                         changedCount,
                                         changedCount,
                                     ),
@@ -723,8 +721,8 @@ private fun SettingsActivity.showSaveBackupSheet() {
         twoUpActionCards(
             left =
                 ActionCardSpec(
-                    title = getString(R.string.backup_save_file_card),
-                    summary = getString(R.string.backup_save_file_card_info),
+                    title = getString(S.s.backup_save_file_card),
+                    summary = getString(S.s.backup_save_file_card_info),
                     graphic = saveCardGraphic(send = false),
                 ) {
                     sheetDlg?.dismiss()
@@ -732,8 +730,8 @@ private fun SettingsActivity.showSaveBackupSheet() {
                 },
             right =
                 ActionCardSpec(
-                    title = getString(R.string.backup_send_card),
-                    summary = getString(R.string.backup_send_card_info),
+                    title = getString(S.s.backup_send_card),
+                    summary = getString(S.s.backup_send_card_info),
                     graphic = saveCardGraphic(send = true),
                 ) {
                     sheetDlg?.dismiss()
@@ -747,7 +745,7 @@ private fun SettingsActivity.showSaveBackupSheet() {
             addView(sheetPreviewStage(stageContent, wallpaper = true))
             addView(cards, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
         }
-    sheetDlg = compositeSheet(R.string.backup_to_file, root, staged = false)
+    sheetDlg = compositeSheet(S.s.backup_to_file, root, staged = false)
 }
 
 // ---- Sheet 4: Style links (2-tab fixed-height sheetTabDeck) ----
@@ -808,8 +806,8 @@ private fun SettingsActivity.showStyleLinksSheet() {
                     addView(
                         statusPill(
                             if (changedCount > 0)
-                                resources.getQuantityString(R.plurals.backup_chip_settings, changedCount, changedCount)
-                            else getString(R.string.backup_style_default_pill),
+                                resources.getQuantityString(S.p.backup_chip_settings, changedCount, changedCount)
+                            else getString(S.s.backup_style_default_pill),
                             null,
                         ),
                     )
@@ -819,11 +817,11 @@ private fun SettingsActivity.showStyleLinksSheet() {
                 LinearLayout(context).apply {
                     setPadding(0, (7 * dp).roundToInt(), 0, 0)
                     addView(
-                        text(getString(R.string.backup_style_stage_note), 11f, m3.onSurfaceVariant),
+                        text(getString(S.s.backup_style_stage_note), 11f, m3.onSurfaceVariant),
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
                     addView(
-                        text(getString(R.string.backup_style_offline), 11f, m3.onSurfaceVariant),
+                        text(getString(S.s.backup_style_offline), 11f, m3.onSurfaceVariant),
                         LinearLayout.LayoutParams(-2, -2).apply { marginStart = (10 * dp).roundToInt() },
                     )
                 },
@@ -850,16 +848,16 @@ private fun SettingsActivity.showStyleLinksSheet() {
                 twoUpActionCards(
                     left =
                         ActionCardSpec(
-                            title = getString(R.string.share_style_copy),
-                            summary = getString(R.string.backup_style_copy_info),
+                            title = getString(S.s.share_style_copy),
+                            summary = getString(S.s.backup_style_copy_info),
                         ) {
                             copyStyleLink(url)
                             sheetDlg?.dismiss()
                         },
                     right =
                         ActionCardSpec(
-                            title = getString(R.string.share_style_send),
-                            summary = getString(R.string.backup_style_send_info),
+                            title = getString(S.s.share_style_send),
+                            summary = getString(S.s.backup_style_send_info),
                         ) {
                             sheetDlg?.dismiss()
                             sendStyleLink(url)
@@ -870,7 +868,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
         }
 
     val input =
-        field("", getString(R.string.apply_style_hint)).apply {
+        field("", getString(S.s.apply_style_hint)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             textDirection = View.TEXT_DIRECTION_LTR
         }
@@ -902,13 +900,13 @@ private fun SettingsActivity.showStyleLinksSheet() {
                 twoUpActionCards(
                     left =
                         ActionCardSpec(
-                            title = getString(R.string.apply_style_paste),
-                            summary = getString(R.string.backup_style_paste_info),
+                            title = getString(S.s.apply_style_paste),
+                            summary = getString(S.s.backup_style_paste_info),
                         ) {
                             val clip = getSystemService(ClipboardManager::class.java).primaryClip
                             val pasted =
                                 clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@showStyleLinksSheet)
-                            if (pasted.isNullOrBlank()) showImportError(getString(R.string.apply_style_empty_clipboard))
+                            if (pasted.isNullOrBlank()) showImportError(getString(S.s.apply_style_empty_clipboard))
                             else {
                                 showImportError(null)
                                 input.setText(pasted)
@@ -917,8 +915,8 @@ private fun SettingsActivity.showStyleLinksSheet() {
                         },
                     right =
                         ActionCardSpec(
-                            title = getString(R.string.backup_style_review_btn),
-                            summary = getString(R.string.backup_style_review_info),
+                            title = getString(S.s.backup_style_review_btn),
+                            summary = getString(S.s.backup_style_review_info),
                             accentBorder = true,
                         ) {
                             reviewStyleLink(
@@ -943,7 +941,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
         tabHost.removeAllViews()
         tabHost.addView(
             sheetTabs(
-                listOf(getString(R.string.backup_style_tab_share), getString(R.string.backup_style_tab_import)),
+                listOf(getString(S.s.backup_style_tab_share), getString(S.s.backup_style_tab_import)),
                 activeTab,
             ) { idx ->
                 activeTab = idx
@@ -968,7 +966,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
             addView(deck, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
         }
     sheetDlg =
-        compositeSheet(R.string.backup_style_links, root, staged = false).also { dlg ->
+        compositeSheet(S.s.backup_style_links, root, staged = false).also { dlg ->
             // Import URL's EditText starts invisible on tab 0; keep IME input enabled once the user switches to tab 1.
             dlg.window?.clearFlags(
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,

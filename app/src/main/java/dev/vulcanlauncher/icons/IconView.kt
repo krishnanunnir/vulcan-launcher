@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeKeyProfile
@@ -142,15 +143,15 @@ fun accessibleActions(
         object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
-                info.addAction(AccessibilityAction(R.id.action_menu, host.context.getString(R.string.a11y_menu)))
+                info.addAction(AccessibilityAction(R.id.action_menu, host.context.getString(S.s.a11y_menu)))
                 if (move != null)
-                    info.addAction(AccessibilityAction(R.id.action_move, host.context.getString(R.string.move_to_page)))
+                    info.addAction(AccessibilityAction(R.id.action_move, host.context.getString(S.s.move_to_page)))
                 val dirLabels =
                     listOf(
-                        R.id.action_move_up to R.string.move_up,
-                        R.id.action_move_down to R.string.move_down,
-                        R.id.action_move_left to R.string.move_left,
-                        R.id.action_move_right to R.string.move_right,
+                        R.id.action_move_up to S.s.move_up,
+                        R.id.action_move_down to S.s.move_down,
+                        R.id.action_move_left to S.s.move_left,
+                        R.id.action_move_right to S.s.move_right,
                     )
                 for ((id, label) in dirLabels) {
                     if (id in moveDirs) info.addAction(AccessibilityAction(id, host.context.getString(label)))
@@ -907,7 +908,7 @@ class IconView(
         super.onInitializeAccessibilityNodeInfo(info)
         val n = image.badgeCount
         if (n <= 0 || image.badgeStyle.style == BadgeMode.OFF) return
-        val count = resources.getQuantityString(R.plurals.a11y_notifications, n, n)
+        val count = resources.getQuantityString(S.p.a11y_notifications, n, n)
         if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = count
         else info.contentDescription = "$contentDescription, $count"
     }

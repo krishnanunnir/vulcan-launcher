@@ -8,7 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.applyChoice
@@ -73,9 +73,9 @@ fun SettingsActivity.colorsLink(): View {
     val night = looks.colors(true).size
     return listItem(
         null,
-        getString(R.string.custom_colors),
-        if (day + night == 0) "\u2068${resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)}\u2069"
-        else "\u2068${getString(R.string.custom_colors_day_night, day, night)}\u2069",
+        getString(S.s.custom_colors),
+        if (day + night == 0) "\u2068${resources.getQuantityString(S.p.custom_colors_set, 0, 0)}\u2069"
+        else "\u2068${getString(S.s.custom_colors_day_night, day, night)}\u2069",
         pageArrow(),
     ) {
         showPage(COLORS)
@@ -85,13 +85,13 @@ fun SettingsActivity.colorsLink(): View {
 /** The colour parts set by their own settings, one value by day and by night, listed on the custom colours page. */
 private val PART_COLORS =
     listOf(
-        "dockColor" to R.string.group_dock,
-        "folderColor" to R.string.sec_window,
-        "folderIconColor" to R.string.sec_folder_icon,
-        "searchColor" to R.string.set_searchBar,
-        "labelColor" to R.string.set_labels,
-        "indicatorColor" to R.string.set_indicator,
-        "badgeColor" to R.string.group_badges,
+        "dockColor" to S.s.group_dock,
+        "folderColor" to S.s.sec_window,
+        "folderIconColor" to S.s.sec_folder_icon,
+        "searchColor" to S.s.set_searchBar,
+        "labelColor" to S.s.set_labels,
+        "indicatorColor" to S.s.set_indicator,
+        "badgeColor" to S.s.group_badges,
     )
 
 /**
@@ -106,7 +106,7 @@ fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
     val pad = (16 * dp).toInt()
     list.addView(
         sheetTabs(
-            listOf(getString(R.string.night_day_label), getString(R.string.night_dark_label)),
+            listOf(getString(S.s.night_day_label), getString(S.s.night_dark_label)),
             if (dark) 1 else 0,
         ) {
             intent.putExtra(COLORS_NIGHT, it == 1)
@@ -116,7 +116,7 @@ fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
     )
     list.addView(
         text(
-                getString(if (dark) R.string.colors_night_info else R.string.colors_day_info),
+                getString(if (dark) S.s.colors_night_info else S.s.colors_day_info),
                 14f,
                 m3.onSurfaceVariant,
             )
@@ -131,7 +131,7 @@ fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
                 if (SURFACE_ROLES.none { it.first == key } || key == "drawerAccent") label
                 else
                     getString(
-                        if (onColor(c) == Color.WHITE) R.string.color_on_dark else R.string.color_on_light,
+                        if (onColor(c) == Color.WHITE) S.s.color_on_dark else S.s.color_on_light,
                         label,
                     )
             } ?: getString(unset),
@@ -141,22 +141,22 @@ fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
         }
     panel(
         list,
-        getString(R.string.colors_everywhere),
-        COLOR_ROLES.map { (key, title) -> row(key, title, shown.role(key), R.string.color_from_theme) },
+        getString(S.s.colors_everywhere),
+        COLOR_ROLES.map { (key, title) -> row(key, title, shown.role(key), S.s.color_from_theme) },
     )
     panel(
         list,
-        getString(R.string.colors_surfaces),
+        getString(S.s.colors_surfaces),
         SURFACE_ROLES.map { (key, title) ->
-            if (key == "drawerAccent") row(key, title, set[key] ?: shown.signal, R.string.same_as_accent)
-            else row(key, title, set[key] ?: shown.surface, R.string.color_from_theme)
+            if (key == "drawerAccent") row(key, title, set[key] ?: shown.signal, S.s.same_as_accent)
+            else row(key, title, set[key] ?: shown.surface, S.s.color_from_theme)
         } +
             listOfNotNull(
                 if (set.isEmpty()) null
                 else
                     listItem(
                         null,
-                        getString(if (dark) R.string.reset_night_colors else R.string.reset_day_colors),
+                        getString(if (dark) S.s.reset_night_colors else S.s.reset_day_colors),
                         null,
                     ) {
                         looks.remove((COLOR_ROLES + SURFACE_ROLES).map { colorKey(it.first, dark) })
@@ -166,7 +166,7 @@ fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
     )
     panel(
         list,
-        getString(R.string.colors_parts),
+        getString(S.s.colors_parts),
         PART_COLORS.map { (key, part) ->
             val c = choiceOf(key)!!
             // Named by the part: their own titles ("Background color", "Color") only make sense on their own sheets.
@@ -358,7 +358,7 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
                 orientation = LinearLayout.VERTICAL
                 addView(previewHost)
                 addView(
-                    text(getString(R.string.surface_text_follows), 13f, m3.onSurfaceVariant).apply {
+                    text(getString(S.s.surface_text_follows), 13f, m3.onSurfaceVariant).apply {
                         setPadding(0, (8 * dp).toInt(), 0, 0)
                     },
                 )
@@ -368,7 +368,7 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
         start,
         key !in set,
         theme,
-        if (key == "drawerAccent") R.string.same_as_accent else R.string.color_from_theme,
+        if (key == "drawerAccent") S.s.same_as_accent else S.s.color_from_theme,
         sample,
         { c ->
             paintScheme(look(c))
@@ -390,16 +390,16 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
         if (low == null) save(c)
         else
             dialog()
-                .setTitle(R.string.low_contrast)
+                .setTitle(S.s.low_contrast)
                 .setMessage(
                     getString(
-                        R.string.low_contrast_info,
+                        S.s.low_contrast_info,
                         String.format("%.1f", low.first),
                         String.format("%.1f", low.second),
                     ),
                 )
-                .setPositiveButton(R.string.save_anyway) { _, _ -> save(c) }
-                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(S.s.save_anyway) { _, _ -> save(c) }
+                .setNegativeButton(S.s.cancel, null)
                 .show()
     }
 }
@@ -440,16 +440,16 @@ fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (Str
         initial == c.default,
         auto,
         when {
-            matchesWindow -> R.string.folderIconColor_window
-            c.key == "indicatorColor" -> R.string.indicatorColor_labels
-            themed -> R.string.color_from_theme
-            else -> R.string.color_default
+            matchesWindow -> S.s.folderIconColor_window
+            c.key == "indicatorColor" -> S.s.indicatorColor_labels
+            themed -> S.s.color_from_theme
+            else -> S.s.color_default
         },
         sample,
         paint,
         allowAlpha = allowAlpha,
         // A value that isn't a colour, as "From the app icon" for badges: a second chip beside the first.
-        extraName = if ("match" in c.values) R.string.badgeColor_icon else 0,
+        extraName = if ("match" in c.values) S.s.badgeColor_icon else 0,
         extraOn = initial == "match",
         onExtra = { save("match") },
     ) { picked ->
@@ -497,7 +497,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                         scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                     }
                 val name =
-                    text(getString(R.string.folder_sample_name), 12f, Color.WHITE).apply {
+                    text(getString(S.s.folder_sample_name), 12f, Color.WHITE).apply {
                         gravity = Gravity.CENTER
                         setPadding(0, (4 * dp).toInt(), 0, 0)
                     }
@@ -529,7 +529,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                 }
             }
             "folderColor" -> {
-                val name = text(getString(R.string.app_name), 13f).apply { gravity = Gravity.CENTER }
+                val name = text(getString(S.s.app_name), 13f).apply { gravity = Gravity.CENTER }
                 val window =
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
@@ -550,7 +550,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
             }
             "searchColor" -> {
                 val pill =
-                    text(getString(R.string.color_preview_search), 15f).apply {
+                    text(getString(S.s.color_preview_search), 15f).apply {
                         gravity = Gravity.CENTER_VERTICAL
                         setPaddingRelative(pad * 3 / 2, 0, pad, 0)
                     }
@@ -667,7 +667,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                     else folderSurfaceColor()
                 val labelSp = 12f / (resources.configuration.fontScale / 1.3f).coerceAtLeast(1f)
                 val names = icons.map {
-                    text(getString(R.string.app_name), labelSp).apply {
+                    text(getString(S.s.app_name), labelSp).apply {
                         gravity = Gravity.CENTER
                         setSingleLine()
                         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -702,7 +702,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
             else -> { // labelColor: icons with their names under them
                 val labelSp = 12f / (resources.configuration.fontScale / 1.3f).coerceAtLeast(1f)
                 val names = icons.map {
-                    text(getString(R.string.app_name), labelSp).apply {
+                    text(getString(S.s.app_name), labelSp).apply {
                         gravity = Gravity.CENTER
                         setSingleLine()
                         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -790,7 +790,7 @@ private fun VulcanActivity.colorSheet(
                     android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
                     android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             filters = arrayOf(android.text.InputFilter.LengthFilter(11))
-            contentDescription = getString(R.string.exact_color)
+            contentDescription = getString(S.s.exact_color)
             // A slot pressed into the sheet, led by a dot in the colour it holds.
             background = rounded(m3.well, 16 * dp)
             setPaddingRelative((6 * dp).toInt(), 0, pad * 3 / 5, 0)
@@ -833,7 +833,7 @@ private fun VulcanActivity.colorSheet(
     val alphaSlider =
         if (allowAlpha)
             Slider(
-                R.string.color_opacity,
+                S.s.color_opacity,
                 100,
                 "%",
                 { (alpha * 100f / 255f).roundToInt() },
@@ -842,9 +842,9 @@ private fun VulcanActivity.colorSheet(
         else null
     val sliders =
         listOf(
-            Slider(R.string.hsv_hue, 359, "°", { hsv[0].roundToInt() % 360 }, { hsv[0] = it.toFloat() }),
-            Slider(R.string.hsv_saturation, 100, "%", { (hsv[1] * 100f).roundToInt() }, { hsv[1] = it / 100f }),
-            Slider(R.string.hsv_brightness, 100, "%", { (hsv[2] * 100f).roundToInt() }, { hsv[2] = it / 100f }),
+            Slider(S.s.hsv_hue, 359, "°", { hsv[0].roundToInt() % 360 }, { hsv[0] = it.toFloat() }),
+            Slider(S.s.hsv_saturation, 100, "%", { (hsv[1] * 100f).roundToInt() }, { hsv[1] = it / 100f }),
+            Slider(S.s.hsv_brightness, 100, "%", { (hsv[2] * 100f).roundToInt() }, { hsv[2] = it / 100f }),
         )
     sliders[0].track.colors = IntArray(7) { Color.HSVToColor(floatArrayOf(it * 60f % 360, 1f, 1f)) }
 
@@ -1051,12 +1051,12 @@ private fun VulcanActivity.colorSheet(
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(
-                    step(-1, R.string.step_less),
+                    step(-1, S.s.step_less),
                     LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()),
                 )
                 addView(s.bar, LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f))
                 addView(
-                    step(1, R.string.step_more),
+                    step(1, S.s.step_more),
                     LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()),
                 )
             },
@@ -1075,7 +1075,7 @@ private fun VulcanActivity.colorSheet(
             setBounds(0, 0, intrinsicWidth, intrinsicHeight)
         }
     val exactHeader =
-        text(getString(R.string.exact_color), 15f).apply {
+        text(getString(S.s.exact_color), 15f).apply {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = (48 * dp).toInt()
             compoundDrawablePadding = (6 * dp).toInt()
@@ -1216,8 +1216,8 @@ private fun VulcanActivity.colorSheet(
     sheet()
         .setTitle(title)
         .setView(box)
-        .setPositiveButton(R.string.done) { _, _ -> if (extra) onExtra() else save(if (follow) null else color) }
-        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(S.s.done) { _, _ -> if (extra) onExtra() else save(if (follow) null else color) }
+        .setNegativeButton(S.s.cancel, null)
         .show()
         .also { d ->
             saveButton = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
@@ -1267,11 +1267,11 @@ fun VulcanActivity.pickTabColor(
         }
     val auto = drawerTabFill()
     colorSheet(
-        R.string.tab_color,
+        S.s.tab_color,
         current?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: auto,
         current == null,
         auto,
-        R.string.color_from_theme,
+        S.s.color_from_theme,
         bar,
         { c ->
             tab.background = rounded(c, 20 * dp)
@@ -1289,7 +1289,7 @@ fun VulcanActivity.pickTabColor(
 fun VulcanActivity.pickWidgetColor(current: String, done: (String?) -> Unit) {
     val pad = (16 * dp).toInt()
     val sample =
-        text(getString(R.string.widget_color_sample), 15f).apply {
+        text(getString(S.s.widget_color_sample), 15f).apply {
             gravity = Gravity.CENTER
             minHeight = (64 * dp).toInt()
             setPadding(pad, pad, pad, pad)
@@ -1300,11 +1300,11 @@ fun VulcanActivity.pickWidgetColor(current: String, done: (String?) -> Unit) {
             runCatching { getColor(android.R.color.system_accent1_500) }.getOrDefault(systemPalette.primary)
         else systemPalette.primary
     colorSheet(
-        R.string.widget_color,
+        S.s.widget_color,
         runCatching { Color.parseColor(current) }.getOrNull() ?: auto,
         current.isEmpty(),
         auto,
-        R.string.widget_color_phone,
+        S.s.widget_color_phone,
         sample,
         { c ->
             val p = if (hex(c) == hex(auto)) systemPalette else seedPalette(c, m3.dark)
@@ -1331,16 +1331,16 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
     val mine = now.takeIf { it.startsWith("#") }
     val cards =
         listOfNotNull(
-            "appliance" to R.string.theme_appliance,
-            "system" to if (twelve) R.string.theme_system else R.string.theme_wallpaper,
-            ("wallpaper" to R.string.theme_wallpaper).takeIf { twelve },
-            "amoled" to R.string.theme_amoled,
-            (mine ?: "#1E88E5") to R.string.theme_yours,
+            "appliance" to S.s.theme_appliance,
+            "system" to if (twelve) S.s.theme_system else S.s.theme_wallpaper,
+            ("wallpaper" to S.s.theme_wallpaper).takeIf { twelve },
+            "amoled" to S.s.theme_amoled,
+            (mine ?: "#1E88E5") to S.s.theme_yours,
         )
     lateinit var d: android.app.AlertDialog
     fun card(value: String, title: Int): View {
         val p = palette(this, darkPanels, value, looks.colors(darkPanels))
-        val chosen = value == now || title == R.string.theme_yours && mine != null
+        val chosen = value == now || title == S.s.theme_yours && mine != null
         val picture =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1387,17 +1387,17 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
             isSelected = chosen
             setOnClickListener {
                 d.dismiss()
-                if (title != R.string.theme_yours) return@setOnClickListener save(value)
+                if (title != S.s.theme_yours) return@setOnClickListener save(value)
                 // Your color: the sheet's chip goes back to the wallpaper's colours ("system" before Android 12).
                 val (preview, paintScheme) = schemePreview()
                 val reset = if (android.os.Build.VERSION.SDK_INT >= 31) "wallpaper" else "system"
                 val wallpaper = palette(this@pickTheme, darkPanels, reset).signal
                 colorSheet(
-                    R.string.theme_yours,
+                    S.s.theme_yours,
                     mine?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: wallpaper,
                     false,
                     wallpaper,
-                    R.string.theme_wallpaper,
+                    S.s.theme_wallpaper,
                     preview,
                     { paintScheme(palette(this@pickTheme, darkPanels, hex(it), looks.colors(darkPanels))) },
                 ) { picked ->
@@ -1419,5 +1419,5 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
             }
         }
     val scroll = android.widget.ScrollView(this).apply { addView(grid) }
-    d = sheet().setTitle(c.title).setView(scroll).setNegativeButton(R.string.cancel, null).show()
+    d = sheet().setTitle(c.title).setView(scroll).setNegativeButton(S.s.cancel, null).show()
 }

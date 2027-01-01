@@ -1,6 +1,6 @@
 package dev.vulcanlauncher.model
 
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,7 +19,7 @@ class SettingsTableTest {
             Regex("""<string name="(\w+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(xml).associate {
                 it.groupValues[1] to it.groupValues[2].replace("\\'", "'").replace("&amp;", "&")
             }
-        R.string::class.java.fields.filter { it.name in text }.associate { it.getInt(null) to text.getValue(it.name) }
+        S.s::class.java.fields.filter { it.name in text }.associate { it.getInt(null) to text.getValue(it.name) }
     }
 
     private fun table(): JSONArray =

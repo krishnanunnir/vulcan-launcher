@@ -20,7 +20,7 @@ import dev.vulcanlauncher.FolderChild
 import dev.vulcanlauncher.GroupChild
 import dev.vulcanlauncher.HomeState
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SPRING_SCALE
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.model.App
@@ -196,7 +196,7 @@ class DragController(private val a: MainActivity) {
         removed = false
         dragFrom = (payload as? Item)?.page?.takeIf { !isDock(it) }
         (dropBar.getChildAt(0) as TextView).text =
-            a.getString(if (payload is Item || payload is FolderChild) R.string.remove else R.string.cancel)
+            a.getString(if (payload is Item || payload is FolderChild) S.s.remove else S.s.cancel)
         dropBar.getChildAt(1).visibility = if (infoOf(payload) != null) View.VISIBLE else View.GONE
         dropBar.getChildAt(2).visibility = if (uninstallOf(payload) != null) View.VISIBLE else View.GONE
         // As Launcher3: the lifted icon stays where it was under the finger (the default shadow centres on it), and
@@ -421,9 +421,9 @@ class DragController(private val a: MainActivity) {
         a.text(
                 a.getString(
                     when (kind) {
-                        "uninstall" -> R.string.uninstall
-                        "info" -> R.string.app_info
-                        else -> R.string.remove
+                        "uninstall" -> S.s.uninstall
+                        "info" -> S.s.app_info
+                        else -> S.s.remove
                     },
                 ),
                 14f,
@@ -511,7 +511,7 @@ class DragController(private val a: MainActivity) {
                                                         .putExtra(android.content.Intent.EXTRA_USER, user),
                                                 )
                                             }
-                                                .onFailure { a.toast(R.string.no_app_handles) }
+                                                .onFailure { a.toast(S.s.no_app_handles) }
                                         }
                                 "info" ->
                                     infoOf(p)?.let { (c, user) ->
@@ -704,7 +704,7 @@ class DragController(private val a: MainActivity) {
                     android.graphics.drawable
                         .LayerDrawable(arrayOf(a.symbol("add", a.looks.color("labelColor"), 48f)))
                         .apply { setLayerGravity(0, Gravity.CENTER) }
-                contentDescription = a.getString(R.string.page_add)
+                contentDescription = a.getString(S.s.page_add)
             }
             .also {
                 plusPage = it
@@ -780,7 +780,7 @@ class DragController(private val a: MainActivity) {
         val page = a.pages.getOrNull(i)
         if (page == null || page === plusPage || a.locked) return
         page.holdBuzz()
-        (dropBar.getChildAt(0) as TextView).text = a.getString(R.string.page_remove)
+        (dropBar.getChildAt(0) as TextView).text = a.getString(S.s.page_remove)
         dropBar.getChildAt(1).visibility = View.GONE
         dropBar.getChildAt(2).visibility = View.GONE
         dropBar.visibility = View.VISIBLE
@@ -1122,7 +1122,7 @@ class DragController(private val a: MainActivity) {
         }
         val spot = landing(cell, px, py, payload)
         if (spot == null) {
-            a.toast(R.string.no_room)
+            a.toast(S.s.no_room)
             return false
         }
         val from = asItem(payload) ?: child ?: return false
@@ -1184,7 +1184,7 @@ class DragController(private val a: MainActivity) {
             current.copy(items = nextItems, pages = nextPages)
         }
         if (!placedOk) {
-            if (reorderFailed) a.toast(R.string.no_room)
+            if (reorderFailed) a.toast(S.s.no_room)
             return false
         }
         dropped = true

@@ -29,6 +29,7 @@ import android.widget.TextView
 import dev.vulcanlauncher.FolderChild
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
@@ -58,24 +59,24 @@ const val MAX_FOLDER_PREVIEW = 9
 val PREVIEWS = listOf("grid", "grid3", "stack", "line", "fan", "radial")
 val PREVIEW_NAMES =
     listOf(
-        R.string.sheet_tab_grid,
-        R.string.preview_grid3,
-        R.string.preview_stack,
-        R.string.preview_line,
-        R.string.preview_fan,
-        R.string.preview_radial,
+        S.s.sheet_tab_grid,
+        S.s.preview_grid3,
+        S.s.preview_stack,
+        S.s.preview_line,
+        S.s.preview_fan,
+        S.s.preview_radial,
     )
 val FOLDER_BGS = listOf("none", "circle", "disc", "platform", "square", "squircle", "icon", "border")
 val FOLDER_BG_NAMES =
     listOf(
-        R.string.folderbg_none,
-        R.string.folderbg_circle,
-        R.string.folderbg_disc,
-        R.string.folderbg_platform,
-        R.string.folderbg_square,
-        R.string.shape_squircle,
-        R.string.folderbg_icon,
-        R.string.folderbg_border,
+        S.s.folderbg_none,
+        S.s.folderbg_circle,
+        S.s.folderbg_disc,
+        S.s.folderbg_platform,
+        S.s.folderbg_square,
+        S.s.shape_squircle,
+        S.s.folderbg_icon,
+        S.s.folderbg_border,
     )
 
 /** Where one preview icon goes inside a folder icon: centre and size as fractions of the icon, rotation in degrees. */
@@ -920,12 +921,12 @@ fun MainActivity.openFolder(item: Item) {
 /** Nova's folder actions: pick its apps, or sort them A to Z. [reopen] shows the folder again after a sort. */
 fun MainActivity.folderActions(f: Item, reopen: Boolean = false) =
     listOf(
-        Triple("check", getString(R.string.folder_select_apps)) {
+        Triple("check", getString(S.s.folder_select_apps)) {
             closeOverlay()
             val live = items.getOrNull(folderIndex(f)) ?: f
             selectFolderApps(live)
         },
-        Triple("sort", getString(R.string.folder_sort)) {
+        Triple("sort", getString(S.s.folder_sort)) {
             val live = items.getOrNull(folderIndex(f)) ?: f
             val order = labelOrder()
             // setFolderChildren triggers render() -> refreshOverlay(), updating an open folder in place without
@@ -939,7 +940,7 @@ fun MainActivity.folderActions(f: Item, reopen: Boolean = false) =
  */
 private fun MainActivity.selectFolderApps(f: Item) {
     val keys = f.children.mapNotNull { c -> drag.appOf(c)?.key?.takeIf { c.isApp } }
-    appSwitches(f.label.ifEmpty { getString(R.string.folder) }, keys) { chosen ->
+    appSwitches(f.label.ifEmpty { getString(S.s.folder) }, keys) { chosen ->
         val kept = keptFolderChildren(f.children, chosen) { drag.appOf(it)?.key }
         val added = chosen.filter { it !in keys }.mapNotNull { repo.app(it)?.let(drag::asChild) }
         setFolderChildren(f, kept + added)
@@ -1329,7 +1330,7 @@ fun MainActivity.openFolderWindow(
                                     if (target !in 0 until order.size) return false
                                     val next = reorder(i, target)
                                     later { if (isAttachedToWindow) fill(next) }
-                                    announceForAccessibility(getString(R.string.moved_to_slot, target + 1))
+                                    announceForAccessibility(getString(S.s.moved_to_slot, target + 1))
                                     return true
                                 }
                                 val leftDelta = if (rtl) 1 else -1
@@ -1424,7 +1425,7 @@ fun MainActivity.openFolderWindow(
             setSingleLine()
             // A folder name: the keyboard starts capitalised, and unnamed folders show a subtle prompt (#186).
             if (this is EditText) {
-                hint = getString(R.string.folder)
+                hint = getString(S.s.folder)
                 setHintTextColor(ink and 0xFFFFFF or 0x73000000.toInt())
                 inputType =
                     android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -1444,7 +1445,7 @@ fun MainActivity.openFolderWindow(
             addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
             if (more != null && showTitle)
                 addView(
-                    iconButton("more", getString(R.string.more_options), if (tinted) ink else m3.onSurfaceVariant) {
+                    iconButton("more", getString(S.s.more_options), if (tinted) ink else m3.onSurfaceVariant) {
                         more(it)
                     },
                     FrameLayout.LayoutParams(

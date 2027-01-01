@@ -13,7 +13,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.model.ACTIONS
@@ -79,10 +79,10 @@ internal val GESTURE_SYSTEM_ACTIONS =
 
 private fun SettingsActivity.gestureTitleAndSub(c: Choice): Pair<String, String?> =
     when (c.key) {
-        "g_swipeLeft" -> getString(R.string.gesture_swipeleft_short) to getString(R.string.gesture_swipeleft_sub)
-        "g_swipeRight" -> getString(R.string.gesture_swiperight_short) to getString(R.string.gesture_swiperight_sub)
-        "g_rotateCw" -> getString(R.string.gesture_rotatecw_short) to null
-        "g_rotateCcw" -> getString(R.string.gesture_rotateccw_short) to null
+        "g_swipeLeft" -> getString(S.s.gesture_swipeleft_short) to getString(S.s.gesture_swipeleft_sub)
+        "g_swipeRight" -> getString(S.s.gesture_swiperight_short) to getString(S.s.gesture_swiperight_sub)
+        "g_rotateCw" -> getString(S.s.gesture_rotatecw_short) to null
+        "g_rotateCcw" -> getString(S.s.gesture_rotateccw_short) to null
         else -> getString(c.title) to null
     }
 
@@ -101,10 +101,10 @@ fun SettingsActivity.homeFirstRow(): View {
     val hb = looks.str("homeButton")
     val active = hb != "defaultpage" && hb != "none"
     val summary =
-        if (active) getString(R.string.home_first_info, actionName(hb, home.repo::appLabel))
-        else getString(R.string.home_first_unused)
+        if (active) getString(S.s.home_first_info, actionName(hb, home.repo::appLabel))
+        else getString(S.s.home_first_unused)
     return sheetToggle(
-            title = getString(R.string.home_first_title),
+            title = getString(S.s.home_first_title),
             summary = summary,
             checked = looks[c] == "on",
             enabled = active,
@@ -134,7 +134,7 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
-    val labelText = if (assigned) actionName(code, home.repo::appLabel) else getString(R.string.off)
+    val labelText = if (assigned) actionName(code, home.repo::appLabel) else getString(S.s.off)
     // Stack the action pill below the gesture title when both wouldn't fit side-by-side (e.g. 1.5x font scale or long
     // German gesture/action labels), preventing mid-word breaks and truncated action pills.
     val rowAvailPx = minOf(resources.displayMetrics.widthPixels, (640 * dp).roundToInt()) - (96 * dp)
@@ -277,16 +277,15 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                     orientation = LinearLayout.VERTICAL
                     addView(text(title, 17f, m3.onSurface, medium = true))
                     val subText =
-                        if (assigned)
-                            getString(R.string.action_picker_assigned, actionName(current, home.repo::appLabel))
-                        else getString(R.string.action_picker_none_assigned)
+                        if (assigned) getString(S.s.action_picker_assigned, actionName(current, home.repo::appLabel))
+                        else getString(S.s.action_picker_none_assigned)
                     addView(text(subText, 12.5f, m3.onSurfaceVariant))
                 },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (8 * dp).roundToInt() },
             )
             if (assigned) {
                 addView(
-                    text(getString(R.string.action_picker_clear), 13f, m3.onSurface, medium = true).apply {
+                    text(getString(S.s.action_picker_clear), 13f, m3.onSurface, medium = true).apply {
                         gravity = Gravity.CENTER
                         minWidth = (48 * dp).roundToInt()
                         minimumHeight = (48 * dp).roundToInt()
@@ -406,20 +405,20 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
             listOf(
                 listItem(
                     symbol("apps", m3.onPrimaryContainer),
-                    getString(R.string.open_app_item),
-                    getString(R.string.action_open_app_info),
+                    getString(S.s.open_app_item),
+                    getString(S.s.action_open_app_info),
                     tonalIcon = true,
                 ) {
                     dialog?.dismiss()
-                    pickApp(getString(R.string.open_app)) {
+                    pickApp(getString(S.s.open_app)) {
                         looks[c] = "app:${it.key}"
                         changed(c.reload)
                     }
                 },
                 listItem(
                     symbol("globe", m3.onPrimaryContainer),
-                    getString(R.string.open_website_item),
-                    getString(R.string.open_website_info),
+                    getString(S.s.open_website_item),
+                    getString(S.s.open_website_info),
                     tonalIcon = true,
                 ) {
                     dialog?.dismiss()
@@ -430,8 +429,8 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                 },
                 listItem(
                     symbol("bolt", m3.onPrimaryContainer),
-                    getString(R.string.intent_uri_item),
-                    getString(R.string.intent_uri_info),
+                    getString(S.s.intent_uri_item),
+                    getString(S.s.intent_uri_info),
                     tonalIcon = true,
                 ) {
                     dialog?.dismiss()
@@ -442,8 +441,8 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                 },
                 listItem(
                     symbol("link", m3.onPrimaryContainer),
-                    getString(R.string.app_shortcut_item),
-                    getString(R.string.action_shortcut_info),
+                    getString(S.s.app_shortcut_item),
+                    getString(S.s.action_shortcut_info),
                     tonalIcon = true,
                 ) {
                     dialog?.dismiss()
@@ -454,14 +453,14 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                 },
                 listItem(
                     symbol("carousel", m3.onPrimaryContainer),
-                    getString(R.string.jump_to_page_item),
-                    getString(R.string.action_jump_page_info),
+                    getString(S.s.jump_to_page_item),
+                    getString(S.s.action_jump_page_info),
                     tonalIcon = true,
                 ) {
                     dialog?.dismiss()
                     sheet()
-                        .setTitle(R.string.page)
-                        .setItems(Array(home.pageLayout.pages) { getString(R.string.page_n, it + 1) }) { _, p ->
+                        .setTitle(S.s.page)
+                        .setItems(Array(home.pageLayout.pages) { getString(S.s.page_n, it + 1) }) { _, p ->
                             looks[c] = "page:$p"
                             changed(c.reload)
                         }
@@ -473,9 +472,9 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
     val pages = listOf(actionGrid(GESTURE_LAUNCHER_ACTIONS), actionGrid(GESTURE_SYSTEM_ACTIONS), appsPage)
     val tabLabels =
         listOf(
-            getString(R.string.panel_launcher),
-            getString(R.string.action_tab_system),
-            getString(R.string.now_card_apps),
+            getString(S.s.panel_launcher),
+            getString(S.s.action_tab_system),
+            getString(S.s.now_card_apps),
         )
     val tabsHolder = FrameLayout(this)
     val deck = sheetTabDeck(pages, activeTab)

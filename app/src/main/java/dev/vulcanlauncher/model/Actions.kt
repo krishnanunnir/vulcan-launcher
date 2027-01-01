@@ -1,6 +1,6 @@
 package dev.vulcanlauncher.model
 
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
@@ -21,30 +21,30 @@ class Action(val code: String, val name: Int, val symbol: String)
 /** Every action, in the order pickers list them. A new one also needs its branch in HomeMenus.perform. */
 val ACTION_LIST =
     listOf(
-        Action("none", R.string.action_none, "close"),
-        Action("drawer", R.string.action_drawer, "apps"),
-        Action("now", R.string.group_now, "sun"),
-        Action("notifications", R.string.action_notifications, "notifications"),
-        Action("quicksettings", R.string.action_quicksettings, "settings"),
-        Action("togglebar", R.string.action_togglebar, "notifications"),
-        Action("recents", R.string.action_recents, "recents"),
-        Action("defaultpage", R.string.action_defaultpage, "home"),
-        Action("previews", R.string.action_previews, "carousel"),
-        Action("toggledock", R.string.action_toggledock, "dock"),
-        Action("search", R.string.action_search, "search"),
-        Action("voice", R.string.action_voice, "mic"),
-        Action("assistant", R.string.action_assistant, "sparkle"),
-        Action("lock", R.string.action_lock, "lock"),
-        Action("power", R.string.action_power, "power"),
-        Action("settings", R.string.action_settings, "settings"),
-        Action("homemenu", R.string.action_homemenu, "more"),
-        Action("widgets", R.string.action_widgets, "widgets"),
-        Action("wallpaper", R.string.action_wallpaper, "image"),
-        Action("torch", R.string.action_torch, "flashlight"),
-        Action("locklayout", R.string.action_locklayout, "lock"),
-        Action("work", R.string.action_work, "person"),
-        Action("private", R.string.action_private, "lock"),
-        Action("homesettings", R.string.default_home, "home"),
+        Action("none", S.s.action_none, "close"),
+        Action("drawer", S.s.action_drawer, "apps"),
+        Action("now", S.s.group_now, "sun"),
+        Action("notifications", S.s.action_notifications, "notifications"),
+        Action("quicksettings", S.s.action_quicksettings, "settings"),
+        Action("togglebar", S.s.action_togglebar, "notifications"),
+        Action("recents", S.s.action_recents, "recents"),
+        Action("defaultpage", S.s.action_defaultpage, "home"),
+        Action("previews", S.s.action_previews, "carousel"),
+        Action("toggledock", S.s.action_toggledock, "dock"),
+        Action("search", S.s.action_search, "search"),
+        Action("voice", S.s.action_voice, "mic"),
+        Action("assistant", S.s.action_assistant, "sparkle"),
+        Action("lock", S.s.action_lock, "lock"),
+        Action("power", S.s.action_power, "power"),
+        Action("settings", S.s.action_settings, "settings"),
+        Action("homemenu", S.s.action_homemenu, "more"),
+        Action("widgets", S.s.action_widgets, "widgets"),
+        Action("wallpaper", S.s.action_wallpaper, "image"),
+        Action("torch", S.s.action_torch, "flashlight"),
+        Action("locklayout", S.s.action_locklayout, "lock"),
+        Action("work", S.s.action_work, "person"),
+        Action("private", S.s.action_private, "lock"),
+        Action("homesettings", S.s.default_home, "home"),
     )
 val ACTIONS = ACTION_LIST.map { it.code }
 val ACTION_NAMES = ACTION_LIST.map { it.name }
@@ -57,22 +57,22 @@ val ACTION_SYMBOLS = ACTION_LIST.associate { it.code to it.symbol }
 fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (String) -> String? = { null }): String =
     when {
         code.startsWith("page:") ->
-            text(R.string.action_jump_to_page, arrayOf((code.removePrefix("page:").toIntOrNull() ?: 0) + 1))
-        code == "folder" -> text(R.string.action_open_folder, arrayOf())
-        code == "first" -> text(R.string.action_first_in_folder, arrayOf())
+            text(S.s.action_jump_to_page, arrayOf((code.removePrefix("page:").toIntOrNull() ?: 0) + 1))
+        code == "folder" -> text(S.s.action_open_folder, arrayOf())
+        code == "first" -> text(S.s.action_first_in_folder, arrayOf())
         code.startsWith("app:") ->
             text(
-                R.string.action_open_app,
-                arrayOf(appLabel(code.removePrefix("app:")) ?: text(R.string.action_app_fallback, arrayOf())),
+                S.s.action_open_app,
+                arrayOf(appLabel(code.removePrefix("app:")) ?: text(S.s.action_app_fallback, arrayOf())),
             )
-        code.startsWith("shortcut:") -> appLabel(code) ?: text(R.string.app_shortcut, arrayOf())
-        code.startsWith(LEGACY_INTENT) -> text(R.string.app_shortcut, arrayOf())
+        code.startsWith("shortcut:") -> appLabel(code) ?: text(S.s.app_shortcut, arrayOf())
+        code.startsWith(LEGACY_INTENT) -> text(S.s.app_shortcut, arrayOf())
         code.startsWith("url:") ->
-            urlAction(code)?.let { text(R.string.action_open_url, arrayOf(urlLabel(it))) }
-                ?: text(R.string.open_website_item, arrayOf())
+            urlAction(code)?.let { text(S.s.action_open_url, arrayOf(urlLabel(it))) }
+                ?: text(S.s.open_website_item, arrayOf())
         code.startsWith(URI_ACTION) ->
-            intentUriAction(code)?.let { text(R.string.action_open_intent, arrayOf(intentUriLabel(it))) }
-                ?: text(R.string.intent_uri_item, arrayOf())
+            intentUriAction(code)?.let { text(S.s.action_open_intent, arrayOf(intentUriLabel(it))) }
+                ?: text(S.s.intent_uri_item, arrayOf())
         else -> text(ACTION_NAMES.getOrElse(ACTIONS.indexOf(code)) { ACTION_NAMES[0] }, arrayOf())
     }
 
@@ -194,19 +194,19 @@ fun togglesDock(action: (String) -> String) = (GESTURE_KEYS + "homeButton").any 
 
 val GESTURE_NAMES =
     listOf(
-        R.string.gesture_swipeup,
-        R.string.gesture_swipedown,
-        R.string.gesture_swipeup2,
-        R.string.gesture_swipedown2,
-        R.string.gesture_swipeleft,
-        R.string.gesture_swiperight,
-        R.string.gesture_doubletap,
-        R.string.gesture_doubletapup,
-        R.string.gesture_doubletapdown,
-        R.string.gesture_pinchin,
-        R.string.gesture_pinchout,
-        R.string.gesture_rotatecw,
-        R.string.gesture_rotateccw,
+        S.s.gesture_swipeup,
+        S.s.gesture_swipedown,
+        S.s.gesture_swipeup2,
+        S.s.gesture_swipedown2,
+        S.s.gesture_swipeleft,
+        S.s.gesture_swiperight,
+        S.s.gesture_doubletap,
+        S.s.gesture_doubletapup,
+        S.s.gesture_doubletapdown,
+        S.s.gesture_pinchin,
+        S.s.gesture_pinchout,
+        S.s.gesture_rotatecw,
+        S.s.gesture_rotateccw,
     )
 val GESTURE_DEFAULTS =
     listOf(
@@ -283,11 +283,11 @@ fun twoFingerGesture(
 val NIGHT_MODES = listOf("off", "on", "system", "schedule", "sun")
 val NIGHT_MODE_NAMES =
     listOf(
-        R.string.night_off,
-        R.string.night_on,
-        R.string.night_system,
-        R.string.night_schedule,
-        R.string.night_sun,
+        S.s.night_off,
+        S.s.night_on,
+        S.s.night_system,
+        S.s.night_schedule,
+        S.s.night_sun,
     )
 
 /**
@@ -320,13 +320,13 @@ fun isNightSun(hour: Double, sun: Pair<Double, Double>) =
 val SEARCH_ENGINES = listOf("browser", "google", "duckduckgo", "bing", "startpage", "ecosia", "brave")
 val SEARCH_ENGINE_NAMES =
     listOf(
-        R.string.engine_browser,
-        R.string.engine_google,
-        R.string.engine_duckduckgo,
-        R.string.engine_bing,
-        R.string.engine_startpage,
-        R.string.engine_ecosia,
-        R.string.engine_brave,
+        S.s.engine_browser,
+        S.s.engine_google,
+        S.s.engine_duckduckgo,
+        S.s.engine_bing,
+        S.s.engine_startpage,
+        S.s.engine_ecosia,
+        S.s.engine_brave,
     )
 
 /** URL for a web search, or null for "hand the query to the default web search app". */
@@ -360,11 +360,11 @@ fun isNight(mode: NightMode, minute: Int, start: Int, end: Int, systemNight: Boo
 val SORTS = listOf("az", "za", "installed", "used", "manual")
 val SORT_NAMES =
     listOf(
-        R.string.sort_az,
-        R.string.sort_za,
-        R.string.sort_installed,
-        R.string.sort_used,
-        R.string.sort_manual,
+        S.s.sort_az,
+        S.s.sort_za,
+        S.s.sort_installed,
+        S.s.sort_used,
+        S.s.sort_manual,
     )
 
 /** One drawer entry's sort facts. [rank]: its place in the arranged order; apps never arranged go after, A–Z. */

@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.snapshot
 import dev.vulcanlauncher.model.Item
@@ -82,7 +83,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
             gravity = Gravity.CENTER
         }
     val remove =
-        text(getString(R.string.page_remove), 14f, medium = true).apply {
+        text(getString(S.s.page_remove), 14f, medium = true).apply {
             gravity = Gravity.CENTER
             minHeight = (48 * dp).toInt()
             val p = (16 * dp).toInt()
@@ -168,11 +169,11 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
         add(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                contentDescription = getString(R.string.page_n, i + 1)
+                contentDescription = getString(S.s.page_n, i + 1)
                 addView(thumb, LinearLayout.LayoutParams(w, h))
                 addView(
                     text(
-                            getString(R.string.page_n, i + 1),
+                            getString(S.s.page_n, i + 1),
                             12f,
                             if (i == default) 0xFFFFFFFF.toInt() else 0xB3FFFFFF.toInt(),
                             medium = i == default,
@@ -189,8 +190,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                                 null,
                                 null,
                             )
-                            contentDescription =
-                                "${getString(R.string.page_n, i + 1)}, ${getString(R.string.page_set_default)}"
+                            contentDescription = "${getString(S.s.page_n, i + 1)}, ${getString(S.s.page_set_default)}"
                             setOnClickListener {
                                 if (locked) {
                                     layoutLock.ask { showOverview(enter = false) }
@@ -218,21 +218,21 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                                     info.addAction(
                                         android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                                             R.id.action_move_left,
-                                            getString(R.string.move_left),
+                                            getString(S.s.move_left),
                                         ),
                                     )
                                 if (i < pages.size - 1)
                                     info.addAction(
                                         android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                                             R.id.action_move_right,
-                                            getString(R.string.move_right),
+                                            getString(S.s.move_right),
                                         ),
                                     )
                                 if (pages.size > 1)
                                     info.addAction(
                                         android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                                             R.id.action_remove_page,
-                                            getString(R.string.page_remove),
+                                            getString(S.s.page_remove),
                                         ),
                                     )
                             }
@@ -295,7 +295,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
     if (!locked && pages.size < MAX_PAGES)
         add(
             LinearLayout(this).apply {
-                contentDescription = getString(R.string.page_add)
+                contentDescription = getString(S.s.page_add)
                 addView(
                     ImageView(context).apply {
                         setImageDrawable(symbol("add", 0xFFFFFFFF.toInt(), 32f))
@@ -337,7 +337,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                     // so no row or label is ever under it.
                     val strip = if (locked) (80 * dp).toInt() else 0
                     setPadding(0, insets.top + (24 * dp).toInt(), 0, insets.bottom + strip)
-                    addView(text(getString(R.string.pages), 28f, 0xFFFFFFFF.toInt()).apply { gravity = Gravity.CENTER })
+                    addView(text(getString(S.s.pages), 28f, 0xFFFFFFFF.toInt()).apply { gravity = Gravity.CENTER })
                     // The hint and the Remove target share one slot: Remove shows only while a page is held.
                     addView(
                         FrameLayout(context).apply {
@@ -421,7 +421,7 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
     }
     val n = pageLayout.pages // not pages.size: in the hold-home overview that counts its "+" card
     if (n == 1) {
-        toast(R.string.page_last)
+        toast(S.s.page_last)
         return
     }
     val doRemove = {
@@ -451,9 +451,9 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
     if (items.none { it.page == i }) doRemove()
     else
         dialog()
-            .setMessage(getString(R.string.page_remove_confirm, i + 1))
-            .setPositiveButton(R.string.remove) { _, _ -> doRemove() }
-            .setNegativeButton(R.string.cancel, null)
+            .setMessage(getString(S.s.page_remove_confirm, i + 1))
+            .setPositiveButton(S.s.remove) { _, _ -> doRemove() }
+            .setNegativeButton(S.s.cancel, null)
             .show()
 }
 
@@ -468,11 +468,11 @@ private fun MainActivity.lockPeek() =
         elevation = 6 * dp
         addView(ImageView(context).apply { setImageDrawable(symbol("lock", m3.onSurfaceVariant, 22f)) })
         addView(
-            text(getString(R.string.layout_locked), 15f, m3.onSurface).apply { setPadding(p * 3 / 4, 0, 0, 0) },
+            text(getString(S.s.layout_locked), 15f, m3.onSurface).apply { setPadding(p * 3 / 4, 0, 0, 0) },
             LinearLayout.LayoutParams(0, -2, 1f),
         )
         addView(
-            text(getString(R.string.unlock), 14f, m3.primary, medium = true).apply {
+            text(getString(S.s.unlock), 14f, m3.primary, medium = true).apply {
                 gravity = Gravity.CENTER
                 setPadding(p, 0, p, 0)
             },

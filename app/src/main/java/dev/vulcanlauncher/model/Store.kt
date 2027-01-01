@@ -3,7 +3,7 @@ package dev.vulcanlauncher.model
 import android.content.Context
 import android.content.SharedPreferences
 import android.provider.DocumentsContract
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.NOW_CUSTOM
 import dev.vulcanlauncher.home.WELCOME
 import dev.vulcanlauncher.home.WELCOME_IMPORT
@@ -1193,7 +1193,7 @@ class Store(private val context: Context) {
             }
         } catch (e: Exception) {
             moves.forEach { it.first.delete() }
-            throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+            throw IllegalStateException(context.getString(S.s.auto_backup_not_saved), e)
         }
         return moves
     }
@@ -1203,7 +1203,7 @@ class Store(private val context: Context) {
         try {
             moves.asReversed().forEach { (tmp, f) -> tmp.moveTo(f) }
         } catch (e: Exception) {
-            throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+            throw IllegalStateException(context.getString(S.s.auto_backup_not_saved), e)
         }
 
     /**
@@ -1608,7 +1608,7 @@ class Store(private val context: Context) {
                 }
                 .first
         } catch (e: NotSavedException) {
-            throw IllegalStateException(context.getString(R.string.restore_not_saved), e)
+            throw IllegalStateException(context.getString(S.s.restore_not_saved), e)
         }
     }
 
@@ -2340,15 +2340,15 @@ private fun lostItems(root: JSONObject): Decoded<Unit> = runCatching {
 fun notBackupReason(text: String): Int {
     val t = text.removePrefix("\uFEFF").trim()
     return when {
-        t.isEmpty() -> R.string.backup_empty
+        t.isEmpty() -> S.s.backup_empty
         // A zip: Lawnchair's and Nova's backups are.
-        t.startsWith("PK") -> R.string.backup_other_launcher
+        t.startsWith("PK") -> S.s.backup_other_launcher
         // fallback: not JSON is not a newer backup
         runCatching { JSONObject(t).optString("format") }
             .getOrNull()
             ?.let { it.startsWith("vulcan-backup-") && it !in listOf("vulcan-backup-1", "vulcan-backup-2") } == true ->
-            R.string.backup_newer
-        else -> R.string.not_vulcan_backup
+            S.s.backup_newer
+        else -> S.s.not_vulcan_backup
     }
 }
 

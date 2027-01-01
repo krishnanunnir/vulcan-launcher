@@ -17,7 +17,7 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.ui.onColor
 import kotlin.math.abs
 
@@ -233,8 +233,8 @@ class WidgetStack(
     private fun stackLabel(): String {
         val shownLabel =
             frames.getOrNull(shown)?.contentDescription?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.now_card_widget)
-        return if (frames.size > 1) "$shownLabel, ${context.getString(R.string.page_of, shown + 1, frames.size)}"
+                ?: context.getString(S.s.now_card_widget)
+        return if (frames.size > 1) "$shownLabel, ${context.getString(S.s.page_of, shown + 1, frames.size)}"
         else shownLabel.toString()
     }
 

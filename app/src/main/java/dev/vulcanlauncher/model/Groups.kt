@@ -1,6 +1,6 @@
 package dev.vulcanlauncher.model
 
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.icons.TAB_ICONS
 import org.json.JSONArray
@@ -651,7 +651,7 @@ fun smartGroups(
 
 /** data key: All apps is left out of the drawer's tabs. */
 const val ALL_HIDDEN = "hideAllTab"
-/** data keys: All apps' own name and colour (#131); unset, R.string.tab_all and the theme's fill. */
+/** data keys: All apps' own name and colour (#131); unset, S.s.tab_all and the theme's fill. */
 const val ALL_NAME = "allTabName"
 const val ALL_COLOR = "allTabColor"
 /** data key: All apps' own tab icon (a symbol name from [TAB_ICONS]); unset, no icon. */
@@ -677,7 +677,7 @@ fun tabIcon(v: String?): String? {
 }
 
 fun VulcanActivity.allTabName() =
-    store.data.getString(ALL_NAME, null)?.trim()?.ifEmpty { null } ?: getString(R.string.tab_all)
+    store.data.getString(ALL_NAME, null)?.trim()?.ifEmpty { null } ?: getString(S.s.tab_all)
 
 fun VulcanActivity.allTabColor() = tabColor(store.data.getString(ALL_COLOR, null))
 

@@ -13,6 +13,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.ui.onColor
@@ -480,7 +481,7 @@ class ResizeFrame(
     }
 
     private fun updateDescription() {
-        contentDescription = "${a.getString(R.string.resize)}, ${sizeLabel()}"
+        contentDescription = "${a.getString(S.s.resize)}, ${sizeLabel()}"
     }
 
     /**
@@ -579,20 +580,20 @@ class ResizeFrame(
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
                     info.contentDescription = contentDescription
-                    val prefix = host.context.getString(R.string.resize)
+                    val prefix = host.context.getString(S.s.resize)
                     val allowHorizontal = if (cell.transposed) cell.rows > 1 else cell.cols > 1
                     val allowVertical = if (cell.transposed) cell.cols > 1 else cell.rows > 1
                     if (allowHorizontal) {
                         info.addAction(
                             AccessibilityNodeInfo.AccessibilityAction(
                                 R.id.action_move_right,
-                                "$prefix: ${host.context.getString(R.string.move_right)}",
+                                "$prefix: ${host.context.getString(S.s.move_right)}",
                             ),
                         )
                         info.addAction(
                             AccessibilityNodeInfo.AccessibilityAction(
                                 R.id.action_move_left,
-                                "$prefix: ${host.context.getString(R.string.move_left)}",
+                                "$prefix: ${host.context.getString(S.s.move_left)}",
                             ),
                         )
                     }
@@ -600,13 +601,13 @@ class ResizeFrame(
                         info.addAction(
                             AccessibilityNodeInfo.AccessibilityAction(
                                 R.id.action_move_down,
-                                "$prefix: ${host.context.getString(R.string.move_down)}",
+                                "$prefix: ${host.context.getString(S.s.move_down)}",
                             ),
                         )
                         info.addAction(
                             AccessibilityNodeInfo.AccessibilityAction(
                                 R.id.action_move_up,
-                                "$prefix: ${host.context.getString(R.string.move_up)}",
+                                "$prefix: ${host.context.getString(S.s.move_up)}",
                             ),
                         )
                     }

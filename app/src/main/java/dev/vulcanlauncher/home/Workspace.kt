@@ -18,7 +18,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.animation.Interpolator
 import android.widget.EdgeEffect
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -689,7 +689,7 @@ class Workspace(context: Context) : ViewGroup(context) {
             }
         if (childCount < 2) return false
         snapTo(to)
-        announceForAccessibility(context.getString(R.string.page_of, current + 1, childCount))
+        announceForAccessibility(context.getString(S.s.page_of, current + 1, childCount))
         return true
     }
 

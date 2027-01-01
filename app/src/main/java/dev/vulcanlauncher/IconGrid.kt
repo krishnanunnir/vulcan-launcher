@@ -179,7 +179,7 @@ class IconGridActivity : VulcanActivity() {
             }
         val filter =
             EditText(this).apply {
-                hint = resources.getQuantityString(R.plurals.filter_icons, all.size, all.size)
+                hint = resources.getQuantityString(S.p.filter_icons, all.size, all.size)
                 setSingleLine()
                 textSize = 16f
                 setTextColor(m3.onSurface)
@@ -213,7 +213,7 @@ class IconGridActivity : VulcanActivity() {
                         gravity = Gravity.CENTER_VERTICAL
                         background = rounded(m3.surfaceHighest, 28 * dp)
                         setPaddingRelative((4 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-                        addView(iconButton("back", getString(R.string.back), m3.onSurface) { finish() })
+                        addView(iconButton("back", getString(S.s.back), m3.onSurface) { finish() })
                         addView(filter, LinearLayout.LayoutParams(0, -1, 1f))
                     },
                     LinearLayout.LayoutParams(-1, (56 * dp).toInt()).apply {
