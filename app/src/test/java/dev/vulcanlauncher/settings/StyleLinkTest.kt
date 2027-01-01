@@ -29,41 +29,46 @@ class StyleLinkTest {
 
     @Test
     fun exportedLinkUsesDesignerFormatAndOmitsDefaultsAndAppTargets() {
-        val url = styleLink { choice ->
-            when (choice.key) {
-                "accent" -> "#4287F5"
-                "g_swipeDown" -> "app:example/Main/0"
-                "g_swipeUp" -> "shortcut:example/id/0"
-                else -> choice.default
+        val url =
+            styleLink({ choice ->
+                when (choice.key) {
+                    "accent" -> "#4287F5"
+                    "g_swipeDown" -> "app:example/Main/0"
+                    "g_swipeUp" -> "shortcut:example/id/0"
+                    else -> choice.default
+                }
+            }) {
+                null
             }
-        }
         val data = JSONObject(Base64.getUrlDecoder().decode(url.removePrefix(prefix)).decodeToString())
         assertEquals(setOf("accent"), data.keys().asSequence().toSet())
         assertEquals("#4287F5", data.getString("accent"))
-        assertEquals(emptyMap<String, String>(), readStyleLink(styleLink { it.default }))
-        assertEquals(0, shareableStyleCount { it.default })
+        assertEquals(emptyMap<String, String>(), readStyleLink(styleLink({ it.default }) { null }))
+        assertEquals(0, shareableStyleCount({ it.default }) { null })
         assertEquals(
             1,
-            shareableStyleCount { choice ->
+            shareableStyleCount({ choice ->
                 when (choice.key) {
                     "accent" -> "#4287F5"
                     "g_swipeDown" -> "app:example/Main/0"
                     else -> choice.default
                 }
+            }) {
+                null
             },
         )
     }
 
     @Test
     fun seeThroughSearchColorIsShared() {
-        val url = styleLink { if (it.key == "searchColor") "#80212121" else it.default }
+        val url = styleLink({ if (it.key == "searchColor") "#80212121" else it.default }) { null }
         assertEquals(mapOf("searchColor" to "#80212121"), readStyleLink(url))
     }
 
     @Test
     fun customIconShapeIsSharedAndNamedCustom() {
         val custom = "custom:s35,s35,s35,s35"
-        val url = styleLink { if (it.key == "shape") custom else it.default }
+        val url = styleLink({ if (it.key == "shape") custom else it.default }) { null }
         assertEquals(mapOf("shape" to custom), readStyleLink(url))
         val shapeChoice = LOOKS.first { it.key == "shape" }
         assertEquals("Custom", shapeChoice.valueLabel(custom) { if (it == R.string.shape_custom) "Custom" else "?$it" })

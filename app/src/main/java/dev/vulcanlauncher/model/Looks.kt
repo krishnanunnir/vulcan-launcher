@@ -345,8 +345,8 @@ val PAGE_CHOICES = listOf(PAGES_CHOICE, DEFAULT_PAGE_CHOICE)
 
 val LOOKS =
     listOf(
-        Choice(HOME, "cols", R.string.set_cols, "5", range(2, 12)),
-        Choice(HOME, "rows", R.string.set_rows, "6", range(3, 12)),
+        Choice(HOME, "cols", R.string.set_drawerCols, "5", range(2, 12)),
+        Choice(HOME, "rows", R.string.set_drawerRows, "6", range(3, 12)),
         onOff(HOME, "subgrid", R.string.set_subgrid, false, R.string.set_subgrid_info),
         sizes(HOME, "iconSize", R.string.set_iconSize, "64"),
         // #266, #227: keep the exact configured icon size on dense grids instead of letting fitIcon() shrink it.
@@ -411,7 +411,7 @@ val LOOKS =
                 R.string.indicator_plain,
                 R.string.indicator_signal,
                 R.string.indicator_none,
-                R.string.indicator_dots,
+                R.string.badges_dots,
                 R.string.indicator_line,
             ),
         ),
@@ -524,7 +524,7 @@ val LOOKS =
                 R.string.statusBar_show,
                 R.string.statusBar_shadow,
                 R.string.statusBar_solid,
-                R.string.statusBar_hide,
+                R.string.hide,
             ),
         ),
         // "auto": dark or light, whichever reads on the wallpaper (or the solid bar). "off" is Light, "on" Dark.
@@ -545,16 +545,16 @@ val LOOKS =
             listOf("portrait", "auto", "landscape"),
             listOf(R.string.orientation_portrait, R.string.orientation_auto, R.string.orientation_landscape),
         ),
-        onOff(DOCK_GROUP, "dock", R.string.set_dock, true),
+        onOff(DOCK_GROUP, "dock", R.string.group_dock, true),
         Choice(DOCK_GROUP, "dockCols", R.string.set_dockCols, "5", range(2, 9)),
         Choice(DOCK_GROUP, "dockPages", R.string.set_dockPages, "1", range(1, 5)),
-        sizes(DOCK_GROUP, "dockIconSize", R.string.set_dockIconSize, "home", home = true),
+        sizes(DOCK_GROUP, "dockIconSize", R.string.set_iconSize, "home", home = true),
         // Off, the home screen's label size ("on", the old switch's value) or the dock's own (Nova's dock label size).
         range(8, 24).let {
             Choice(
                 DOCK_GROUP,
                 "dockLabels",
-                R.string.set_dockLabels,
+                R.string.set_labels,
                 "off",
                 listOf("off", "on") + it,
                 listOf(R.string.off, R.string.labelSize_home) + it.map { 0 },
@@ -585,7 +585,7 @@ val LOOKS =
             ),
         ),
         color(DOCK_GROUP, "dockColor", R.string.set_dockColor, "system", themed = true),
-        percent(DOCK_GROUP, "dockAlpha", R.string.set_dockAlpha, "50"),
+        percent(DOCK_GROUP, "dockAlpha", R.string.set_drawerAlpha, "50"),
         onOff(DOCK_GROUP, "dockBehindNav", R.string.set_dockBehindNav, true),
         onOff(DOCK_GROUP, "swipeIndicator", R.string.set_swipeIndicator, false),
         onOff(DOCK_GROUP, "dockShadow", R.string.set_dockShadow, false),
@@ -626,7 +626,7 @@ val LOOKS =
         Choice(
             DRAWER,
             "drawerSearch",
-            R.string.set_drawerSearch,
+            R.string.set_searchBar,
             "style",
             listOf("style", "off", "top", "bottom"),
             listOf(
@@ -641,8 +641,8 @@ val LOOKS =
         Choice(DRAWER, "drawerRows", R.string.set_drawerRows, "6", range(3, 12)),
         // As Nova's landscape drawer grid (T2-TL-01).
         Choice(DRAWER, "drawerGridLand", R.string.set_drawerGridLand, "auto", DRAWER_LAND_VALUES),
-        sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60", home = true),
-        onOff(DRAWER, "drawerLabels", R.string.set_drawerLabels, true),
+        sizes(DRAWER, "drawerIconSize", R.string.set_iconSize, "60", home = true),
+        onOff(DRAWER, "drawerLabels", R.string.set_labels, true),
         labelSize(DRAWER, "drawerLabelSize"),
         color(DRAWER, "drawerLabelColor", R.string.set_labelColor, "system", themed = true),
         Choice(
@@ -710,7 +710,7 @@ val LOOKS =
         onOff(DRAWER_FOLDERS, "foldersFirst", R.string.set_foldersFirst, true),
         onOff(SEARCH_GROUP, "webSearch", R.string.set_webSearch, true, R.string.set_webSearch_info),
         Choice(SEARCH_GROUP, "searchEngine", R.string.set_searchEngine, "browser", SEARCH_ENGINES, SEARCH_ENGINE_NAMES),
-        onOff(SEARCH_GROUP, "contactSearch", R.string.set_contactSearch, false, R.string.set_contactSearch_info),
+        onOff(SEARCH_GROUP, "contactSearch", R.string.set_contactSearch, false, R.string.set_nowContacts_info),
         onOff(SEARCH_GROUP, "searchShortcuts", R.string.set_searchShortcuts, true, R.string.set_searchShortcuts_info),
         onOff(SEARCH_GROUP, "searchSettings", R.string.set_searchSettings, true, R.string.set_searchSettings_info),
         onOff(SEARCH_GROUP, "quickAnswers", R.string.set_quickAnswers, true, R.string.set_quickAnswers_info),
@@ -805,7 +805,7 @@ val LOOKS =
         Choice(
             FOLDERS,
             "folderCols",
-            R.string.set_folderCols,
+            R.string.set_drawerCols,
             "auto",
             listOf("auto") + range(2, 6),
             listOf(R.string.folderGrid_auto),
@@ -814,7 +814,7 @@ val LOOKS =
         Choice(
             FOLDERS,
             "folderRows",
-            R.string.set_folderRows,
+            R.string.set_drawerRows,
             "auto",
             listOf("auto") + range(1, 6),
             listOf(R.string.folderGrid_auto),
@@ -942,7 +942,7 @@ val LOOKS =
         Choice(
             BADGES,
             "badgeSize",
-            R.string.set_badgeSize,
+            R.string.sheet_tab_size,
             "medium",
             listOf("small", "medium", "large"),
             listOf(R.string.badgeSize_small, R.string.badgeSize_medium, R.string.badgeSize_large),
@@ -951,12 +951,12 @@ val LOOKS =
         Choice(
             BADGES,
             "badgeColor",
-            R.string.set_badgeColor,
+            R.string.tab_color,
             "#E53935",
             listOf("match") + COLOR_VALUES,
             listOf(R.string.badgeColor_icon) + COLOR_NAMES,
         ),
-        onOff(NOW, "nowPage", R.string.set_nowPage, true, R.string.set_nowPage_info),
+        onOff(NOW, "nowPage", R.string.group_now, true, R.string.set_nowPage_info),
         onOff(NOW, "nowClock", R.string.set_nowClock, true),
         onOff(NOW, "nowMedia", R.string.set_nowMedia, true, R.string.set_nowMedia_info),
         onOff(NOW, "nowCalendar", R.string.set_nowCalendar, false, R.string.set_nowCalendar_info),
@@ -1224,9 +1224,6 @@ class Looks(context: Context) {
     fun applyStyle(settings: Map<String, String>) = app.editSaved {
         settings.forEach { (k, v) -> looks.putString(k, v) }
     }
-
-    /** Every stored value, to tell whether any changed. */
-    fun all(): Map<String, *> = prefs.all
 
     /** A stored value that isn't a [Choice] (cached location), or null. */
     fun raw(key: String): String? = prefs.getString(key, null)

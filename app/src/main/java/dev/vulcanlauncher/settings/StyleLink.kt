@@ -4,8 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
-import android.text.InputType
-import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.home.REQ_PERMISSION
@@ -25,8 +23,6 @@ import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.ui.COLOR_ROLES
 import dev.vulcanlauncher.ui.SURFACE_ROLES
 import dev.vulcanlauncher.ui.colorKey
-import dev.vulcanlauncher.ui.field
-import dev.vulcanlauncher.ui.text
 import java.util.Base64
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -52,15 +48,11 @@ private val CUSTOM_COLOR_BY_KEY: Map<String, Pair<Int, Boolean>> = CUSTOM_COLOR_
 }
 
 /** Counts how many portable settings differ from their defaults and would be encoded in [styleLink]. */
-fun shareableStyleCount(value: (Choice) -> String): Int = shareableStyleCount(value) { null }
-
 fun shareableStyleCount(value: (Choice) -> String, customColor: (String) -> String?): Int =
     LOOKS.count { choice -> value(choice).let { v -> v != choice.default && choice.shareable(v) } } +
         CUSTOM_COLOR_KEYS.count { (k, _, _) -> customColor(k)?.let { validCustomHex(k, it) } == true }
 
 /** A Designer #s link holds a UTF-8 JSON object encoded as unpadded URL-safe Base64. */
-fun styleLink(value: (Choice) -> String): String = styleLink(value) { null }
-
 fun styleLink(value: (Choice) -> String, customColor: (String) -> String?): String {
     val settings = JSONObject()
     for (choice in LOOKS) {
@@ -133,17 +125,6 @@ internal fun SettingsActivity.sendStyleLink(url: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
     runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_style_link))) }
         .onFailure { toast(R.string.no_app_handles) }
-}
-
-fun SettingsActivity.shareStyle() {
-    val url = styleLink({ looks[it] }, { looks.raw(it) })
-    dialog()
-        .setTitle(R.string.share_style_link)
-        .setMessage(R.string.share_style_message)
-        .setPositiveButton(R.string.share_style_send) { _, _ -> sendStyleLink(url) }
-        .setNeutralButton(R.string.share_style_copy) { _, _ -> copyStyleLink(url) }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
 }
 
 /**
@@ -232,68 +213,4 @@ internal fun SettingsActivity.reviewStyleLink(
         }
         .setNegativeButton(R.string.cancel, null)
         .show()
-}
-
-fun SettingsActivity.pasteStyle() {
-    val pad = (24 * dp).toInt()
-    val link =
-        field("", getString(R.string.apply_style_hint)).apply {
-            // field() is already single line; calling setSingleLine() again would reset its 56 dp height to one text
-            // line.
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        }
-    val err =
-        text("", 12f, m3.error).apply {
-            visibility = android.view.View.GONE
-            accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
-            setPaddingRelative((4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), 0)
-        }
-    fun showErr(msg: String?) {
-        err.text = msg.orEmpty()
-        err.visibility = if (msg.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
-    }
-    link.addTextChangedListener(
-        object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
-            override fun afterTextChanged(s: android.text.Editable?) = showErr(null)
-        },
-    )
-    val box =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, (8 * dp).toInt(), pad, 0)
-            addView(link, LinearLayout.LayoutParams(-1, -2))
-            addView(err, LinearLayout.LayoutParams(-1, -2))
-        }
-    val picker =
-        sheet()
-            .setTitle(R.string.apply_style_link)
-            .setView(box)
-            .setPositiveButton(R.string.apply_style_review, null)
-            .setNeutralButton(R.string.apply_style_paste, null)
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    picker.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-        val clip = getSystemService(ClipboardManager::class.java).primaryClip
-        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
-        if (text.isNullOrBlank()) showErr(getString(R.string.apply_style_empty_clipboard))
-        else {
-            showErr(null)
-            link.setText(text)
-            link.setSelection(link.length())
-        }
-    }
-    picker.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        reviewStyleLink(
-            link.text.toString(),
-            onInvalid = ::showErr,
-            onProceed = {
-                showErr(null)
-                picker.dismiss()
-            },
-        )
-    }
 }

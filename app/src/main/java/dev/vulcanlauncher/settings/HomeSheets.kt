@@ -1219,7 +1219,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
                             getString(
                                 when (it) {
                                     "search" -> R.string.search_logo_search
-                                    "vulcan" -> R.string.search_logo_vulcan
+                                    "vulcan" -> R.string.app_name
                                     else -> R.string.none
                                 },
                             )
@@ -1366,8 +1366,7 @@ fun SettingsActivity.homeDefaultPageRow(): View {
     val enabled = pages > 1
     val current1Based = (home.pageLayout.defaultPage + 1).coerceIn(1, pages.coerceAtLeast(1))
     val summary =
-        if (enabled) getString(R.string.pages_default_summary, current1Based, pages)
-        else getString(R.string.default_page_one)
+        if (enabled) getString(R.string.page_of, current1Based, pages) else getString(R.string.default_page_one)
     return stepperRow(
         getString(DEFAULT_PAGE_CHOICE.title),
         summary,
@@ -2264,7 +2263,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
 
     val summary =
         if (!curShown) {
-            getString(R.string.statusBar_hide)
+            getString(R.string.hide)
         } else {
             buildString {
                 append(
@@ -2806,12 +2805,12 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                 }
                 if (curLabels) {
                     append(" · ")
-                    append(getString(R.string.set_dockLabels))
+                    append(getString(R.string.set_labels))
                     if (looks[labelsChoice] != "on")
                         append(" ").append(dockLabelName(labelsChoice, looks[labelsChoice]))
                 } else {
                     append(" · ")
-                    append(getString(R.string.set_dockLabels))
+                    append(getString(R.string.set_labels))
                     append(" ")
                     append(getString(R.string.off).lowercase(Locale.getDefault()))
                 }
@@ -2915,7 +2914,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                 }
                             private val sampleLabels =
                                 listOf(
-                                    getString(R.string.sample_app_phone),
+                                    getString(R.string.tab_icon_phone),
                                     getString(R.string.sample_app_chat),
                                     getString(R.string.sample_app_web),
                                     getString(R.string.sample_app_camera),
@@ -2923,7 +2922,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                     getString(R.string.sample_app_maps),
                                     getString(R.string.sample_app_music),
                                     getString(R.string.folder_sample_notes),
-                                    getString(R.string.sample_app_clock),
+                                    getString(R.string.clock),
                                 )
 
                             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

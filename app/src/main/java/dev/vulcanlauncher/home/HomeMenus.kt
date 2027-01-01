@@ -291,7 +291,7 @@ class HomeMenus(private val a: MainActivity) {
                     // Below Android 12 there's no way to recolour another app's widget.
                     // shortcut: Android 17 refuses a launcher's widget colours ("no resources were overlaid"), so
                     // Color is left off there; open it to 37 once a recoloured widget changes on it.
-                    if (supportsWidgetColors()) tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
+                    if (supportsWidgetColors()) tile("palette", a.getString(R.string.tab_color)) { a.tintWidget(item) }
                 }
                 // Only where it shows: overlap on, and another item sharing its cells.
                 if (!locked && item.isBlock && a.looks.on("widgetOverlap"))
@@ -1008,7 +1008,7 @@ class HomeMenus(private val a: MainActivity) {
     private fun addShortcutMenu() {
         val options =
             listOf(
-                    R.string.add_apps,
+                    R.string.now_card_apps,
                     R.string.launcher_action,
                     R.string.app_shortcut,
                     R.string.activity,

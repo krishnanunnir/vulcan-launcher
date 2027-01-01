@@ -542,7 +542,7 @@ private fun SettingsActivity.showBackupFolderSheet() {
         when (fState) {
             FolderState.SYNCED -> getString(R.string.restore_auto_info, formatBackupDate(fSaved))
             FolderState.ERROR -> getString(R.string.backup_folder_stage_err)
-            FolderState.PENDING -> getString(R.string.backup_folder_stage_pending)
+            FolderState.PENDING -> getString(R.string.backup_status_ready)
             FolderState.OFF -> getString(R.string.backup_folder_stage_tap)
         }
     val folderNode =

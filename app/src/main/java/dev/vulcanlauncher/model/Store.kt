@@ -991,8 +991,6 @@ class Store(private val context: Context) {
     fun recentLaunches(): Map<String, Long> =
         recentLaunches(usage.getString(RECENT_LAUNCHES, null) ?: data.getString(RECENT_LAUNCHES, null))
 
-    fun saveLaunches(o: JSONObject) = edit { usage.putString("launches", o.toString()) }
-
     /** Apps kept out of the drawer's frequent row ("Don't suggest"), by key; next to the counts it overrides. */
     fun unsuggested(): Set<String> = usage.getStringSet("unsuggested", null)?.toSet().orEmpty()
 

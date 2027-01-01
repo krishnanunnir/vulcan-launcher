@@ -5,9 +5,9 @@ import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.keptFolderChildren
 import dev.vulcanlauncher.home.overlaps
 import dev.vulcanlauncher.home.restacked
-import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.model.DOCK
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.layoutIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,10 +48,10 @@ class OverlapTest {
                 Item(0, 0, 1, pkg = "c"),
                 Item(0, 1, 1, widgetId = 2),
             )
-        assertEquals(listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1), scaleItems(quarter, -2).map { it.x to it.y })
+        assertEquals(listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1), layoutIn(quarter, 2, 1).map { it.x to it.y })
         // An overlap that was already there (widget overlap on) is kept as it is.
         val covered = listOf(Item(0, 0, 0, 4, 4, widgetId = 3), Item(0, 2, 2, 2, 2, pkg = "d"))
-        assertEquals(listOf(Item(0, 0, 0, 2, 2, widgetId = 3), Item(0, 1, 1, 1, 1, pkg = "d")), scaleItems(covered, -2))
+        assertEquals(listOf(Item(0, 0, 0, 2, 2, widgetId = 3), Item(0, 1, 1, 1, 1, pkg = "d")), layoutIn(covered, 2, 1))
     }
 
     @Test

@@ -481,7 +481,7 @@ fun SettingsActivity.folderIconRow(): View {
             tabsHolder.removeAllViews()
             tabsHolder.addView(
                 sheetTabs(
-                    listOf(getString(R.string.sec_layout), getString(R.string.sheet_tab_background)),
+                    listOf(getString(R.string.sec_layout), getString(R.string.set_dockBg)),
                     tab,
                 ) { next ->
                     tab = next

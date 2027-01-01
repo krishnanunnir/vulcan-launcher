@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="action_service_description">允许 Vulcan 通过手势锁定屏幕、打开最近任务、快捷设置和电源菜单。不会读取屏幕内容。</string>
-    <string name="set_cols">列数</string>
-    <string name="set_rows">行数</string>
     <string name="set_pages">页数</string>
     <string name="set_defaultPage">默认页面</string>
     <string name="set_subgrid">半格定位</string>
@@ -30,7 +28,6 @@
     <string name="indicator_plain">普通圆点</string>
     <string name="indicator_signal">强调色圆点</string>
     <string name="indicator_none">无</string>
-    <string name="indicator_dots">圆点</string>
     <string name="indicator_line">线条</string>
     <string name="set_indicatorAlign">对齐</string>
     <string name="indicatorAlign_center">居中</string>
@@ -68,17 +65,13 @@
     <string name="set_hideClock_info">仅在主屏幕生效。需通过电脑授权一次</string>
     <string name="set_statusBar">状态栏</string>
     <string name="statusBar_show">显示</string>
-    <string name="statusBar_hide">隐藏</string>
     <string name="set_darkStatusIcons">深色状态栏图标</string>
     <string name="set_orientation">屏幕方向</string>
     <string name="orientation_portrait">竖屏</string>
     <string name="orientation_auto">自动</string>
     <string name="orientation_landscape">横屏</string>
-    <string name="set_dock">底栏</string>
     <string name="set_dockCols">底栏图标数</string>
     <string name="set_dockPages">底栏页数</string>
-    <string name="set_dockIconSize">图标大小</string>
-    <string name="set_dockLabels">标签</string>
     <string name="set_dockBg">背景</string>
     <string name="dockBg_housing">外壳</string>
     <string name="dockBg_glass">玻璃</string>
@@ -87,7 +80,6 @@
     <string name="dockBg_rounded">圆角矩形</string>
     <string name="dockBg_card">卡片</string>
     <string name="set_dockColor">背景颜色</string>
-    <string name="set_dockAlpha">背景不透明度</string>
     <string name="set_dockBehindNav">延伸至导航栏区域</string>
     <string name="set_swipeIndicator">底栏上方的上滑箭头</string>
     <string name="set_dockShadow">背景阴影</string>
@@ -101,8 +93,6 @@
     <string name="drawerStyle_pages">水平分页</string>
     <string name="set_drawerCols">列数</string>
     <string name="set_drawerRows">行数</string>
-    <string name="set_drawerIconSize">图标大小</string>
-    <string name="set_drawerLabels">标签</string>
     <string name="set_drawerTheme">面板主题（抽屉、菜单、设置）</string>
     <string name="drawerTheme_auto">跟随夜间模式</string>
     <string name="drawerTheme_dark">深色</string>
@@ -124,7 +114,6 @@
     <string name="set_webSearch_info">通过浏览器打开</string>
     <string name="set_searchEngine">网页搜索引擎</string>
     <string name="set_contactSearch">搜索联系人</string>
-    <string name="set_contactSearch_info">需要通讯录权限</string>
     <string name="set_searchShortcuts">应用快捷方式</string>
     <string name="set_searchShortcuts_info">例如新建标签页或撰写邮件</string>
     <string name="set_searchSettings">Android 设置</string>
@@ -147,8 +136,6 @@
     <string name="set_folderSwipe">滑动打开</string>
     <string name="set_folderSwipe_info">点按启动第一项</string>
     <string name="set_folderNames">显示文件夹名称</string>
-    <string name="set_folderCols">列数</string>
-    <string name="set_folderRows">行数</string>
     <string name="folderGrid_auto">自动</string>
     <string name="set_shape">图标形状</string>
     <string name="set_reshape">重塑旧版图标</string>
@@ -186,12 +173,9 @@
     <string name="badgePos_topright">右上角</string>
     <string name="badgePos_bottomleft">左下角</string>
     <string name="badgePos_bottomright">右下角</string>
-    <string name="set_badgeSize">大小</string>
     <string name="badgeSize_small">小</string>
     <string name="badgeSize_medium">中</string>
     <string name="badgeSize_large">大</string>
-    <string name="set_badgeColor">颜色</string>
-    <string name="set_nowPage">即时页</string>
     <string name="set_nowPage_info">关闭后，“即时页”操作将不生效</string>
     <string name="set_nowClock">日期和时间</string>
     <string name="set_nowMedia">媒体控制</string>
@@ -219,7 +203,6 @@
     <string name="effect_cube">立方体</string>
     <string name="effect_flip">翻转</string>
     <string name="effect_flipvertical">垂直翻转</string>
-    <string name="effect_glass">玻璃</string>
     <string name="effect_accordion">手风琴</string>
     <string name="effect_cardstack">卡片堆叠</string>
     <string name="effect_inout">缩放进出</string>
@@ -258,7 +241,6 @@
     <string name="night_system">跟随系统</string>
     <string name="night_schedule">定时</string>
     <string name="night_sun">日落至日出（需要位置信息）</string>
-    <string name="preview_grid">网格</string>
     <string name="preview_stack">堆叠</string>
     <string name="preview_line">单行</string>
     <string name="preview_fan">扇形</string>
@@ -286,7 +268,6 @@
     <string name="shape_octagon">八边形</string>
     <string name="action_none">无操作</string>
     <string name="action_drawer">应用抽屉</string>
-    <string name="action_now">即时页</string>
     <string name="action_notifications">展开通知栏</string>
     <string name="action_quicksettings">展开快捷设置</string>
     <string name="action_togglebar">显示或隐藏状态栏</string>
@@ -336,7 +317,6 @@
     <string name="group_drawer">应用抽屉</string>
     <string name="group_folders">文件夹</string>
     <string name="group_look">外观与风格</string>
-    <string name="group_night">夜间模式</string>
     <string name="group_badges">通知角标</string>
     <string name="group_gestures">手势与输入</string>
     <string name="group_now">即时页</string>
@@ -358,24 +338,12 @@
     <string name="cat_now">即时页上的卡片</string>
     <string name="group_search">搜索</string>
     <string name="cat_search">网页、联系人、快捷方式和即时答案</string>
-    <string name="panel_style">样式</string>
     <string name="sec_layout">布局</string>
-    <string name="sec_labels">标签</string>
-    <string name="sec_search">搜索</string>
-    <string name="sec_scroll">滚动</string>
-    <string name="sec_widgets">小组件与时钟</string>
     <string name="sec_status">状态栏</string>
-    <string name="sec_new_apps">新应用</string>
     <string name="sec_advanced">高级</string>
-    <string name="sec_background">背景</string>
-    <string name="sec_colors">颜色</string>
-    <string name="sec_apps">应用</string>
     <string name="sec_folder_icon">文件夹图标</string>
     <string name="sec_window">文件夹窗口</string>
-    <string name="sec_search_bar">搜索栏</string>
-    <string name="sec_results">结果</string>
     <string name="sec_icons">图标</string>
-    <string name="sec_animation">动画</string>
     <string name="sec_popups">菜单与弹窗</string>
     <string name="sec_buttons">按钮操作</string>
     <string name="sec_gestures">手势</string>
@@ -465,11 +433,9 @@
     <string name="tab_icon_apps">应用</string>
     <string name="tab_icon_star">星标</string>
     <string name="tab_icon_home">主页</string>
-    <string name="tab_icon_briefcase">工作</string>
     <string name="tab_icon_folder">文件夹</string>
     <string name="tab_icon_globe">地球</string>
     <string name="tab_icon_music">音乐</string>
-    <string name="tab_icon_camera">相机</string>
     <string name="tab_icon_chat">聊天</string>
     <string name="tab_icon_phone">电话</string>
     <string name="tab_icon_mail">邮件</string>
@@ -480,7 +446,6 @@
     <string name="tab_icon_palette">艺术</string>
     <string name="tab_icon_book">图书</string>
     <string name="tab_icon_tool">工具</string>
-    <string name="tab_icon_settings">设置</string>
     <string name="tab_icon_lock">私密</string>
     <string name="choose_apps">选择应用</string>
     <string name="convert_to_tab">转换为标签页</string>
@@ -520,7 +485,6 @@
     <string name="resize">调整大小</string>
     <string name="unstack">取消堆叠</string>
     <string name="widgets">小组件</string>
-    <string name="shortcuts">快捷方式</string>
     <string name="wallpaper">壁纸</string>
     <string name="pages">页面</string>
     <string name="unlock">解锁</string>
@@ -575,7 +539,6 @@
     <string name="charging">正在充电 · %1$d%%</string>
     <string name="charged">已充满</string>
     <string name="search">搜索</string>
-    <string name="voice_search">语音搜索</string>
     <string name="pages_hint">点按打开 · 点按 ⌂ 设为默认页面 · 长按并拖动以移动或移除</string>
     <string name="page_set_default">设为默认页面</string>
     <string name="page_remove">移除页面</string>
@@ -621,13 +584,7 @@
     <string name="search_timer">倒计时 %1$s</string>
     <string name="search_alarm">闹钟 %1$s</string>
     <string name="search_call">拨打 %1$s</string>
-    <string name="search_message">给 %1$s 发短信</string>
-    <string name="search_open">打开 %1$s</string>
     <string name="search_tab">%1$s 标签页</string>
-    <string name="search_vulcan_setting">%1$s（设置）</string>
-    <string name="search_event">%1$s，%2$s</string>
-    <string name="search_store">在 %1$s 中搜索“%2$s”</string>
-    <string name="search_store_any">应用商店</string>
     <string name="copied">已复制</string>
     <string name="no_clock_app">没有可执行此操作的时钟应用</string>
     <string name="page_wifi">Wi-Fi 设置</string>
@@ -649,7 +606,6 @@
     <string name="page_about">关于手机</string>
     <string name="hidden_hide">不显示已隐藏的应用</string>
     <string name="hidden_show">显示已隐藏的应用</string>
-    <string name="launcher_settings">启动器设置</string>
     <string name="letter_index">字母索引</string>
     <string name="a11y_menu">菜单</string>
     <plurals name="a11y_notifications">
@@ -685,7 +641,6 @@
         <item quantity="other">已更改 %1$d 种颜色</item>
     </plurals>
     <string name="role_accent">强调色</string>
-    <string name="role_surface">背景</string>
     <string name="role_text">文字</string>
     <string name="role_text2">次要文字</string>
     <string name="role_raised">卡片和菜单</string>
@@ -704,11 +659,9 @@
     <string name="hsv_brightness">亮度</string>
     <string name="step_less">减小%1$s</string>
     <string name="step_more">增大%1$s</string>
-    <string name="reset_colors">重置所有颜色</string>
     <string name="low_contrast">难以阅读</string>
     <string name="low_contrast_info">使用此颜色时，部分文字的对比度为 %1$s:1，低于清晰阅读所需的 %2$s:1。</string>
     <string name="save_anyway">仍然保存</string>
-    <string name="set_drawerSearch">搜索栏</string>
     <string name="drawerSearch_style">跟随抽屉样式</string>
     <string name="labelSize_home">与主屏幕相同</string>
     <string name="size_own">自定义大小</string>
@@ -732,13 +685,11 @@
     <string name="restore_auto_confirm">要用 %1$s 的自动备份替换当前布局和设置吗？</string>
     <string name="restore">恢复</string>
     <string name="share_style_link">以链接形式分享</string>
-    <string name="share_style_message">链接仅包含受支持且不同于默认值的设置，不包含应用、小组件或主屏幕项目。</string>
     <string name="share_style_copy">复制链接</string>
     <string name="share_style_send">分享</string>
     <string name="apply_style_link">从链接导入</string>
     <string name="apply_style_hint">粘贴样式链接</string>
     <string name="apply_style_paste">粘贴</string>
-    <string name="apply_style_review">查看更改</string>
     <string name="apply_style_invalid">请粘贴有效的 Vulcan Designer 样式链接。</string>
     <string name="apply_style_empty_clipboard">剪贴板中没有链接。</string>
     <string name="apply_style_no_changes">此链接中没有需要更改的设置</string>
@@ -799,9 +750,7 @@
     <string name="review_stays_behind">不迁移的内容</string>
     <string name="review_row_home">主屏幕</string>
     <string name="review_where">%1$s，保留原位置</string>
-    <string name="review_row_dock">底栏</string>
     <string name="review_widgets_later">%1$d 个，等待 Android 授权后恢复</string>
-    <string name="review_row_grid">网格</string>
     <string name="review_row_drawer">应用抽屉</string>
     <string name="review_only_in">仅适用于 %1$s</string>
     <string name="review_not_installed">此手机未安装</string>
@@ -913,12 +862,10 @@
     </plurals>
     <string name="sample_app_camera">相机</string>
     <string name="sample_app_recorder">录音机</string>
-    <string name="sample_app_phone">电话</string>
     <string name="sample_app_chat">聊天</string>
     <string name="sample_app_web">浏览器</string>
     <string name="sample_app_maps">地图</string>
     <string name="sample_app_music">音乐</string>
-    <string name="sample_app_clock">时钟</string>
     <string name="sample_clock_date">12 月 7 日，周一</string>
     <string name="sheet_drawer_style">抽屉样式与不透明度</string>
     <string name="sheet_drawer_search">抽屉搜索</string>
@@ -926,8 +873,6 @@
     <string name="drawer_fast_scroll_pages">水平分页时不生效</string>
     <string name="drawer_arrange_manual_hint">拖动应用，按你的喜好排序</string>
     <string name="drawer_label_same_as_home">与主屏幕相同</string>
-    <string name="drawer_search_off_unused">搜索栏关闭时不生效</string>
-    <string name="pages_default_summary">第 %1$d 页，共 %2$d 页</string>
     <string name="set_wallpaperScroll_info">切换主屏幕页面时平移宽幅壁纸</string>
     <string name="set_rememberPosition_info">重新打开抽屉时回到上次的标签页和滚动位置</string>
     <string name="set_closeAfterLaunch_info">启动应用后关闭抽屉，返回时显示主屏幕</string>
@@ -939,7 +884,6 @@
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">外观</string>
     <string name="sec_folder_interaction">交互</string>
-    <string name="sheet_tab_background">背景</string>
     <string name="folder_sample_name">工作</string>
     <string name="folderbg_icon_short">图标形状</string>
     <string name="folder_clipped_short">已裁剪</string>
@@ -968,7 +912,6 @@
     <plurals name="folder_rows_fixed_info">
         <item quantity="other">超过 %1$d 行时可滚动</item>
     </plurals>
-    <string name="sheet_folder_labels">标签</string>
     <string name="folder_sample_notes">便签</string>
     <string name="badges_numeric_short">数字</string>
     <string name="badges_dynamic_short">动态</string>
@@ -1003,7 +946,6 @@
     <string name="reshape_unthemed_short">未适配主题</string>
     <string name="shape_summary_reshape">图标重塑：%1$s</string>
     <string name="shape_summary_normalized">已统一大小</string>
-    <string name="shape_summary_shadow">阴影</string>
     <string name="night_day_label">日间</string>
     <string name="night_dark_label">夜间</string>
     <string name="night_on_short">开启</string>
@@ -1044,9 +986,7 @@
     <string name="action_picker_clear">清除</string>
     <string name="action_picker_none_assigned">未分配操作</string>
     <string name="action_picker_assigned">已分配：%1$s</string>
-    <string name="action_tab_launcher">启动器</string>
     <string name="action_tab_system">系统</string>
-    <string name="action_tab_apps">应用</string>
     <string name="action_open_app_info">启动任意已安装的应用</string>
     <string name="action_shortcut_info">直接拨号、新建标签页、撰写邮件等</string>
     <string name="action_jump_page_info">直接切换到指定的主屏幕页面</string>
@@ -1077,7 +1017,6 @@
     <string name="backup_folder_node_phone">此手机</string>
     <string name="backup_folder_none">未选择文件夹</string>
     <string name="backup_folder_stage_tap">点击选择</string>
-    <string name="backup_folder_stage_pending">就绪</string>
     <string name="backup_folder_stage_err">无法写入</string>
     <string name="backup_folder_stage_note">未加密 JSON · 供同步应用使用</string>
     <string name="backup_status_synced">已同步</string>
@@ -1142,7 +1081,6 @@
     <string name="set_searchIcons">搜索栏图标</string>
     <string name="search_logo">标志</string>
     <string name="search_logo_search">放大镜</string>
-    <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">按钮</string>
     <string name="search_buttons_info">最多两个，位于末端，按点按顺序排列</string>
     <string name="search_tab_place">位置和形状</string>
@@ -1229,7 +1167,6 @@
     <string name="lock_sheet_info">图标、小组件和页面将保持锁定。解锁后即可移动、添加或移除。</string>
     <string name="lock_relock">离开主屏幕后重新锁定</string>
     <string name="lock_relock_info">在打开应用、最近任务或设置，或关闭屏幕后</string>
-    <string name="add_apps">应用</string>
     <string name="system_settings">系统</string>
     <string name="tile_store">商店</string>
     <string name="save_apk">保存 APK</string>
@@ -1247,8 +1184,6 @@
     <string name="now_pin">置顶</string>
     <string name="now_unpin">取消置顶</string>
     <string name="share">分享</string>
-    <string name="search_maps_any">地图应用</string>
-    <string name="search_video_any">视频应用</string>
     <string name="import_damaged">此文件已损坏或不完整，请重新复制。</string>
     <string name="reset_not_saved">无法保存重置操作，未作任何更改</string>
     <string name="theme_system">系统颜色</string>
@@ -1273,7 +1208,6 @@
     <string name="action_first_in_folder">文件夹中的第一项</string>
     <string name="widget_padding">内边距</string>
     <string name="widget_pad_same">与其他小组件相同（%1$s）</string>
-    <string name="menu_color">颜色</string>
     <string name="widget_color">小组件颜色</string>
     <string name="widget_color_phone">手机颜色</string>
     <string name="widget_color_sample">使用 Android 配色的小组件将采用这些颜色</string>
@@ -1282,18 +1216,15 @@
     <string name="open_backup_label">在 Vulcan 中恢复</string>
     <string name="backup_send">发送备份</string>
     <string name="quick_start">快速开始</string>
-    <string name="quick_start_info">重新选择颜色、浅色或深色模式以及应用抽屉</string>
     <string name="quick_start_title">按你喜欢的方式定制</string>
     <string name="quick_start_body">之后随时可以在“设置”中修改。</string>
     <string name="quick_colors">颜色</string>
-    <string name="quick_vulcan">Vulcan</string>
     <string name="quick_wallpaper">壁纸</string>
     <string name="quick_black">纯黑</string>
     <string name="quick_mode">浅色或深色</string>
     <string name="quick_light">浅色</string>
     <string name="quick_dark">深色</string>
     <string name="quick_system">跟随系统</string>
-    <string name="quick_grid">网格</string>
     <string name="quick_pages">分页</string>
     <string name="import_unreadable">Vulcan 无法读取此 %1$s 备份</string>
     <string name="review_kept_rest">你的其他 Vulcan 设置将保持不变。</string>
@@ -1424,19 +1355,14 @@
     <string name="search_clear">清除搜索</string>
     <string name="search_filter">筛选结果</string>
     <string name="search_scope_all">全部结果</string>
-    <string name="search_scope_apps">应用</string>
     <string name="search_scope_contacts">联系人</string>
-    <string name="search_scope_settings">设置</string>
     <string name="search_scope_calendar">日历</string>
     <string name="search_scope_bookmarks">书签</string>
     <string name="search_scope_notes">笔记</string>
     <string name="search_scope_shortcuts">快捷方式</string>
     <string name="search_scope_clock">世界时钟</string>
     <string name="search_cat_engine">搜索方式</string>
-    <string name="search_cat_shortcuts">快捷方式</string>
-    <string name="search_cat_contacts">联系人</string>
     <string name="search_cat_calendar">日历</string>
-    <string name="search_cat_bookmarks">书签</string>
     <string name="search_cat_notes">笔记</string>
     <string name="search_cat_folders">文件夹和标签页</string>
     <string name="search_cat_settings">设备设置</string>
@@ -1444,8 +1370,6 @@
     <string name="search_badge_calc">计算器</string>
     <string name="search_badge_convert">单位换算</string>
     <string name="search_badge_date">日期和时间</string>
-    <string name="search_badge_clock">世界时钟</string>
-    <string name="search_badge_color">颜色</string>
     <string name="search_badge_phone">电话号码</string>
     <string name="search_badge_link">网页链接</string>
     <string name="search_badge_timer">计时器</string>
@@ -1464,7 +1388,6 @@
     <string name="search_action_meet">Meet</string>
     <string name="search_action_open">打开</string>
     <string name="search_action_save_bookmark">保存书签</string>
-    <string name="search_action_save_note">保存笔记</string>
     <string name="search_action_start_timer">开始计时</string>
     <string name="search_action_set_alarm">设置闹钟</string>
     <string name="search_open_browser">在浏览器中打开</string>
@@ -1504,12 +1427,10 @@
     <string name="sec_search_section_aliases">分区和工具别名</string>
     <string name="sec_search_behavior">排序和记录</string>
     <string name="sec_search_nicknames">昵称和即时触发词</string>
-    <string name="sec_search_bookmarks">书签</string>
     <string name="sec_search_notes">快速笔记</string>
     <string name="search_add_engine">添加自定义搜索引擎</string>
     <string name="search_edit_engine">编辑自定义搜索引擎</string>
     <string name="search_engine_name_hint">引擎名称（例如 MDN、GitHub）</string>
-    <string name="search_engine_url_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="search_engine_aliases_hint">别名（用逗号分隔，例如 gh, code）</string>
     <string name="search_engine_browser">打开方式</string>
     <string name="search_engine_browser_default">系统默认</string>
@@ -1568,19 +1489,15 @@
     <string name="page_usage_access">使用情况访问权限</string>
     <string name="page_overlay">显示在其他应用上层</string>
     <string name="page_unknown_apps">安装未知应用</string>
-    <string name="page_android_settings">Android 设置</string>
     <string name="clipboard_label">剪贴板</string>
     <string name="clipboard_open_url">打开 %1$s</string>
     <string name="clipboard_call_number">呼叫 %1$s</string>
-    <string name="clipboard_action_save">保存</string>
-    <string name="clipboard_action_sms">短信</string>
     <string name="clipboard_action_inspect">查看</string>
     <string name="clipboard_dismiss">关闭剪贴板建议</string>
     <string name="clipboard_copied">已复制 %1$s</string>
     <string name="now_notes_bookmarks">笔记和书签</string>
     <string name="now_notes_hide">隐藏“笔记和书签”</string>
     <string name="now_add_note">添加笔记</string>
-    <string name="search_cat_commands">命令</string>
     <string name="search_commands_page">命令</string>
     <string name="search_commands_page_info">从搜索中打开链接和应用页面</string>
     <string name="search_commands_info" formatted="false">命令可打开链接或应用中的某个页面。在搜索中输入它的词，再输入要找的内容：“mail ann@example.com”。链接中的 %s 代表你输入的内容。</string>
@@ -1624,7 +1541,6 @@
     <string name="nightIconPack_same">与日间相同</string>
     <string name="nightIconPack_short">夜间：%1$s</string>
     <string name="tab_icon_calendar">日历</string>
-    <string name="tab_icon_clock">时钟</string>
     <string name="tab_icon_search">搜索</string>
     <string name="tab_icon_mic">语音</string>
     <string name="tab_icon_person">联系人</string>
@@ -1641,7 +1557,6 @@
     <string name="tab_icon_note">笔记</string>
     <string name="tab_icon_image">图片</string>
     <string name="tab_icon_sun">晴天</string>
-    <string name="tab_icon_moon">夜间</string>
     <string name="tab_icon_sparkle">智能</string>
     <string name="tab_icon_widgets">微件</string>
     <string name="tab_icon_layers">图层</string>

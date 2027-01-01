@@ -228,7 +228,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         }
         add("$currentIconSize dp")
         if (!currentLabels) {
-            add("${getString(R.string.set_drawerLabels)}: ${getString(R.string.off)}")
+            add("${getString(R.string.set_labels)}: ${getString(R.string.off)}")
         } else {
             if (currentLabelSizeVal != "home") {
                 val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
@@ -607,7 +607,7 @@ fun SettingsActivity.drawerSearchRow(): View {
             val keyboardToggle =
                 sheetToggle(
                     title = getString(keyboardChoice.title),
-                    summary = if (searchOff) getString(R.string.drawer_search_off_unused) else null,
+                    summary = if (searchOff) getString(R.string.search_bar_off_unused) else null,
                     checked = keyboardOn,
                     enabled = !searchOff,
                 ) { on ->

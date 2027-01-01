@@ -90,10 +90,10 @@ import kotlin.math.roundToInt
 /** Category header grouping for rich search rows. */
 internal enum class HitCategory(val titleRes: Int) {
     ENGINE(R.string.search_cat_engine),
-    COMMAND(R.string.search_cat_commands),
-    SHORTCUT(R.string.search_cat_shortcuts),
+    COMMAND(R.string.search_commands_page),
+    SHORTCUT(R.string.search_scope_shortcuts),
     NOTE(R.string.search_cat_notes),
-    BOOKMARK(R.string.search_cat_bookmarks),
+    BOOKMARK(R.string.search_scope_bookmarks),
     CALENDAR(R.string.search_cat_calendar),
     FOLDER(R.string.search_cat_folders),
     SETTING(R.string.search_cat_settings),
@@ -290,7 +290,7 @@ private val SETTINGS_PAGES: List<SettingTarget> =
             listOf("model", "android version", "build number", "imei"),
         ),
         SettingTarget(
-            R.string.page_android_settings,
+            R.string.set_searchSettings,
             Settings.ACTION_SETTINGS,
             listOf("system settings", "preferences"),
         ),
@@ -874,7 +874,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = "${wc.city} · ${wc.timeText}",
                     detail = wc.detail,
-                    badge = a.getString(R.string.search_badge_clock),
+                    badge = a.getString(R.string.search_scope_clock),
                     symbol = "clock",
                     primaryAction =
                         HitAction(a.getString(R.string.search_action_copy), "copy") { copyText(wc.timeText) },
@@ -890,7 +890,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 RichHit.Answer(
                     headline = col.hex,
                     detail = "${col.rgbText} · ${col.hslText}",
-                    badge = a.getString(R.string.search_badge_color),
+                    badge = a.getString(R.string.tab_color),
                     swatchColor = col.argb,
                     primaryAction =
                         HitAction(a.getString(R.string.search_action_copy_hex), "copy") { copyText(col.hex) },

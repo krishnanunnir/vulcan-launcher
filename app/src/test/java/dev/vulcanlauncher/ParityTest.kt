@@ -62,6 +62,7 @@ import dev.vulcanlauncher.model.isNight
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.layoutIn
 import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.pinsByApp
 import dev.vulcanlauncher.model.profileOf
@@ -576,8 +577,8 @@ class ParityTest {
         val dock = Item(DOCK, 2, 0, pkg = "d")
         val up = scaleItems(listOf(icon, widget, dock), 2)
         assertEquals(listOf(Item(0, 4, 6, 2, 2, pkg = "a"), Item(0, 2, 0, 6, 4, widgetId = 4), dock), up)
-        assertEquals(listOf(icon, widget, dock), scaleItems(up, -2))
-        assertEquals(Item(0, 1, 1, 1, 1, pkg = "x"), scaleItems(listOf(Item(0, 3, 3, 1, 1, pkg = "x")), -2)[0])
+        assertEquals(listOf(icon, widget, dock), layoutIn(up, 2, 1))
+        assertEquals(Item(0, 1, 1, 1, 1, pkg = "x"), layoutIn(listOf(Item(0, 3, 3, 1, 1, pkg = "x")), 2, 1)[0])
     }
 
     @Test

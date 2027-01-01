@@ -147,7 +147,7 @@ private val QUICK_PICKS =
             "accent",
             R.string.quick_colors,
             listOf("appliance", WALLPAPER_ACCENT, "amoled"),
-            listOf(R.string.quick_vulcan, R.string.quick_wallpaper, R.string.quick_black),
+            listOf(R.string.app_name, R.string.quick_wallpaper, R.string.quick_black),
         ),
         QuickPick(
             "nightMode",
@@ -159,7 +159,7 @@ private val QUICK_PICKS =
             "drawerStyle",
             R.string.group_drawer,
             listOf("grid", "list", "pages"),
-            listOf(R.string.quick_grid, R.string.drawerStyle_list, R.string.quick_pages),
+            listOf(R.string.sheet_tab_grid, R.string.drawerStyle_list, R.string.quick_pages),
         ),
     )
 

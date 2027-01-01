@@ -1268,7 +1268,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "@colors" -> colorsLink()
             else -> byKey[key]?.let(::row)
         }?.apply { if (tag == null) tag = key }
-    val sections = SECTIONS[group] ?: return panel(list, null, choices.map(::row))
+    val sections = SECTIONS[group] ?: return
     for ((title, keys) in sections) keys
         .mapNotNull(::link)
         .takeIf { it.isNotEmpty() }
@@ -1545,13 +1545,13 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                                 ?.let { getString(R.string.review_grid_start, it + 1) } ?: ""),
                     )
                 },
-            if (dockOff) ReviewRow(getString(R.string.review_row_dock), getString(R.string.off))
+            if (dockOff) ReviewRow(getString(R.string.group_dock), getString(R.string.off))
             else
                 dock.size
                     .takeIf { it > 0 }
                     ?.let { n ->
                         ReviewRow(
-                            getString(R.string.review_row_dock),
+                            getString(R.string.group_dock),
                             if (dockPages > 1) count(R.plurals.review_icons_pages, n, n, dockPages)
                             else count(R.plurals.review_icons, n, n),
                         )
@@ -1568,7 +1568,7 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             if (cols == null || rows == null) null
             else
                 ReviewRow(
-                    getString(R.string.review_row_grid),
+                    getString(R.string.sheet_tab_grid),
                     getString(R.string.review_grid, cols, rows) +
                         (if (layout.subgrid) getString(R.string.review_grid_half) else ""),
                 ),
@@ -1740,32 +1740,72 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
             badgeCn.flattenToString() in listeners || badgeCn.flattenToShortString() in listeners
         }
     val isHome = runCatching { home.launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
-    data class Perm(
-        val icon: String,
-        val title: Int,
-        val info: Int,
-        val on: Boolean,
-        val action: String,
-        val onText: Int = R.string.perm_allowed,
-        val offText: Int = R.string.perm_allow,
+    val grantedCount =
+        (if (badgeGranted) 1 else 0) + (if (ActionService.instance != null) 1 else 0) + if (isHome) 1 else 0
+    fun permRow(
+        icon: String,
+        title: Int,
+        info: Int,
+        on: Boolean,
+        action: String,
+        onText: Int = R.string.perm_allowed,
+        offText: Int = R.string.perm_allow,
+    ): View {
+        val open: () -> Unit = {
+            if (action == Settings.ACTION_ACCESSIBILITY_SETTINGS && !on) requestActionAccess()
+            else runCatching { startActivity(Intent(action)) }.onFailure { toast(R.string.no_app_handles) }
+        }
+        // Granted: a quiet check and a word. Not granted: the one button on the row.
+        val state =
+            if (on)
+                LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(ImageView(context).apply { setImageDrawable(symbol("check", m3.onSurfaceVariant, 18f)) })
+                    addView(
+                        text(getString(onText), 14f, m3.onSurfaceVariant).apply {
+                            setPaddingRelative((4 * dp).toInt(), 0, 0, 0)
+                        },
+                    )
+                }
+            else
+                tonalButton(getString(offText), onClick = open).apply {
+                    isFocusable = false
+                    setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+                }
+        return listItem(
+            symbol(icon, m3.onPrimaryContainer),
+            getString(title),
+            getString(info),
+            trailing = state,
+            tonalIcon = true,
+        ) {
+            open()
+        }
+    }
+    list.addView(
+        text(getString(R.string.perm_intro), 14f, m3.onSurfaceVariant).apply {
+            setPadding((32 * dp).toInt(), (8 * dp).toInt(), (32 * dp).toInt(), 0)
+        },
     )
-    val perms =
+    panel(
+        list,
+        getString(R.string.perm_count, grantedCount, 3),
         listOf(
-            Perm(
+            permRow(
                 "notifications",
                 R.string.perm_notifications,
                 R.string.perm_notifications_info,
                 badgeGranted,
                 Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
             ),
-            Perm(
+            permRow(
                 "lock",
                 R.string.perm_accessibility,
                 R.string.perm_accessibility_info,
                 ActionService.instance != null,
                 Settings.ACTION_ACCESSIBILITY_SETTINGS,
             ),
-            Perm(
+            permRow(
                 "home",
                 R.string.perm_default,
                 R.string.perm_default_info,
@@ -1774,50 +1814,6 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
                 R.string.perm_is_default,
                 R.string.perm_set_default,
             ),
-        )
-    list.addView(
-        text(getString(R.string.perm_intro), 14f, m3.onSurfaceVariant).apply {
-            setPadding((32 * dp).toInt(), (8 * dp).toInt(), (32 * dp).toInt(), 0)
-        },
-    )
-    panel(
-        list,
-        getString(R.string.perm_count, perms.count { it.on }, perms.size),
-        perms.map { p ->
-            val open: () -> Unit = {
-                if (p.action == Settings.ACTION_ACCESSIBILITY_SETTINGS && !p.on) requestActionAccess()
-                else {
-                    runCatching { startActivity(Intent(p.action)) }.onFailure { toast(R.string.no_app_handles) }
-                }
-            }
-            // Granted: a quiet check and a word. Not granted: the one button on the row.
-            val state =
-                if (p.on)
-                    LinearLayout(this).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(
-                            ImageView(context).apply { setImageDrawable(symbol("check", m3.onSurfaceVariant, 18f)) },
-                        )
-                        addView(
-                            text(getString(p.onText), 14f, m3.onSurfaceVariant).apply {
-                                setPaddingRelative((4 * dp).toInt(), 0, 0, 0)
-                            },
-                        )
-                    }
-                else
-                    tonalButton(getString(p.offText), onClick = open).apply {
-                        isFocusable = false
-                        setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-                    }
-            listItem(
-                symbol(p.icon, m3.onPrimaryContainer),
-                getString(p.title),
-                getString(p.info),
-                trailing = state,
-                tonalIcon = true,
-            ) {
-                open()
-            }
-        },
+        ),
     )
 }

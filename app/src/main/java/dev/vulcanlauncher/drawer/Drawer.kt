@@ -1395,7 +1395,7 @@ class Drawer(private val a: MainActivity) {
                                 .apply { visibility = View.GONE }
                         addView(clearButton)
                         micButton =
-                            a.iconButton("mic", a.getString(R.string.voice_search), barInk2) {
+                            a.iconButton("mic", a.getString(R.string.action_voice), barInk2) {
                                     a.homeMenus.perform("voice")
                                 }
                                 .apply { visibility = View.GONE }
@@ -2359,9 +2359,9 @@ class Drawer(private val a: MainActivity) {
         a.getString(
             when (scope) {
                 SearchScope.ALL -> R.string.search_scope_all
-                SearchScope.APPS -> R.string.search_scope_apps
+                SearchScope.APPS -> R.string.now_card_apps
                 SearchScope.CONTACTS -> R.string.search_scope_contacts
-                SearchScope.SETTINGS -> R.string.search_scope_settings
+                SearchScope.SETTINGS -> R.string.settings
                 SearchScope.CALENDAR -> R.string.search_scope_calendar
                 SearchScope.BOOKMARKS -> R.string.search_scope_bookmarks
                 SearchScope.NOTES -> R.string.search_scope_notes
@@ -3934,7 +3934,7 @@ class Drawer(private val a: MainActivity) {
             row("tabs", a.getString(R.string.group_tabs)) { settings(TABS_GROUP) }
             row("folder", a.getString(R.string.group_drawer_folders)) { settings(DRAWER_FOLDERS) }
             row("hide", a.getString(R.string.choose_hidden_apps)) { a.hideAppsMenu() }
-            row("settings", a.getString(R.string.launcher_settings)) { settings() }
+            row("settings", a.getString(R.string.action_settings)) { settings() }
         }
     }
 

@@ -27,7 +27,7 @@ val EFFECT_NAMES =
         R.string.effect_cube,
         R.string.effect_flip,
         R.string.effect_flipvertical,
-        R.string.effect_glass,
+        R.string.dockBg_glass,
         R.string.effect_accordion,
         R.string.effect_cardstack,
         R.string.effect_inout,

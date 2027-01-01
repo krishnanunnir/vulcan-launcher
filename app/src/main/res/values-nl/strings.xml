@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="action_service_description">Laat Vulcan het scherm vergrendelen, recente apps, snelinstellingen en het energiemenu openen via gebaren. De scherminhoud wordt nooit uitgelezen.</string>
-    <string name="set_cols">Kolommen</string>
-    <string name="set_rows">Rijen</string>
     <string name="set_pages">Pagina\'s</string>
     <string name="set_defaultPage">Standaardpagina</string>
     <string name="set_subgrid">Verfijnde positionering</string>
@@ -31,7 +29,6 @@
     <string name="indicator_plain">Effen stippen</string>
     <string name="indicator_signal">Signaalstip</string>
     <string name="indicator_none">Geen</string>
-    <string name="indicator_dots">Stippen</string>
     <string name="indicator_line">Lijn</string>
     <string name="set_indicatorAlign">Uitlijning</string>
     <string name="indicatorAlign_center">Midden</string>
@@ -49,7 +46,6 @@
     <string name="set_searchIcons">Iconen zoekbalk</string>
     <string name="search_logo">Logo</string>
     <string name="search_logo_search">Vergrootglas</string>
-    <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Knoppen</string>
     <string name="search_buttons_info">Maximaal twee, in de volgorde waarop ze worden aangeklikt</string>
     <string name="search_tab_place">Positie en vorm</string>
@@ -77,7 +73,6 @@
     <string name="set_hideClock_info">Op het startscherm. Vereist een eenmalige toestemming gegeven vanaf een computer</string>
     <string name="set_statusBar">Meldingsbalk</string>
     <string name="statusBar_show">Tonen</string>
-    <string name="statusBar_hide">Verbergen</string>
     <string name="statusBar_solid">Effen</string>
     <string name="statusBar_shadow">Schaduw</string>
     <string name="set_darkStatusIcons">Donkere iconen in meldingsbalk</string>
@@ -90,11 +85,8 @@
     <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Landschap</string>
     <string name="orientation_auto_info">Draait mee met de oriëntatie van het apparaat als automatisch draaien is ingeschakeld</string>
-    <string name="set_dock">Dock</string>
     <string name="set_dockCols">Iconen dock</string>
     <string name="set_dockPages">Pagina\'s dock</string>
-    <string name="set_dockIconSize">Grootte iconen</string>
-    <string name="set_dockLabels">Etiketten</string>
     <string name="set_dockBg">Achtergrond</string>
     <string name="dockBg_housing">Omheind</string>
     <string name="dockBg_glass">Glas</string>
@@ -103,7 +95,6 @@
     <string name="dockBg_rounded">Afgerond</string>
     <string name="dockBg_card">Kaart</string>
     <string name="set_dockColor">Achtergrondkleur</string>
-    <string name="set_dockAlpha">Achtergronddekking</string>
     <string name="set_dockBehindNav">Teken achter de navigatiebalk</string>
     <string name="set_swipeIndicator">Veegpijl omhoog boven het dock</string>
     <string name="set_dockShadow">Achtergrondschaduw</string>
@@ -130,8 +121,6 @@
     <string name="drawerAnim_fade">Vervagen</string>
     <string name="set_drawerInfinite">Oneindig scrollen</string>
     <string name="set_drawerInfinite_info">Ga vanuit de laatste pagina (tab) terug naar het eerste</string>
-    <string name="set_drawerIconSize">Grootte iconen</string>
-    <string name="set_drawerLabels">Etiketten</string>
     <string name="set_drawerTheme">Paneelthema (app-overzicht, menu\'s, instellingen)</string>
     <string name="drawerTheme_auto">Volg de nachtmodus</string>
     <string name="drawerTheme_dark">Donker</string>
@@ -155,7 +144,6 @@
     <string name="set_webSearch_info">Opent uw browser</string>
     <string name="set_searchEngine">Zoeken op internet met</string>
     <string name="set_contactSearch">Contacten zoeken</string>
-    <string name="set_contactSearch_info">Vraagt ​​toestemming voor contacten</string>
     <string name="set_searchShortcuts">App-snelkoppelingen</string>
     <string name="set_searchShortcuts_info">Zoals Nieuw tabblad of Opstellen</string>
     <string name="set_searchSettings">Android-instellingen</string>
@@ -179,8 +167,6 @@
     <string name="set_folderSwipe">Veeg om te openen</string>
     <string name="set_folderSwipe_info">Tik op start het eerste item</string>
     <string name="set_folderNames">Mapnaam weergeven</string>
-    <string name="set_folderCols">Kolommen</string>
-    <string name="set_folderRows">Rijen</string>
     <string name="folderGrid_auto">Automatisch</string>
     <string name="set_shape">Vorm iconen</string>
     <string name="set_reshape">Hervorm oude iconen</string>
@@ -241,12 +227,9 @@
     <string name="badgePos_topright">Rechtsboven</string>
     <string name="badgePos_bottomleft">Linksonder</string>
     <string name="badgePos_bottomright">Rechtsonder</string>
-    <string name="set_badgeSize">Maat</string>
     <string name="badgeSize_small">Klein</string>
     <string name="badgeSize_medium">Gemiddeld</string>
     <string name="badgeSize_large">Groot</string>
-    <string name="set_badgeColor">Kleur</string>
-    <string name="set_nowPage">Nu-pagina</string>
     <string name="set_nowPage_info">Uit: de actie Nu-pagina doet niets</string>
     <string name="set_nowClock">Datum en tijd</string>
     <string name="set_nowMedia">Mediabediening</string>
@@ -277,7 +260,6 @@
     <string name="effect_cube">Kubus</string>
     <string name="effect_flip">Omdraaien</string>
     <string name="effect_flipvertical">Verticaal omdraaien</string>
-    <string name="effect_glass">Glas</string>
     <string name="effect_accordion">Accordeon</string>
     <string name="effect_cardstack">Kaartstapel</string>
     <string name="effect_inout">In en uit</string>
@@ -321,7 +303,6 @@
     <string name="night_system">Volg systeem</string>
     <string name="night_schedule">Schema</string>
     <string name="night_sun">Zonsondergang tot zonsopgang (locatie)</string>
-    <string name="preview_grid">Raster</string>
     <string name="preview_grid3">Raster 3×3</string>
     <string name="preview_stack">Stapel</string>
     <string name="preview_line">Lijn</string>
@@ -366,7 +347,6 @@
     <string name="percent">%1$d%%</string>
     <string name="action_none">Niets</string>
     <string name="action_drawer">App-overzicht</string>
-    <string name="action_now">Nu-pagina</string>
     <string name="action_notifications">Vouw meldingen uit</string>
     <string name="action_quicksettings">Vouw snelle instellingen uit</string>
     <string name="action_togglebar">Schakel de meldingsbalk in</string>
@@ -416,7 +396,6 @@
     <string name="group_drawer">App-overzicht</string>
     <string name="group_folders">Mappen</string>
     <string name="group_look">Uiterlijk</string>
-    <string name="group_night">Nachtmodus</string>
     <string name="group_badges">Meldingsbadges</string>
     <string name="group_gestures">Gebaren en invoer</string>
     <string name="group_now">Nu-pagina</string>
@@ -438,24 +417,12 @@
     <string name="cat_now">Kaarten op de Nu-pagina</string>
     <string name="group_search">Zoeken</string>
     <string name="cat_search">Web, contacten, snelkoppelingen en snelle antwoorden</string>
-    <string name="panel_style">Stijl</string>
     <string name="sec_layout">Indeling</string>
-    <string name="sec_labels">Etiketten</string>
-    <string name="sec_search">Zoeken</string>
-    <string name="sec_scroll">Scrollen</string>
-    <string name="sec_widgets">Widgets en klok</string>
     <string name="sec_status">Statusbalk</string>
-    <string name="sec_new_apps">Nieuwe apps</string>
     <string name="sec_advanced">Geavanceerd</string>
-    <string name="sec_background">Achtergrond</string>
-    <string name="sec_colors">Kleuren</string>
-    <string name="sec_apps">Apps</string>
     <string name="sec_folder_icon">Mapicoon</string>
     <string name="sec_window">Mapvenster</string>
-    <string name="sec_search_bar">Zoekbalk</string>
-    <string name="sec_results">Resultaten</string>
     <string name="sec_icons">Iconen</string>
-    <string name="sec_animation">Animatie</string>
     <string name="sec_popups">Menu\'s en pop-ups</string>
     <string name="sec_buttons">Knopacties</string>
     <string name="sec_gestures">Gebaren</string>
@@ -553,11 +520,9 @@
     <string name="tab_icon_apps">Apps</string>
     <string name="tab_icon_star">Ster</string>
     <string name="tab_icon_home">Home</string>
-    <string name="tab_icon_briefcase">Werk</string>
     <string name="tab_icon_folder">Map</string>
     <string name="tab_icon_globe">Wereldbol</string>
     <string name="tab_icon_music">Muziek</string>
-    <string name="tab_icon_camera">Camera</string>
     <string name="tab_icon_chat">Chat</string>
     <string name="tab_icon_phone">Telefoon</string>
     <string name="tab_icon_mail">E-mail</string>
@@ -568,7 +533,6 @@
     <string name="tab_icon_palette">Kunst</string>
     <string name="tab_icon_book">Boeken</string>
     <string name="tab_icon_tool">Gereedschap</string>
-    <string name="tab_icon_settings">Instellingen</string>
     <string name="tab_icon_lock">Privé</string>
     <string name="choose_apps">Kies apps</string>
     <string name="convert_to_tab">Converteren naar tabblad</string>
@@ -608,7 +572,6 @@
     <string name="resize">Formaat wijzigen</string>
     <string name="unstack">Ontstapelen</string>
     <string name="widgets">Widgets</string>
-    <string name="shortcuts">Snelkoppelingen</string>
     <string name="wallpaper">Achtergrond</string>
     <string name="pages">Pagina\'s</string>
     <string name="unlock">Ontgrendelen</string>
@@ -631,7 +594,6 @@
     <string name="added_to_drawer">Toegevoegd aan app-overzicht</string>
     <string name="move_to_drawer">Verplaatsen naar app-overzicht</string>
     <string name="moved_to_drawer">Verplaatst naar app-overzicht</string>
-    <string name="add_apps">Apps</string>
     <plurals name="apps_added">
         <item quantity="one">%d app toegevoegd</item>
         <item quantity="other">%d apps toegevoegd</item>
@@ -692,7 +654,6 @@
     <string name="charging">Opladen · %1$d%%</string>
     <string name="charged">Opgeladen</string>
     <string name="search">Zoeken</string>
-    <string name="voice_search">Gesproken zoekopdracht</string>
     <string name="pages_hint">Tik om te openen · tik op ⌂ om naar huis te gaan · houd vast en sleep om te verplaatsen of te verwijderen</string>
     <string name="page_set_default">Instellen als standaardpagina</string>
     <string name="page_remove">Pagina verwijderen</string>
@@ -739,15 +700,7 @@
     <string name="search_timer">Timer %1$s</string>
     <string name="search_alarm">Wekker %1$s</string>
     <string name="search_call">Bel %1$s</string>
-    <string name="search_message">Bericht %1$s</string>
-    <string name="search_open">Open %1$s</string>
     <string name="search_tab">Tabblad %1$s</string>
-    <string name="search_vulcan_setting">%1$s (instelling)</string>
-    <string name="search_event">%1$s, %2$s</string>
-    <string name="search_store">Zoeken op %1$s naar “%2$s”</string>
-    <string name="search_store_any">app-winkel</string>
-    <string name="search_maps_any">maps-app</string>
-    <string name="search_video_any">video-app</string>
     <string name="copied">Gekopieerd</string>
     <string name="no_clock_app">Geen enkele klok-app kan dat</string>
     <string name="page_wifi">Wi-Fi-instellingen</string>
@@ -769,7 +722,6 @@
     <string name="page_about">Over telefoon</string>
     <string name="hidden_hide">Toon geen verborgen apps</string>
     <string name="hidden_show">Toon verborgen apps</string>
-    <string name="launcher_settings">Launcher-instellingen</string>
     <string name="letter_index">Brievenindex</string>
     <string name="a11y_menu">Menu</string>
     <plurals name="a11y_notifications">
@@ -812,7 +764,6 @@
         <item quantity="other">%1$d kleuren gewijzigd</item>
     </plurals>
     <string name="role_accent">Accent</string>
-    <string name="role_surface">Achtergrond</string>
     <string name="role_text">Tekst</string>
     <string name="role_text2">Secundaire tekst</string>
     <string name="role_raised">Kaarten en menu\'s</string>
@@ -831,7 +782,6 @@
     <string name="hsv_brightness">Helderheid</string>
     <string name="step_less">Minder %1$s</string>
     <string name="step_more">Meer %1$s</string>
-    <string name="reset_colors">Alle kleuren resetten</string>
     <string name="low_contrast">Moeilijk te lezen</string>
     <string name="low_contrast_info">Met deze kleur zou sommige tekst een contrast van %1$s:1 hebben, onder de %2$s:1 moet deze gemakkelijk leesbaar zijn.</string>
     <string name="save_anyway">Toch sparen</string>
@@ -854,7 +804,6 @@
     <string name="set_indicatorColor">Kleur indicator</string>
     <string name="indicatorColor_labels">Gelijk aan labels</string>
     <string name="night_surface_hint">Stel een nachtkleur in bij Aangepaste kleuren om het app-overzicht of de Nu-pagina \'s nachts licht te houden.</string>
-    <string name="set_drawerSearch">Zoekbalk</string>
     <string name="drawerSearch_style">Volgt de stijl van het app-overzicht</string>
     <string name="labelSize_home">Hetzelfde als het startscherm</string>
     <string name="size_own">Eigen grootte</string>
@@ -865,7 +814,6 @@
     <string name="action_first_in_folder">Eerste item in map</string>
     <string name="widget_padding">Marges</string>
     <string name="widget_pad_same">Gelijk aan andere widgets (%1$s)</string>
-    <string name="menu_color">Kleur</string>
     <string name="widget_color">Widgetkleur</string>
     <string name="widget_color_phone">Systeemkleuren</string>
     <string name="widget_color_sample">Voor widgets die Android\'s kleuren gebruiken</string>
@@ -890,13 +838,11 @@
     <string name="restore_auto_confirm">De lay-out en instellingen vervangen door de automatische back-up van %1$s?</string>
     <string name="restore">Herstellen</string>
     <string name="share_style_link">Deel als URL</string>
-    <string name="share_style_message">De link bevat ondersteunde instellingen die u hebt gewijzigd ten opzichte van de standaardwaarden. Het laat uw apps, widgets en startschermitems achterwege.</string>
     <string name="share_style_copy">Kopieer link</string>
     <string name="share_style_send">Deel</string>
     <string name="apply_style_link">Importeren vanaf URL</string>
     <string name="apply_style_hint">Plak de stijllink</string>
     <string name="apply_style_paste">Plakken</string>
-    <string name="apply_style_review">Beoordeling</string>
     <string name="apply_style_invalid">Plak een geldige Vulcan Designer-stijllink.</string>
     <string name="apply_style_empty_clipboard">Er staat geen link op uw klembord.</string>
     <string name="apply_style_no_changes">Er zijn geen instellingen die via deze link kunnen worden gewijzigd</string>
@@ -944,18 +890,15 @@
     <string name="welcome_restore">Back-up herstellen</string>
     <string name="welcome_fresh">Een nieuwe start maken</string>
     <string name="quick_start">Snelstart</string>
-    <string name="quick_start_info">Configureer opnieuw de kleuren, licht of donker en het app-overzicht</string>
     <string name="quick_start_title">Maak het eigen</string>
     <string name="quick_start_body">Dit is later aan te passen in de instellingen</string>
     <string name="quick_colors">Kleuren</string>
-    <string name="quick_vulcan">Vulcan</string>
     <string name="quick_wallpaper">Achtergrond</string>
     <string name="quick_black">Zwart</string>
     <string name="quick_mode">Licht of donker</string>
     <string name="quick_light">Licht</string>
     <string name="quick_dark">Donker</string>
     <string name="quick_system">Systeeminstelling</string>
-    <string name="quick_grid">Raster</string>
     <string name="quick_pages">Pagina\'s</string>
     <string name="widget_slot_add">Tik om toe te voegen</string>
     <string name="widget_slot_missing">App niet geïnstalleerd</string>
@@ -988,9 +931,7 @@
     <string name="review_stays_behind">Valt weg</string>
     <string name="review_row_home">Startscherm</string>
     <string name="review_where">%1$s, waar ze waren</string>
-    <string name="review_row_dock">Dock</string>
     <string name="review_widgets_later">%1$d, zodra Android dit toestaat</string>
-    <string name="review_row_grid">Raster</string>
     <string name="review_row_drawer">App-overzicht</string>
     <string name="review_only_in">Werkt alleen in %1$s</string>
     <string name="review_not_installed">Niet geïnstalleerd op deze telefoon</string>
@@ -1129,12 +1070,10 @@
     </plurals>
     <string name="sample_app_camera">Camera</string>
     <string name="sample_app_recorder">Spraakrecorder</string>
-    <string name="sample_app_phone">Telefoon</string>
     <string name="sample_app_chat">Chatten</string>
     <string name="sample_app_web">Web</string>
     <string name="sample_app_maps">Kaarten</string>
     <string name="sample_app_music">Muziek</string>
-    <string name="sample_app_clock">Klok</string>
     <string name="sample_clock_date">Ma, 7 dec</string>
     <string name="sheet_drawer_style">Stijl en dekking</string>
     <string name="sheet_drawer_search">Zoeken in app-overzicht</string>
@@ -1143,8 +1082,6 @@
     <string name="drawer_arrange_manual_hint">Sleep apps naar de gewenste volgorde</string>
     <string name="drawer_label_same_as_home">Hetzelfde als startscherm</string>
     <string name="same_as_home_dp">Gelijk aan startscherm · %1$d dp</string>
-    <string name="drawer_search_off_unused">Wordt niet gebruikt terwijl de zoekbalk is uitgeschakeld</string>
-    <string name="pages_default_summary">Pagina %1$d van %2$d</string>
     <string name="set_wallpaperScroll_info">Paneer brede achtergronden terwijl u tussen startpagina\'s veegt</string>
     <string name="set_rememberPosition_info">Open het app-overzicht op het laatste tabblad opnieuw en blader naar de plek</string>
     <string name="set_closeAfterLaunch_info">Keer terug naar het startscherm wanneer u een app opent</string>
@@ -1156,7 +1093,6 @@
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Verschijning</string>
     <string name="sec_folder_interaction">Interactie</string>
-    <string name="sheet_tab_background">Achtergrond</string>
     <string name="folder_sample_name">Werk</string>
     <string name="folderbg_icon_short">Vorm iconen</string>
     <string name="folder_clipped_short">Geknipt</string>
@@ -1189,7 +1125,6 @@
         <item quantity="one">Scrollt na rij %1$d</item>
         <item quantity="other">Bladert na %1$d rijen</item>
     </plurals>
-    <string name="sheet_folder_labels">Etiketten</string>
     <string name="folder_sample_notes">Opmerkingen</string>
     <string name="badges_numeric_short">Numeriek</string>
     <string name="badges_dynamic_short">Dynamisch</string>
@@ -1236,7 +1171,6 @@
     <string name="reshape_unthemed_short">Zonder thema</string>
     <string name="shape_summary_reshape">Geef %1$s een nieuwe vorm</string>
     <string name="shape_summary_normalized">Genormaliseerd</string>
-    <string name="shape_summary_shadow">Schaduw</string>
     <string name="shape_summary_legacy">7.1-iconen</string>
     <string name="night_day_label">Dag</string>
     <string name="night_dark_label">Nacht</string>
@@ -1279,9 +1213,7 @@
     <string name="action_picker_clear">Duidelijk</string>
     <string name="action_picker_none_assigned">Geen actie toegewezen</string>
     <string name="action_picker_assigned">Toegewezen: %1$s</string>
-    <string name="action_tab_launcher">Launcher</string>
     <string name="action_tab_system">Systeem</string>
-    <string name="action_tab_apps">Apps</string>
     <string name="action_open_app_info">Start een geïnstalleerde app</string>
     <string name="action_shortcut_info">Direct bellen, Nieuw tabblad, Opstellen, enz.</string>
     <string name="action_jump_page_info">Ga direct naar een specifieke startpagina</string>
@@ -1389,7 +1321,6 @@
     <string name="backup_folder_node_phone">Deze telefoon</string>
     <string name="backup_folder_none">Geen map</string>
     <string name="backup_folder_stage_tap">Tik om te kiezen</string>
-    <string name="backup_folder_stage_pending">Klaar</string>
     <string name="backup_folder_stage_err">Kon niet schrijven</string>
     <string name="backup_folder_stage_note">Onversleutelde JSON · Voor sync-apps</string>
     <string name="backup_status_synced">Gesynchroniseerd</string>
@@ -1470,19 +1401,14 @@
     <string name="search_clear">Zoekopdracht wissen</string>
     <string name="search_filter">Resultaten filteren</string>
     <string name="search_scope_all">Alle resultaten</string>
-    <string name="search_scope_apps">Apps</string>
     <string name="search_scope_contacts">Contacten</string>
-    <string name="search_scope_settings">Instellingen</string>
     <string name="search_scope_calendar">Agenda</string>
     <string name="search_scope_bookmarks">Bladwijzers</string>
     <string name="search_scope_notes">Notities</string>
     <string name="search_scope_shortcuts">Snelkoppelingen</string>
     <string name="search_scope_clock">Wereldklok</string>
     <string name="search_cat_engine">Zoeken met</string>
-    <string name="search_cat_shortcuts">Snelkoppelingen</string>
-    <string name="search_cat_contacts">Contacten</string>
     <string name="search_cat_calendar">Agenda</string>
-    <string name="search_cat_bookmarks">Bladwijzers</string>
     <string name="search_cat_notes">Notities</string>
     <string name="search_cat_folders">Mappen en tabbladen</string>
     <string name="search_cat_settings">Apparaatinstellingen</string>
@@ -1490,8 +1416,6 @@
     <string name="search_badge_calc">Rekenmachine</string>
     <string name="search_badge_convert">Eenheden omrekenen</string>
     <string name="search_badge_date">Datum en tijd</string>
-    <string name="search_badge_clock">Wereldklok</string>
-    <string name="search_badge_color">Kleur</string>
     <string name="search_badge_phone">Telefoonnummer</string>
     <string name="search_badge_link">Weblink</string>
     <string name="search_badge_timer">Timer</string>
@@ -1510,7 +1434,6 @@
     <string name="search_action_meet">Meet</string>
     <string name="search_action_open">Openen</string>
     <string name="search_action_save_bookmark">Bladwijzer opslaan</string>
-    <string name="search_action_save_note">Notitie opslaan</string>
     <string name="search_action_start_timer">Timer starten</string>
     <string name="search_action_set_alarm">Wekker zetten</string>
     <string name="search_open_browser">Openen in browser</string>
@@ -1551,12 +1474,10 @@
     <string name="sec_search_section_aliases">Sectie- en tool-aliassen</string>
     <string name="sec_search_behavior">Rangschikking en geschiedenis</string>
     <string name="sec_search_nicknames">Bijnamen en directe triggers</string>
-    <string name="sec_search_bookmarks">Bladwijzers</string>
     <string name="sec_search_notes">Snelle notities</string>
     <string name="search_add_engine">Eigen zoekmachine toevoegen</string>
     <string name="search_edit_engine">Eigen zoekmachine bewerken</string>
     <string name="search_engine_name_hint">Naam zoekmachine (bijv. MDN, GitHub)</string>
-    <string name="search_engine_url_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="search_engine_aliases_hint">Aliassen (gescheiden door komma’s, bijv. gh, code)</string>
     <string name="search_engine_browser">Openen met browser</string>
     <string name="search_engine_browser_default">Systeemstandaard</string>
@@ -1616,19 +1537,15 @@
     <string name="page_usage_access">Gebruikstoegang</string>
     <string name="page_overlay">Weergeven over andere apps</string>
     <string name="page_unknown_apps">Onbekende apps installeren</string>
-    <string name="page_android_settings">Android-instellingen</string>
     <string name="clipboard_label">Klembord</string>
     <string name="clipboard_open_url">%1$s openen</string>
     <string name="clipboard_call_number">%1$s bellen</string>
-    <string name="clipboard_action_save">Opslaan</string>
-    <string name="clipboard_action_sms">Sms</string>
     <string name="clipboard_action_inspect">Inspecteren</string>
     <string name="clipboard_dismiss">Klembordsuggestie sluiten</string>
     <string name="clipboard_copied">%1$s gekopieerd</string>
     <string name="now_notes_bookmarks">Notities en bladwijzers</string>
     <string name="now_notes_hide">Notities en bladwijzers verbergen</string>
     <string name="now_add_note">Notitie toevoegen</string>
-    <string name="search_cat_commands">Opdrachten</string>
     <string name="search_commands_page">Opdrachten</string>
     <string name="search_commands_page_info">Open links en app-schermen vanuit zoeken</string>
     <string name="search_commands_info" formatted="false">Een opdracht opent een link of een scherm in een app. Typ het woord in het zoekveld, dan wat je zoekt: ‘mail ann@example.com’. In een link staat %s voor wat je typt.</string>
@@ -1672,7 +1589,6 @@
     <string name="nightIconPack_same">Zelfde als overdag</string>
     <string name="nightIconPack_short">Nacht: %1$s</string>
     <string name="tab_icon_calendar">Agenda</string>
-    <string name="tab_icon_clock">Klok</string>
     <string name="tab_icon_search">Zoeken</string>
     <string name="tab_icon_mic">Spraak</string>
     <string name="tab_icon_person">Personen</string>
@@ -1689,7 +1605,6 @@
     <string name="tab_icon_note">Notities</string>
     <string name="tab_icon_image">Foto’s</string>
     <string name="tab_icon_sun">Dag</string>
-    <string name="tab_icon_moon">Nacht</string>
     <string name="tab_icon_sparkle">AI</string>
     <string name="tab_icon_widgets">Widgets</string>
     <string name="tab_icon_layers">Lagen</string>

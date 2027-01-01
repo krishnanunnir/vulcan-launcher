@@ -901,12 +901,6 @@ class IconPack(
     val scale: Float,
     private val loader: ((String) -> Drawable?)? = null,
 ) {
-    val mask: String?
-        get() = masks.firstOrNull()
-
-    val upon: String?
-        get() = upons.firstOrNull()
-
     /** Fallback from package name → first mapped drawable, so apps that rename their launcher activity stay themed. */
     val packageFallback: Map<String, String> by lazy {
         HashMap<String, String>().also { out ->
@@ -962,13 +956,7 @@ class Appfilter(
     val masks: MutableList<String> = ArrayList(),
     val upons: MutableList<String> = ArrayList(),
     var scale: Float = 1f,
-) {
-    val mask: String?
-        get() = masks.firstOrNull()
-
-    val upon: String?
-        get() = upons.firstOrNull()
-}
+)
 
 /**
  * Reads appfilter.xml from [p] into [into], the one decoder for it: a pack is someone else's file. An entry without a

@@ -57,7 +57,7 @@ const val MAX_FOLDER_PREVIEW = 9
 val PREVIEWS = listOf("grid", "grid3", "stack", "line", "fan", "radial")
 val PREVIEW_NAMES =
     listOf(
-        R.string.preview_grid,
+        R.string.sheet_tab_grid,
         R.string.preview_grid3,
         R.string.preview_stack,
         R.string.preview_line,

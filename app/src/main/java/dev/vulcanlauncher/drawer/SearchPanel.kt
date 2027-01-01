@@ -187,7 +187,7 @@ internal class SearchPanel(
         }
 
         if (contacts.isNotEmpty()) {
-            addSectionPanel(a.getString(R.string.search_cat_contacts), contacts.map(::contactRow))
+            addSectionPanel(a.getString(R.string.search_scope_contacts), contacts.map(::contactRow))
         }
 
         // Preserve category order defined in HitCategory.
@@ -340,7 +340,6 @@ internal class SearchPanel(
         for (entry in shown) {
             val sym =
                 when (entry.kind) {
-                    "query" -> "history"
                     "app" -> "apps"
                     "contact" -> "person"
                     "setting" -> "settings"
@@ -789,7 +788,7 @@ internal class SearchPanel(
                     Quad(
                         a.getString(R.string.clipboard_open_url, hit.label),
                         a.getString(R.string.clipboard_label),
-                        a.getString(R.string.clipboard_action_save),
+                        a.getString(R.string.save),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("globe", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
@@ -799,7 +798,7 @@ internal class SearchPanel(
                     Quad(
                         a.getString(R.string.clipboard_call_number, hit.number),
                         a.getString(R.string.clipboard_label),
-                        a.getString(R.string.clipboard_action_sms),
+                        a.getString(R.string.search_action_sms),
                         ImageView(a).apply {
                             setImageDrawable(a.symbol("phone", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER

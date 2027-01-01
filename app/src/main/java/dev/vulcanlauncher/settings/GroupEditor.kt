@@ -1518,11 +1518,11 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                             "apps" -> R.string.tab_icon_apps
                             "star" -> R.string.tab_icon_star
                             "home" -> R.string.tab_icon_home
-                            "briefcase" -> R.string.tab_icon_briefcase
+                            "briefcase" -> R.string.folder_sample_name
                             "folder" -> R.string.tab_icon_folder
                             "globe" -> R.string.tab_icon_globe
                             "music" -> R.string.tab_icon_music
-                            "camera" -> R.string.tab_icon_camera
+                            "camera" -> R.string.sample_app_camera
                             "message" -> R.string.tab_icon_chat
                             "phone" -> R.string.tab_icon_phone
                             "mail" -> R.string.tab_icon_mail
@@ -1533,10 +1533,10 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                             "palette" -> R.string.tab_icon_palette
                             "book" -> R.string.tab_icon_book
                             "tool" -> R.string.tab_icon_tool
-                            "settings" -> R.string.tab_icon_settings
+                            "settings" -> R.string.settings
                             "lock" -> R.string.tab_icon_lock
                             "calendar" -> R.string.tab_icon_calendar
-                            "clock" -> R.string.tab_icon_clock
+                            "clock" -> R.string.clock
                             "search" -> R.string.tab_icon_search
                             "mic" -> R.string.tab_icon_mic
                             "person" -> R.string.tab_icon_person
@@ -1553,7 +1553,7 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                             "note" -> R.string.tab_icon_note
                             "image" -> R.string.tab_icon_image
                             "sun" -> R.string.tab_icon_sun
-                            "moon" -> R.string.tab_icon_moon
+                            "moon" -> R.string.night_dark_label
                             "sparkle" -> R.string.tab_icon_sparkle
                             "widgets" -> R.string.tab_icon_widgets
                             "layers" -> R.string.tab_icon_layers

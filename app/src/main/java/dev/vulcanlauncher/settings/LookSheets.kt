@@ -1105,7 +1105,7 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
         parts += getString(R.string.shape_summary_reshape, formatted)
     }
     if (normalize) parts += getString(R.string.shape_summary_normalized)
-    if (shadow) parts += getString(R.string.shape_summary_shadow)
+    if (shadow) parts += getString(R.string.statusBar_shadow)
     if (legacy) parts += getString(R.string.shape_summary_legacy)
 
     return thumbRow(

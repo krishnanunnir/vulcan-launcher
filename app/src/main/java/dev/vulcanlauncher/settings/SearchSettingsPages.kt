@@ -306,7 +306,7 @@ private fun SettingsActivity.editCustomEngineSheet(config: SearchConfig, existin
     val gap = (12 * dp).roundToInt()
     val nameField = field(existing?.name.orEmpty(), getString(R.string.search_engine_name_hint))
     val urlField =
-        field(existing?.urlTemplate.orEmpty(), getString(R.string.search_engine_url_hint)).apply {
+        field(existing?.urlTemplate.orEmpty(), getString(R.string.engine_custom_hint)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
     val aliasField =
@@ -442,9 +442,9 @@ fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
 
     val scopes =
         listOf(
-            SearchScope.APPS to R.string.search_scope_apps,
+            SearchScope.APPS to R.string.now_card_apps,
             SearchScope.CONTACTS to R.string.search_scope_contacts,
-            SearchScope.SETTINGS to R.string.search_scope_settings,
+            SearchScope.SETTINGS to R.string.settings,
             SearchScope.CALENDAR to R.string.search_scope_calendar,
             SearchScope.BOOKMARKS to R.string.search_scope_bookmarks,
             SearchScope.NOTES to R.string.search_scope_notes,
@@ -652,7 +652,7 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
         )
     pagedPanel(
         list,
-        getString(R.string.sec_search_bookmarks),
+        getString(R.string.search_scope_bookmarks),
         bmHeader,
         getString(R.string.search_bookmarks_empty),
         bookmarks.size,

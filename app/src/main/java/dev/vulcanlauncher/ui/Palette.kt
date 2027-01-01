@@ -160,7 +160,7 @@ fun contrast(a: Int, b: Int) = (maxOf(luminance(a), luminance(b)) + 0.05) / (min
 val COLOR_ROLES =
     listOf(
         "accent" to R.string.role_accent,
-        "surface" to R.string.role_surface,
+        "surface" to R.string.set_dockBg,
         "onSurface" to R.string.role_text,
         "onSurfaceVariant" to R.string.role_text2,
         "raised" to R.string.role_raised,
@@ -214,9 +214,6 @@ fun surfaceColors(
     return dark to
         ((if (dark) night else day) + listOfNotNull(opaqueBack?.let { "surface" to it }, ink?.let { "accent" to it }))
 }
-
-/** This palette with [more] of the user's colours laid over it. */
-fun Palette.with(more: Map<String, Int>) = Palette(dark, ramps[0], ramps[1], ramps[2], ramps[3], housing, ov + more)
 
 fun Palette.role(key: String) =
     when (key) {

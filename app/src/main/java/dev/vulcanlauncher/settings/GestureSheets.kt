@@ -472,9 +472,9 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
     val pages = listOf(actionGrid(GESTURE_LAUNCHER_ACTIONS), actionGrid(GESTURE_SYSTEM_ACTIONS), appsPage)
     val tabLabels =
         listOf(
-            getString(R.string.action_tab_launcher),
+            getString(R.string.panel_launcher),
             getString(R.string.action_tab_system),
-            getString(R.string.action_tab_apps),
+            getString(R.string.now_card_apps),
         )
     val tabsHolder = FrameLayout(this)
     val deck = sheetTabDeck(pages, activeTab)

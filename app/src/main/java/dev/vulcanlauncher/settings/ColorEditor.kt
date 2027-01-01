@@ -87,8 +87,8 @@ private val PART_COLORS =
         "dockColor" to R.string.group_dock,
         "folderColor" to R.string.sec_window,
         "folderIconColor" to R.string.sec_folder_icon,
-        "searchColor" to R.string.sec_search_bar,
-        "labelColor" to R.string.sec_labels,
+        "searchColor" to R.string.set_searchBar,
+        "labelColor" to R.string.set_labels,
         "indicatorColor" to R.string.set_indicator,
         "badgeColor" to R.string.group_badges,
     )

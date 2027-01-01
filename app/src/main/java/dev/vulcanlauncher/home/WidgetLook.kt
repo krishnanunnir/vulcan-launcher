@@ -70,13 +70,7 @@ fun MainActivity.tintWidget(item: Item) {
 }
 
 /** Draws [item] over ([front]) or under the items that share its cells without collapsing equal duplicates. */
-fun MainActivity.restack(item: Item, front: Boolean) {
-    editItems { list ->
-        val idx = list.indexOfFirst { it === item }.takeIf { it >= 0 } ?: list.indexOf(item)
-        if (idx < 0) return@editItems
-        val target = if (front) list.lastIndex else 0
-        if (idx == target) return@editItems
-        val moved = list.removeAt(idx)
-        if (front) list.add(moved) else list.add(0, moved)
-    }
+fun MainActivity.restack(item: Item, front: Boolean) = editLayout { layout ->
+    val next = restacked(layout.items, item, front)
+    if (next === layout.items) layout else layout.copy(items = next)
 }

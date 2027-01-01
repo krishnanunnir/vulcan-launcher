@@ -193,7 +193,7 @@ fun MainActivity.addNowCard() {
     val choices = buildList {
         add("apps" to R.string.now_card_apps)
         add("widget" to R.string.now_card_widget)
-        if (search) add("search" to R.string.sec_search_bar)
+        if (search) add("search" to R.string.set_searchBar)
         if (hiddenNotes) add("notes" to R.string.now_notes_bookmarks)
     }
     sheet()
@@ -482,8 +482,7 @@ private fun MainActivity.buildNow(): NowPanel {
     fun media(): View? {
         val picked = pickNowMedia()
         when (picked) {
-            NowMedia.Off,
-            NowMedia.None -> return null
+            null -> return null
             NowMedia.NoAccess ->
                 return card(
                     getString(R.string.now_media),
@@ -1263,19 +1262,15 @@ private fun MainActivity.buildNow(): NowPanel {
 }
 
 private sealed interface NowMedia {
-    data object Off : NowMedia
-
-    data object NoAccess : NowMedia
-
-    data object None : NowMedia
+    object NoAccess : NowMedia
 
     class Active(val controller: android.media.session.MediaController, val title: String?, val artist: String) :
         NowMedia
 }
 
 /** Single selection rule for the Now page's media card and [activeNowMediaKey] (#245). */
-private fun MainActivity.pickNowMedia(): NowMedia {
-    if (!looks.on("nowMedia")) return NowMedia.Off
+private fun MainActivity.pickNowMedia(): NowMedia? {
+    if (!looks.on("nowMedia")) return null
     val sessions = runCatching {
         getSystemService(MediaSessionManager::class.java)
             .getActiveSessions(ComponentName(this, BadgeService::class.java))
@@ -1288,22 +1283,21 @@ private fun MainActivity.pickNowMedia(): NowMedia {
     val c =
         active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: active.firstOrNull()
-            ?: return NowMedia.None
+            ?: return null
     val md = c.metadata
     val title = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
     val artist =
         (md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
                 ?: md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() })
             .orEmpty()
-    if (title == null && artist.isEmpty()) return NowMedia.None
+    if (title == null && artist.isEmpty()) return null
     return NowMedia.Active(c, title, artist)
 }
 
 /** Identifies the currently active media session shown on Now, or null when none / access denied. */
 private fun MainActivity.activeNowMediaKey(): String? =
     when (val m = pickNowMedia()) {
-        NowMedia.Off,
-        NowMedia.None -> null
+        null -> null
         NowMedia.NoAccess -> "no-access"
         is NowMedia.Active -> "${m.controller.packageName}:${m.controller.sessionToken}"
     }
