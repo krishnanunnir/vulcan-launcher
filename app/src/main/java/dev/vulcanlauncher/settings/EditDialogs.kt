@@ -62,7 +62,7 @@ private fun MainActivity.clearDrawerIcons(key: String, pkg: String): Boolean {
 }
 
 /** What the Edit sheet edits. A null field has no row there: the item doesn't take it. */
-data class ItemEdit(
+class ItemEdit(
     val label: String,
     val icon: String,
     val swipe: String? = null,

@@ -31,7 +31,7 @@ data class SearchCommand(
 )
 
 /** Ranked match of [command] against a user search query, with optional extracted [argument] for `%s` templates. */
-data class CommandMatch(val command: SearchCommand, val argument: String, val score: Int)
+class CommandMatch(val command: SearchCommand, val argument: String, val score: Int)
 
 private val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "intent", "android-app", "blob", "about")
 private val URI_SCHEME_RE = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$")

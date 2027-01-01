@@ -47,6 +47,7 @@ import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.NIGHT_MODES
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.model.scheduleMinutes
@@ -155,7 +156,7 @@ private fun SettingsActivity.iconPackSettingChoice(packs: List<Pair<String, Stri
 
 // ---- 1. Icon pack (iconPack + themedIcons + autogen) ----
 
-private data class SampleApp(val app: App, val label: String, val raw: Drawable, val hasMonochrome: Boolean)
+private class SampleApp(val app: App, val label: String, val raw: Drawable, val hasMonochrome: Boolean)
 
 private fun SettingsActivity.collectSampleApps(limit: Int = 5): List<SampleApp> {
     val candidates =
@@ -1095,7 +1096,7 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
     val shadow = looks.on("iconShadow")
     val legacy = looks.on("legacyIcons")
 
-    val parts = mutableListOf(lookChoiceLabel(shapeChoice, shape))
+    val parts = ArrayList(listOf(lookChoiceLabel(shapeChoice, shape)))
     if (reshape != "off") {
         val shortReshape =
             if (reshape == "unthemed") getString(R.string.reshape_unthemed_short)
@@ -1137,7 +1138,7 @@ private fun SettingsActivity.showIconShapeSheet() {
         val gap = (5 * dp).roundToInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            (SHAPES + CUSTOM_TILE).chunked(4).forEachIndexed { rowIdx, rowShapes ->
+            (SHAPES + CUSTOM_TILE).chunks(4).forEachIndexed { rowIdx, rowShapes ->
                 val row =
                     LinearLayout(context).apply {
                         isBaselineAligned = false
@@ -1788,7 +1789,7 @@ private fun SettingsActivity.showNightModeSheet() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 val gap = (5 * dp).roundToInt()
-                NIGHT_MODES.chunked(cols).forEachIndexed { rowIdx, rowModes ->
+                NIGHT_MODES.chunks(cols).forEachIndexed { rowIdx, rowModes ->
                     val row =
                         LinearLayout(context).apply {
                             isBaselineAligned = false

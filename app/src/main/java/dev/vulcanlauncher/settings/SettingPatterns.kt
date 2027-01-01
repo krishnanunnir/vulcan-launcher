@@ -26,6 +26,7 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.listItem
@@ -510,7 +511,7 @@ fun SettingsActivity.horizontalChipsRow(
         )
     }
 
-data class VisualCardItem(val label: String, val drawable: Drawable)
+class VisualCardItem(val label: String, val drawable: Drawable)
 
 /**
  * Pattern #06: Selectable visual schematic cards in a balanced [columns]-wide grid. Selected card gets a switch-green
@@ -526,7 +527,7 @@ fun SettingsActivity.visualCardGrid(
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         val gap = (8 * dp).roundToInt()
-        items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+        items.chunks(columns).forEachIndexed { rowIndex, rowItems ->
             val row =
                 LinearLayout(context).apply {
                     isBaselineAligned = false
@@ -598,7 +599,7 @@ fun SettingsActivity.visualCardGrid(
         }
     }
 
-data class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable? = null)
+class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable? = null)
 
 /**
  * Pattern #14: Normal single-column radio option list where every choice carries a drawn graphic on the right. Ideal

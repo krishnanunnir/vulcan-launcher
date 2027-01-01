@@ -281,7 +281,7 @@ internal fun MainActivity.searchBarMenu() {
     val hasWidget = searchId > 0
     val reconfigurable = info.isReconfigurable()
     val items =
-        buildList<Pair<String, () -> Unit>> {
+        ArrayList<Pair<String, () -> Unit>>().apply {
             if (reconfigurable)
                 add(
                     getString(R.string.settings) to

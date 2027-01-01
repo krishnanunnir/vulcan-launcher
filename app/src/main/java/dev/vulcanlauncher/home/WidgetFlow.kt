@@ -165,7 +165,7 @@ class WidgetFlow(private val a: MainActivity) {
     fun pruneViews() {
         if (widgetFrames.isEmpty() && tints.isEmpty() && stackShown.isEmpty() && providerInfos.isEmpty()) return
         keepViews(
-            buildSet {
+            LinkedHashSet<Int>().apply {
                 for (item in a.items) addAll(item.widgetIds)
                 for (card in a.nowCards()) addAll(card.widgetIds)
                 addAll(undoWidgetIds)
@@ -703,20 +703,21 @@ class WidgetFlow(private val a: MainActivity) {
     }
 
     /** Every widget ID referenced anywhere in Vulcan, used by both view caching and orphan cleanup. */
-    fun heldWidgetIds(): Set<Int> = buildSet {
-        a.items.forEach { addAll(it.widgetIds) }
-        a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
-        a.nowCards().forEach { addAll(it.widgetIds) }
-        addAll(undoWidgetIds)
-        addAll(PinActivity.binding)
-        setup?.id?.let(::add)
-        a.handOffs.current
-            ?.takeIf { it.code == REQ_BIND || it.code == REQ_CONFIG }
-            ?.let { h ->
-                runCatching { JSONObject(h.payload).getInt("id") }.getOrNull()?.let(::add)
-            }
-        searchBarWidgetId.takeIf { it > 0 }?.let(::add)
-    }
+    fun heldWidgetIds(): Set<Int> =
+        LinkedHashSet<Int>().apply {
+            a.items.forEach { addAll(it.widgetIds) }
+            a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
+            a.nowCards().forEach { addAll(it.widgetIds) }
+            addAll(undoWidgetIds)
+            addAll(PinActivity.binding)
+            setup?.id?.let(::add)
+            a.handOffs.current
+                ?.takeIf { it.code == REQ_BIND || it.code == REQ_CONFIG }
+                ?.let { h ->
+                    runCatching { JSONObject(h.payload).getInt("id") }.getOrNull()?.let(::add)
+                }
+            searchBarWidgetId.takeIf { it > 0 }?.let(::add)
+        }
 
     private fun isProfileAllowed(user: android.os.UserHandle): Boolean {
         val kind = a.repo.spaces.kind(user)
@@ -762,14 +763,15 @@ class WidgetFlow(private val a: MainActivity) {
         val v = a.repo.version
         if (withWidgetsVersion != v) {
             val meSerial = a.repo.serial(android.os.Process.myUserHandle())
-            withWidgets = buildSet {
-                for (p in listableProviders()) {
-                    add("${p.provider.packageName} ${a.um.getSerialNumberForUser(p.profile)}")
+            withWidgets =
+                LinkedHashSet<String>().apply {
+                    for (p in listableProviders()) {
+                        add("${p.provider.packageName} ${a.um.getSerialNumberForUser(p.profile)}")
+                    }
+                    for (ai in legacyShortcutActivities()) {
+                        add("${ai.packageName} $meSerial")
+                    }
                 }
-                for (ai in legacyShortcutActivities()) {
-                    add("${ai.packageName} $meSerial")
-                }
-            }
             withWidgetsVersion = v
         }
         return "${app.pkg} ${app.serial}" in withWidgets

@@ -15,6 +15,7 @@ import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
@@ -959,7 +960,7 @@ private fun VulcanActivity.colorSheet(
     val familyDots = ArrayList<View>()
     val shadeRow = LinearLayout(this)
     lateinit var showFamily: (Int) -> Unit
-    families.chunked(5).forEachIndexed { r, five ->
+    families.chunks(5).forEachIndexed { r, five ->
         grid.addView(
             LinearLayout(this).apply {
                 five.forEachIndexed { k, f ->
@@ -1409,7 +1410,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, 0)
-            cards.chunked(2).forEach { two ->
+            cards.chunks(2).forEach { two ->
                 addView(
                     LinearLayout(context).apply {
                         two.forEach { (v, t) -> addView(card(v, t), LinearLayout.LayoutParams(0, -2, 1f)) }

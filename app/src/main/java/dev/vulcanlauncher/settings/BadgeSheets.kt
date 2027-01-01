@@ -26,6 +26,7 @@ import dev.vulcanlauncher.icons.outlinePath
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
@@ -237,7 +238,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 },
             )
             val gap = (6 * dp).roundToInt()
-            values.chunked(2).forEachIndexed { rowIdx, pair ->
+            values.chunks(2).forEachIndexed { rowIdx, pair ->
                 val row =
                     LinearLayout(context).apply {
                         // Corner labels ("Top left", "Top right") are physical screen corners: keep left on the left in

@@ -12,7 +12,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.dockPaddingOf
 
-internal data class HomePages(val box: LinearLayout, val arrow: View?, val searchBar: View?)
+internal class HomePages(val box: LinearLayout, val arrow: View?, val searchBar: View?)
 
 internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomePages {
     var arrowStrip: View? = null

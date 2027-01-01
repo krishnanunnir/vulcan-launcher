@@ -57,16 +57,18 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
     val styleIdxNow = styleChoice.values.indexOf(currentStyle.key).coerceAtLeast(0)
     val themeIdxNow = themeChoice.values.indexOf(currentTheme).coerceAtLeast(0)
 
-    val summary = buildList {
-        add(choiceName(styleChoice, styleIdxNow))
-        if (!currentStyle.hasFixedOpacity()) {
-            add("$currentAlpha%")
-        }
-        if (!isAmoled && currentTheme != "auto") {
-            add(choiceName(themeChoice, themeIdxNow))
-        }
-    }
-        .joinToString(" · ")
+    val summary =
+        ArrayList<String>()
+            .apply {
+                add(choiceName(styleChoice, styleIdxNow))
+                if (!currentStyle.hasFixedOpacity()) {
+                    add("$currentAlpha%")
+                }
+                if (!isAmoled && currentTheme != "auto") {
+                    add(choiceName(themeChoice, themeIdxNow))
+                }
+            }
+            .joinToString(" · ")
 
     val thumb =
         canvasDrawable(44f, 34f) { c, w, h ->
@@ -220,27 +222,31 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
     val currentLabelColorVal = looks[labelColorChoice]
     val homeLabelSp = looks.int("labelSize")
 
-    val summary = buildList {
-        if (!icons) {
-            add("\u2066$currentCols × $currentRows\u2069")
-            currentLand?.let { (c, r) -> add("${getString(R.string.drawer_grid_landscape)} \u2066$c × $r\u2069") }
-            return@buildList
-        }
-        add("$currentIconSize dp")
-        if (!currentLabels) {
-            add("${getString(R.string.set_labels)}: ${getString(R.string.off)}")
-        } else {
-            if (currentLabelSizeVal != "home") {
-                val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
-                add(if (idx >= 0) choiceName(labelSizeChoice, idx) else "$currentLabelSizeVal sp")
+    val summary =
+        ArrayList<String>()
+            .apply {
+                if (!icons) {
+                    add("\u2066$currentCols × $currentRows\u2069")
+                    currentLand?.let { (c, r) ->
+                        add("${getString(R.string.drawer_grid_landscape)} \u2066$c × $r\u2069")
+                    }
+                    return@apply
+                }
+                add("$currentIconSize dp")
+                if (!currentLabels) {
+                    add("${getString(R.string.set_labels)}: ${getString(R.string.off)}")
+                } else {
+                    if (currentLabelSizeVal != "home") {
+                        val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
+                        add(if (idx >= 0) choiceName(labelSizeChoice, idx) else "$currentLabelSizeVal sp")
+                    }
+                    if (currentLabelColorVal != "system") {
+                        val idx = labelColorChoice.values.indexOf(currentLabelColorVal)
+                        add(if (idx >= 0) choiceName(labelColorChoice, idx) else currentLabelColorVal)
+                    }
+                }
             }
-            if (currentLabelColorVal != "system") {
-                val idx = labelColorChoice.values.indexOf(currentLabelColorVal)
-                add(if (idx >= 0) choiceName(labelColorChoice, idx) else currentLabelColorVal)
-            }
-        }
-    }
-        .joinToString(" · ")
+            .joinToString(" · ")
 
     val thumb =
         canvasDrawable(44f, 34f) { c, w, h ->
@@ -345,11 +351,12 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         val preview =
             DrawerGridPreviewView(this) {
                 // The icons as large as the drawer shows them, on the grid of the tab that's open.
-                spec()
-                    .let { if (shown > 0) it.copy(iconDp = minOf(shown, it.iconDp)) else it }
-                    .let { s ->
-                        if (tab == 0) s
-                        else (if (landAuto) autoLand() else land).let { s.copy(cols = it.first, rows = it.second) }
+                val s = spec()
+                val iconDp = if (shown > 0) minOf(shown, s.iconDp) else s.iconDp
+                if (tab == 0) DrawerGridSpec(s.cols, s.rows, iconDp, s.labels, s.labelSp, s.labelColor)
+                else
+                    (if (landAuto) autoLand() else land).let { (c, r) ->
+                        DrawerGridSpec(c, r, iconDp, s.labels, s.labelSp, s.labelColor)
                     }
             }
 
@@ -572,12 +579,14 @@ fun SettingsActivity.drawerSearchRow(): View {
 
     val searchIdxNow = searchChoice.values.indexOf(currentSearch).coerceAtLeast(0)
 
-    val summary = buildList {
-        add(choiceName(searchChoice, searchIdxNow))
-        if (currentPull) add(getString(pullChoice.title))
-        if (currentKeyboard && currentSearch != "off") add(getString(keyboardChoice.title))
-    }
-        .joinToString(" · ")
+    val summary =
+        ArrayList<String>()
+            .apply {
+                add(choiceName(searchChoice, searchIdxNow))
+                if (currentPull) add(getString(pullChoice.title))
+                if (currentKeyboard && currentSearch != "off") add(getString(keyboardChoice.title))
+            }
+            .joinToString(" · ")
 
     val resolvedPos = resolveDrawerSearchPosition(currentSearch, currentStyle)
     val thumb =
@@ -1434,7 +1443,7 @@ private class DrawerStylePreviewView(
     }
 }
 
-private data class DrawerGridSpec(
+private class DrawerGridSpec(
     val cols: Int,
     val rows: Int,
     val iconDp: Int,
@@ -1462,7 +1471,13 @@ private class DrawerGridPreviewView(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val (cols, rows, iconDp, labels, labelSp, labelColor) = spec()
+        val sp = spec()
+        val cols = sp.cols
+        val rows = sp.rows
+        val iconDp = sp.iconDp
+        val labels = sp.labels
+        val labelSp = sp.labelSp
+        val labelColor = sp.labelColor
         val m3 = a.m3
         val frameW = minOf(width.toFloat() - 8 * dp, 200 * dp)
         val frameH = height.toFloat() - 4 * dp

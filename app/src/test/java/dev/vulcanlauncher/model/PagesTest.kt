@@ -194,4 +194,12 @@ class PagesTest {
         assertEquals(4, fitted)
         assertEquals(MAX_PAGES, more.pages)
     }
+
+    @Test
+    fun chunksSplitsListsCleanly() {
+        assertEquals(emptyList<List<Int>>(), emptyList<Int>().chunks(3))
+        assertEquals(listOf(listOf(1, 2), listOf(3, 4), listOf(5)), listOf(1, 2, 3, 4, 5).chunks(2))
+        assertEquals(listOf(listOf(1, 2, 3)), listOf(1, 2, 3).chunks(5))
+        assertEquals(listOf(listOf(1), listOf(2)), listOf(1, 2).chunks(1))
+    }
 }

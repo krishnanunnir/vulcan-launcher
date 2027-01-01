@@ -218,7 +218,7 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
                     (if (px.isFinite() && slot.isFinite() && slot > 0.0) (px / slot).roundToInt().coerceAtLeast(0)
                     else 0)
             app(p, -101, 0, pos.toDouble(), 0.0)?.let { row ->
-                rows += if (inFolder) row.copy(itemType = ITEM_OWN) else row
+                rows += if (inFolder) row.withFields(itemType = ITEM_OWN) else row
             }
         }
     }

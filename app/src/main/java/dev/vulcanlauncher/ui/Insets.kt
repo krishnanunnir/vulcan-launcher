@@ -14,7 +14,7 @@ import android.view.WindowInsets
  * the deprecated system-window insets (visible bars, the keyboard included), with the stable bottom of this view
  * ([stableBottom]) and of the window ([windowStableBottom], null when unknown) alongside.
  */
-data class RawInsets(
+class RawInsets(
     val sdk: Int,
     val left: Int,
     val top: Int,

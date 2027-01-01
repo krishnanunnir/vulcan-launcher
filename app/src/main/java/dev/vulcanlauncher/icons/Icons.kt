@@ -243,7 +243,7 @@ private fun visibleExtentPx(px: IntArray, n: Int): Float? {
  * stretched out over whatever the shape shows past it ([extendEdge]), on [color]; [peel] clears a system plate off it
  * first.
  */
-data class LegacyFill(val color: Int, val extent: Float, val peel: Boolean = false)
+class LegacyFill(val color: Int, val extent: Float, val peel: Boolean = false)
 
 /** The circle as an [n]×[n] mask: [legacyFill]'s default shape, the one that crops an icon the most. */
 fun circleMask(n: Int) =
@@ -2114,7 +2114,7 @@ class Icons(private val context: Context, private val looks: Looks, private val 
         icon.draw(Canvas(bmp))
         val px = IntArray(n * n).also { bmp.getPixels(it, 0, n, 0, 0, n, n) }
         bmp.recycle()
-        val (color, extent, peel) =
+        val lf =
             legacyFill(px, n, shapeMask)
                 ?: run {
                     // The layer is 108 units with the shape's 72 in its middle: the icon's visible part takes
@@ -2123,6 +2123,9 @@ class Icons(private val context: Context, private val looks: Looks, private val 
                     val inset = ((1 - 2 * PLATE_FILL / (3 * visible)) / 2).coerceIn(0f, 0.4f)
                     return AdaptiveIconDrawable(ColorDrawable(plateTint(px, n)), InsetDrawable(icon, inset)) to null
                 }
+        val color = lf.color
+        val extent = lf.extent
+        val peel = lf.peel
         // The icon's visible part is scaled to just past the shape's edge (1.04), so its own rounded corners are
         // clipped away and its edge colour fills the rest.
         val fill = ((1 - 2 * 1.04f / (3 * extent)) / 2).coerceIn(-0.25f, 0.4f)

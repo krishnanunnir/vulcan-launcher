@@ -204,7 +204,7 @@ private fun bounds(v: View?): Rect? = v?.let {
 }
 
 /** A shortcut made the way apps did before Android 8 (Tasker's tasks): its "intent:" action, name and icon (#260). */
-data class LegacyShortcut(val code: String, val label: String, val icon: String)
+class LegacyShortcut(val code: String, val label: String, val icon: String)
 
 /**
  * The pre-Android 8 shortcut in an "add a shortcut" screen's answer [data]: EXTRA_SHORTCUT_INTENT, its name and its

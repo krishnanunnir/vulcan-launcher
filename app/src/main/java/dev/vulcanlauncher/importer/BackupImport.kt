@@ -28,7 +28,7 @@ import org.json.JSONObject
 // reads its files into Launcher3-style rows; [importToItems] turns them into Vulcan items.
 
 /** One `favorites` row. [container]: -100 desktop, -101 dock, otherwise the _id of the folder it is in. */
-data class ImportRow(
+class ImportRow(
     val id: Long,
     val title: String,
     val intent: String,
@@ -54,7 +54,40 @@ data class ImportRow(
     val action: String = "",
     /** Widget padding override (0 for Nova's NO_WIDGET_PADDING flag, -1 to follow global widgetPadding). */
     val pad: Int = -1,
-)
+) {
+    fun withFields(
+        title: String = this.title,
+        cellX: Double = this.cellX,
+        itemType: Int = this.itemType,
+        named: Boolean = this.named,
+        icon: String = this.icon,
+        swipe: String = this.swipe,
+        swipeDown: String = this.swipeDown,
+        action: String = this.action,
+        pad: Int = this.pad,
+    ) =
+        ImportRow(
+            id,
+            title,
+            intent,
+            container,
+            screen,
+            cellX,
+            cellY,
+            spanX,
+            spanY,
+            itemType,
+            profileId,
+            rank,
+            provider,
+            named,
+            icon,
+            swipe,
+            swipeDown,
+            action,
+            pad,
+        )
+}
 
 // ImportRow.itemType, numbered as Launcher3 does (7 and up are each launcher's own).
 const val ITEM_APP = 0

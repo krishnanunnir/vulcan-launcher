@@ -3003,7 +3003,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         defaultDock = defaultDock.coerceIn(0, maxOf(0, dockPages - 1))
                         steppersHolder.removeAllViews()
                         val rows =
-                            buildList<View> {
+                            ArrayList<View>().apply {
                                 add(
                                     stepperRow(
                                         getString(colsChoice.title),

@@ -294,10 +294,11 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     /** Only the import's steps, without hello and setup: started from Settings, or its rebuild for the widget step. */
     private val importOnly = import != null || a.store.data.getBoolean(WELCOME_IMPORT, false)
     private val steps =
-        (if (quickStart) mutableListOf("style")
-            else if (importOnly) mutableListOf()
+        (if (quickStart) ArrayList(listOf("style"))
+            else if (importOnly) ArrayList()
             else
-                mutableListOf("hello").apply {
+                ArrayList<String>().apply {
+                    add("hello")
                     if (!a.isDefaultHome()) add("home")
                     add("setup")
                     add("style")

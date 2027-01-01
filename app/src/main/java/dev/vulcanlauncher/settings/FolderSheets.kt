@@ -684,12 +684,13 @@ fun SettingsActivity.folderWindowRow(): View {
                     (previewH / dp),
                 ),
             )
-            val modeParts = buildList {
-                add(choiceLabel(winChoice, winMode))
-                if (isHoriz) add(getString(R.string.folderScroll_horizontal_short))
-                if (winMode != "fullscreen") add("$radius dp")
-                add("$alpha%")
-            }
+            val modeParts =
+                ArrayList<String>().apply {
+                    add(choiceLabel(winChoice, winMode))
+                    if (isHoriz) add(getString(R.string.folderScroll_horizontal_short))
+                    if (winMode != "fullscreen") add("$radius dp")
+                    add("$alpha%")
+                }
             previewHint.text = modeParts.joinToString(" · ")
         }
         updatePreview()

@@ -31,10 +31,10 @@ class EntryActivity : Activity() {
         private val clearedOnStart = java.util.concurrent.atomic.AtomicBoolean(false)
 
         /** One incoming backup open request handed from [EntryActivity] to [MainActivity] -> [SettingsActivity]. */
-        data class Pending(val page: String, val name: String?, val file: String?)
+        class Pending(val page: String, val name: String?, val file: String?)
 
         /** One incoming search request handed from [EntryActivity] to [MainActivity] -> [Drawer]. */
-        data class PendingSearch(val query: String)
+        class PendingSearch(val query: String)
 
         /** The settings page to open and the backup opened (display name + cache filename), until home next shows. */
         @Volatile private var pending: Pending? = null

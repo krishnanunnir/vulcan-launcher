@@ -259,7 +259,7 @@ class SettingsActivity : VulcanActivity() {
     }
 
     /** Pre-built searchable index of settings choices and launcher subpages, computed once per SettingsActivity. */
-    internal data class SearchEntry(
+    internal class SearchEntry(
         val title: String,
         val subtitle: String,
         val titleNorm: String,

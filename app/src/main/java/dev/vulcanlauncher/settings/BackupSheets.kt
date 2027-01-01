@@ -978,7 +978,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
 
 // ---- Reusable sheet row & card builders ----
 
-private data class ActionCardSpec(
+private class ActionCardSpec(
     val title: String,
     val summary: String,
     val graphic: Drawable? = null,

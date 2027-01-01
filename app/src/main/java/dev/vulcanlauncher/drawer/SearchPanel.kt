@@ -772,7 +772,7 @@ internal class SearchPanel(
             clipboardBar.visibility = View.GONE
             return
         }
-        val (titleText, subText, secondaryLabel, iconView) =
+        val quad =
             when (hit) {
                 is ClipboardHit.ColorHit ->
                     Quad(
@@ -871,7 +871,7 @@ internal class SearchPanel(
                 setOnClickListener { onPrimary(hit) }
 
                 addView(
-                    iconView,
+                    quad.icon,
                     LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt()).apply {
                         marginEnd = (10 * dp).roundToInt()
                     },
@@ -881,7 +881,7 @@ internal class SearchPanel(
                         orientation = LinearLayout.VERTICAL
                         setPadding(0, (4 * dp).roundToInt(), 0, (4 * dp).roundToInt())
                         addView(
-                            a.text(titleText, 14f, m3.onSurface, medium = true).apply {
+                            a.text(quad.title, 14f, m3.onSurface, medium = true).apply {
                                 maxLines = 1
                                 ellipsize = TextUtils.TruncateAt.END
                                 textDirection =
@@ -890,7 +890,7 @@ internal class SearchPanel(
                             },
                         )
                         addView(
-                            a.text(subText, 11f, m3.onSurfaceVariant).apply {
+                            a.text(quad.sub, 11f, m3.onSurfaceVariant).apply {
                                 maxLines = 2
                                 ellipsize = TextUtils.TruncateAt.END
                                 textDirection =
@@ -901,6 +901,7 @@ internal class SearchPanel(
                     },
                     LinearLayout.LayoutParams(0, -2, 1f),
                 )
+                val secondaryLabel = quad.secondary
                 if (onSecondary != null && secondaryLabel != null) {
                     val vInset = (8 * dp).roundToInt()
                     val secBtn =
@@ -941,7 +942,7 @@ internal class SearchPanel(
         clipboardBar.visibility = View.VISIBLE
     }
 
-    private data class Quad(val title: String, val sub: String, val secondary: String?, val icon: View)
+    private class Quad(val title: String, val sub: String, val secondary: String?, val icon: View)
 
     /** Pressable row background with a subtle highlight when selected via hardware keyboard. */
     private fun rowBackground(): android.graphics.drawable.Drawable {

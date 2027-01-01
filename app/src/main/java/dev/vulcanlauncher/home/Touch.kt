@@ -10,7 +10,7 @@ import kotlin.math.hypot
  * One touch event as home's root sees it: [x], [y] the finger being followed, in the root's coordinates and kept
  * continuous when that finger lifts ([PointerTrack]); [x2], [y2] the second finger while there is one.
  */
-data class Touch(
+class Touch(
     val action: Int,
     val x: Float,
     val y: Float,
@@ -98,7 +98,7 @@ class TouchArbiter(
         onCut()
         if (!active || cut) return false
         val l = last
-        if (l != null) owner?.claims(l.copy(action = MotionEvent.ACTION_CANCEL))
+        if (l != null) owner?.claims(Touch(MotionEvent.ACTION_CANCEL, l.x, l.y, l.time, l.pointers, l.x2, l.y2))
         cut = true
         ended(false)
         return true

@@ -64,6 +64,7 @@ import dev.vulcanlauncher.model.allTabIcon
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.arranged
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
@@ -1262,7 +1263,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     val folders = store.groups().filter { it.type == GroupType.FOLDER }
     val first = looks.drawerOrdering().place == FolderPlace.FIRST
     // A real stretch of the drawer, around its first folder: the same list the drawer shows, never sorted here.
-    data class Cell(val name: String, val icon: Drawable)
+    class Cell(val name: String, val icon: Drawable)
     val cells =
         previewSlice(home.drawer.homeList(), { it is Drawer.Entry.FolderE }, 4, 2).mapNotNull {
             when (it) {
@@ -1285,7 +1286,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            cells.chunked(4).forEach { rowCells ->
+            cells.chunks(4).forEach { rowCells ->
                 addView(
                     LinearLayout(context).apply {
                         (0 until 4).forEach { i ->
@@ -1585,7 +1586,7 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
         grid.removeAllViews()
         val shown = dev.vulcanlauncher.icons.filterTabIcons(choices, query)
         val cards = mutableListOf<Pair<String?, LinearLayout>>()
-        shown.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+        shown.chunks(columns).forEachIndexed { rowIndex, rowItems ->
             val row =
                 LinearLayout(this).apply {
                     isBaselineAligned = false
@@ -1881,11 +1882,12 @@ fun VulcanActivity.editGroup(g: Group) {
     if (g.type == GroupType.FOLDER) {
         val allGroups = store.groups()
         val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
-        val tabChoices: List<Pair<String?, String>> = buildList {
-            add(null to getString(R.string.folder_tab_default, allTabName()))
-            allGroups.filter { it.type == GroupType.TAB }.forEach { t -> add(t.name to t.name) }
-            if (hasWork) add("work" to getString(R.string.tab_work))
-        }
+        val tabChoices: List<Pair<String?, String>> =
+            ArrayList<Pair<String?, String>>().apply {
+                add(null to getString(R.string.folder_tab_default, allTabName()))
+                allGroups.filter { it.type == GroupType.TAB }.forEach { t -> add(t.name to t.name) }
+                if (hasWork) add("work" to getString(R.string.tab_work))
+            }
         if (tabChoices.size > 1) {
             fun labelOf(t: String?) = tabChoices.firstOrNull { it.first == t }?.second ?: tabChoices.first().second
             lateinit var tabRow: View

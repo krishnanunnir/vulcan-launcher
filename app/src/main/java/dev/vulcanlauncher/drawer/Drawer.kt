@@ -69,6 +69,7 @@ import dev.vulcanlauncher.model.allAt
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabIcon
 import dev.vulcanlauncher.model.allTabName
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.drawerList
 import dev.vulcanlauncher.model.drawerListWithShortcuts
 import dev.vulcanlauncher.model.drawerOrdering
@@ -132,7 +133,7 @@ import kotlin.math.abs
 
 internal data class TabChipBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
-internal data class TabStripLayout(val width: Int, val height: Int, val chips: List<TabChipBounds>)
+internal class TabStripLayout(val width: Int, val height: Int, val chips: List<TabChipBounds>)
 
 /**
  * Responsive typography and spacing for the drawer's tab strip across phones and tablets (#214): keeps breathing room
@@ -221,7 +222,7 @@ internal fun layoutTabChips(
         val nextWidth = if (line.isEmpty()) w else lineWidth + gap + w
         if (line.isNotEmpty() && nextWidth > rowWidth) {
             lines += line to lineWidth
-            line = mutableListOf(w)
+            line = ArrayList<Int>(4).apply { add(w) }
             lineWidth = w
         } else {
             line += w
@@ -1131,7 +1132,7 @@ class Drawer(private val a: MainActivity) {
                     }
                 }
             // Empty slots keep each icon in its grid column, as the frequent row does.
-            for (row in shown.chunked(gridCols)) card.addView(
+            for (row in shown.chunks(gridCols)) card.addView(
                 LinearLayout(a).apply {
                     for (i in 0 until gridCols) addView(
                         row.getOrNull(i)?.let { e ->
@@ -3446,7 +3447,7 @@ class Drawer(private val a: MainActivity) {
                 ?: pager
                     .current // kept through a rebuild; forgetPosition() does the reset when positions aren't remembered
         pager.removeAllViews()
-        val chunks = entries.chunked(cols * rows).ifEmpty { listOf(emptyList()) }
+        val chunks = entries.chunks(cols * rows).ifEmpty { listOf(emptyList()) }
         val target = page.coerceIn(0, chunks.size - 1)
         val deferredLoads = ArrayList<Pair<IconView, App>>()
         chunks.forEachIndexed { pageIdx, chunk ->
@@ -3599,7 +3600,7 @@ class Drawer(private val a: MainActivity) {
                                 waiters += ref
                                 false
                             } else {
-                                shortcutWaiters[flightKey] = mutableListOf(ref)
+                                shortcutWaiters[flightKey] = ArrayList(listOf(ref))
                                 true
                             }
                         }
@@ -3819,21 +3820,22 @@ class Drawer(private val a: MainActivity) {
                     },
                     icon = (v as? IconView)?.image,
                     more = { anchorView ->
-                        val actions = buildList {
-                            if (apps.size > 1) {
+                        val actions =
+                            ArrayList<Triple<String, String, () -> Unit>>().apply {
+                                if (apps.size > 1) {
+                                    add(
+                                        Triple("sort", a.getString(R.string.folder_sort)) {
+                                            a.sortDrawerFolder(group)
+                                        },
+                                    )
+                                }
                                 add(
-                                    Triple("sort", a.getString(R.string.folder_sort)) {
-                                        a.sortDrawerFolder(group)
+                                    Triple("edit", a.getString(R.string.edit)) {
+                                        a.closeOverlay()
+                                        a.editGroup(group)
                                     },
                                 )
                             }
-                            add(
-                                Triple("edit", a.getString(R.string.edit)) {
-                                    a.closeOverlay()
-                                    a.editGroup(group)
-                                },
-                            )
-                        }
                         a.homeMenus.showMenu(a.homeMenus.screenRect(anchorView), narrow = true) {
                             with(a.homeMenus) { addActions(actions, 4, lead = setOf("sort", "edit")) }
                         }

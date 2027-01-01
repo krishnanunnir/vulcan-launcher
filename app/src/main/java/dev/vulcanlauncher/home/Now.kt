@@ -34,6 +34,7 @@ import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.badgeMode
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.settings.Reorder
@@ -190,12 +191,13 @@ fun MainActivity.addNowCard() {
     val hiddenNotes =
         store.data.getString(NOW_NOTES_HIDDEN, null) == "on" &&
             (store.notes().isNotEmpty() || store.bookmarks().isNotEmpty())
-    val choices = buildList {
-        add("apps" to R.string.now_card_apps)
-        add("widget" to R.string.now_card_widget)
-        if (search) add("search" to R.string.set_searchBar)
-        if (hiddenNotes) add("notes" to R.string.now_notes_bookmarks)
-    }
+    val choices =
+        ArrayList<Pair<String, Int>>().apply {
+            add("apps" to R.string.now_card_apps)
+            add("widget" to R.string.now_card_widget)
+            if (search) add("search" to R.string.set_searchBar)
+            if (hiddenNotes) add("notes" to R.string.now_notes_bookmarks)
+        }
     sheet()
         .setTitle(R.string.now_add_card)
         .setItems(choices.map { getString(it.second) }.toTypedArray()) { _, which ->
@@ -632,34 +634,37 @@ private fun MainActivity.buildNow(): NowPanel {
         }
             .getOrDefault(c.packageName)
         // Nova's Search and Share buttons, kept in the hold menu so the card keeps its three controls.
-        val menu = buildList {
-            add(
-                entry("resize", getString(if (compact) R.string.now_media_full else R.string.now_media_compact)) {
-                    store.edit {
-                        data.apply { if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on") }
-                    }
-                    reopenNow()
-                },
-            )
-            if (title != null) {
-                add(entry("search", getString(R.string.search)) { webSearch(song.joinToString(" ")) })
+        val menu =
+            ArrayList<Triple<String, String, () -> Unit>>().apply {
                 add(
-                    entry("share", getString(R.string.share)) {
-                        val send =
-                            Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, song.joinToString(" – "))
-                        runCatching { startActivity(Intent.createChooser(send, null)) }
+                    entry("resize", getString(if (compact) R.string.now_media_full else R.string.now_media_compact)) {
+                        store.edit {
+                            data.apply {
+                                if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on")
+                            }
+                        }
+                        reopenNow()
+                    },
+                )
+                if (title != null) {
+                    add(entry("search", getString(R.string.search)) { webSearch(song.joinToString(" ")) })
+                    add(
+                        entry("share", getString(R.string.share)) {
+                            val send =
+                                Intent(Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(Intent.EXTRA_TEXT, song.joinToString(" – "))
+                            runCatching { startActivity(Intent.createChooser(send, null)) }
+                        },
+                    )
+                }
+                add(
+                    entry("hide", getString(R.string.now_media_hide, app)) {
+                        store.edit { data.putString(NOW_MEDIA_HIDDEN, (hidden + c.packageName).joinToString(",")) }
+                        reopenNow()
                     },
                 )
             }
-            add(
-                entry("hide", getString(R.string.now_media_hide, app)) {
-                    store.edit { data.putString(NOW_MEDIA_HIDDEN, (hidden + c.packageName).joinToString(",")) }
-                    reopenNow()
-                },
-            )
-        }
         return card(if (compact) null else getString(R.string.now_media), body, menu)
     }
 
@@ -972,27 +977,28 @@ private fun MainActivity.buildNow(): NowPanel {
             reopenNow()
         }
         // As Nova's pinned row: pinned apps lead, in the order you give them; frequent ones fill the rest.
-        fun appMenu(app: dev.vulcanlauncher.model.App) = buildList {
-            val at = pins.indexOf(app.key)
-            if (at < 0) {
-                if (pins.size < NOW_APPS_MAX) add(entry("pin", getString(R.string.now_pin)) { pin(pins + app.key) })
-            } else {
-                // The row runs right to left in a right-to-left language: there, left is later in the list.
-                val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
-                if (at + left in pins.indices)
-                    add(entry("left", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
-                if (at - left in pins.indices)
-                    add(entry("right", getString(R.string.move_right)) { pin(movedBy(pins, app.key, -left)) })
-                add(entry("pin", getString(R.string.now_unpin)) { pin(pins - app.key) })
+        fun appMenu(app: dev.vulcanlauncher.model.App) =
+            ArrayList<Triple<String, String, () -> Unit>>().apply {
+                val at = pins.indexOf(app.key)
+                if (at < 0) {
+                    if (pins.size < NOW_APPS_MAX) add(entry("pin", getString(R.string.now_pin)) { pin(pins + app.key) })
+                } else {
+                    // The row runs right to left in a right-to-left language: there, left is later in the list.
+                    val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
+                    if (at + left in pins.indices)
+                        add(entry("left", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
+                    if (at - left in pins.indices)
+                        add(entry("right", getString(R.string.move_right)) { pin(movedBy(pins, app.key, -left)) })
+                    add(entry("pin", getString(R.string.now_unpin)) { pin(pins - app.key) })
+                }
+                add(
+                    entry("info", getString(R.string.app_info)) {
+                        runCatching {
+                            launcherApps.startAppDetailsActivity(app.info.componentName, app.info.user, null, null)
+                        }
+                    },
+                )
             }
-            add(
-                entry("info", getString(R.string.app_info)) {
-                    runCatching {
-                        launcherApps.startAppDetailsActivity(app.info.componentName, app.info.user, null, null)
-                    }
-                },
-            )
-        }
         return card(
             getString(R.string.now_frequent),
             LinearLayout(this).apply {
@@ -1067,17 +1073,18 @@ private fun MainActivity.buildNow(): NowPanel {
             val targetRows = if (Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
             frame.layoutParams = LinearLayout.LayoutParams(-1, nowCardHeightPx(c.h, info.minHeight, targetRows, dp))
             val reconfigurable = info.isReconfigurable()
-            val cardMenu = buildList {
-                add(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) })
-                if (reconfigurable)
-                    add(
-                        entry("settings", getString(R.string.settings)) {
-                            if (!handOffs.launchWidgetSetup(this@buildNow, host, c.widgetId, REQ_RECONFIG))
-                                toast(R.string.cant_open, info.loadLabel(packageManager))
-                        },
-                    )
-                add(remove)
-            }
+            val cardMenu =
+                ArrayList<Triple<String, String, () -> Unit>>().apply {
+                    add(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) })
+                    if (reconfigurable)
+                        add(
+                            entry("settings", getString(R.string.settings)) {
+                                if (!handOffs.launchWidgetSetup(this@buildNow, host, c.widgetId, REQ_RECONFIG))
+                                    toast(R.string.cant_open, info.loadLabel(packageManager))
+                            },
+                        )
+                    add(remove)
+                }
             return card(
                 runCatching { info.loadLabel(packageManager)?.toString() }
                     .getOrNull()
@@ -1105,7 +1112,7 @@ private fun MainActivity.buildNow(): NowPanel {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 // Six to a row, as the frequent apps card; a short last row keeps the same spacing.
-                shownApps.chunked(6).forEach { row ->
+                shownApps.chunks(6).forEach { row ->
                     addView(
                         LinearLayout(context).apply {
                             row.forEach { (child, li) ->

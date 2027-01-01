@@ -24,7 +24,7 @@ enum class SearchScope(val key: String) {
 }
 
 /** One search engine or app-handoff target shown in the compact bar or invoked by an alias. Zero INTERNET needed. */
-data class SearchEngineDef(
+class SearchEngineDef(
     val id: String,
     val name: String,
     val urlTemplate: String,
@@ -464,7 +464,7 @@ fun searchConfigToJson(c: SearchConfig): String =
 // ---- Query alias & scope parser ----
 
 /** Result of parsing a raw user query against section and engine aliases plus any manual filter chip. */
-data class ParsedQuery(
+class ParsedQuery(
     val raw: String,
     val query: String,
     val scope: SearchScope = SearchScope.ALL,
@@ -735,7 +735,7 @@ fun parseChromeBookmarksHtml(html: String, now: Long = System.currentTimeMillis(
     if (html.isBlank()) return emptyList()
     val out = ArrayList<BookmarkItem>()
     val seen = HashSet<String>()
-    val folders = ArrayDeque<String>()
+    val folders = java.util.ArrayDeque<String>()
     var idx = 0
     var pos = 0
     var nextCloseH3 = -2
@@ -815,7 +815,7 @@ fun parseChromeBookmarksHtml(html: String, now: Long = System.currentTimeMillis(
                 if (validUrl != null && seen.add(validUrl.lowercase(Locale.ROOT))) {
                     val rawTitle = decodeHtmlEntities(stripHtmlTags(html.substring(gt + 1, close))).trim()
                     val title = rawTitle.ifEmpty { urlLabel(validUrl) }.take(140)
-                    val folder = folders.lastOrNull().orEmpty()
+                    val folder = folders.peekLast().orEmpty()
                     out += BookmarkItem("bm_${now}_${idx++}", title, validUrl, folder, now)
                     if (out.size >= 1000) break
                 }
@@ -845,7 +845,7 @@ fun mergeBookmarks(existing: List<BookmarkItem>, imported: List<BookmarkItem>): 
 
 // ---- Local Quick Notes ----
 
-data class NoteItem(val id: String, val title: String, val body: String, val updatedAt: Long = 0L) {
+class NoteItem(val id: String, val title: String, val body: String, val updatedAt: Long = 0L) {
     /** Display headline: explicit title, or first non-blank line of body. */
     val headline: String
         get() = title.ifBlank { body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty() }

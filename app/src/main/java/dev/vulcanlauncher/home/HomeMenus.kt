@@ -39,6 +39,7 @@ import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.Outcome
 import dev.vulcanlauncher.model.URI_ACTION
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.isDrawerShortcut
 import dev.vulcanlauncher.model.labelOrder
@@ -612,8 +613,8 @@ class HomeMenus(private val a: MainActivity) {
         val kids = (0 until box.childCount).map(box::getChildAt)
         box.removeAllViews()
         val sections =
-            kids.fold(mutableListOf(mutableListOf<View>())) { acc, v ->
-                if (v.tag === HAIRLINE) acc += mutableListOf<View>() else acc.last() += v
+            kids.fold(ArrayList<MutableList<View>>().apply { add(ArrayList()) }) { acc, v ->
+                if (v.tag === HAIRLINE) acc += ArrayList<View>() else acc.last() += v
                 acc
             }
         val gap = (6 * a.dp).toInt()
@@ -709,7 +710,7 @@ class HomeMenus(private val a: MainActivity) {
         val fit = ((menuWidth - 2 * pad) / maxOf(1, widest)).coerceIn(1, maxCols)
         val lines = (tiles.size + fit - 1) / fit
         val cols = (tiles.size + lines - 1) / lines
-        views.chunked(cols).forEach { chunk ->
+        views.chunks(cols).forEach { chunk ->
             addView(
                 LinearLayout(context).apply {
                     setPadding(pad, 0, pad, 0)
@@ -893,7 +894,7 @@ class HomeMenus(private val a: MainActivity) {
     private fun homeMore(row: LinearLayout): Unit =
         fillHomeRow(
             row,
-            buildList {
+            ArrayList<Triple<String, String, () -> Unit>>().apply {
                 add(Triple("back", a.getString(R.string.back)) { homeButtons(row) })
                 if (!a.locked) {
                     add(

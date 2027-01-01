@@ -154,7 +154,7 @@ enum class MemoryTier {
 }
 
 /** Budget for retained app bitmaps. Views, shadows and the icon pack have separate lifetimes. */
-data class MemoryBudget(val tier: MemoryTier, val iconBytes: Int, val overscroll: Boolean)
+class MemoryBudget(val tier: MemoryTier, val iconBytes: Int, val overscroll: Boolean)
 
 private const val MIB = 1024 * 1024
 

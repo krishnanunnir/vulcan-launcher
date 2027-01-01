@@ -237,7 +237,7 @@ object L10n {
         }
     }
 
-    data class ResolvedLocale(val tags: List<String>, val locale: Locale)
+    class ResolvedLocale(val tags: List<String>, val locale: Locale)
 
     /**
      * Picks the first locale in [locales] that matches either English (returns null → use `resources.arsc`) or a

@@ -37,6 +37,7 @@ import dev.vulcanlauncher.icons.Symbol
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.badgeMode
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.takeFromFolder
 import dev.vulcanlauncher.settings.appSwitches
@@ -1322,7 +1323,7 @@ fun MainActivity.openFolderWindow(
                     val moveDirs =
                         if (locked || reorder == null) emptyMap()
                         else
-                            buildMap<Int, () -> Boolean> {
+                            LinkedHashMap<Int, () -> Boolean>().apply {
                                 fun step(delta: Int): Boolean {
                                     val target = i + delta
                                     if (target !in 0 until order.size) return false
@@ -1377,7 +1378,7 @@ fun MainActivity.openFolderWindow(
         if (pager != null) {
             val saved = pager.current
             pager.removeAllViews()
-            val chunks = list.chunked(perPage).ifEmpty { listOf(emptyList()) }
+            val chunks = list.chunks(perPage).ifEmpty { listOf(emptyList()) }
             val built = ArrayList<CellLayout>(chunks.size)
             chunks.forEachIndexed { pageIdx, chunk ->
                 val offset = pageIdx * perPage

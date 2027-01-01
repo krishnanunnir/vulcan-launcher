@@ -125,11 +125,12 @@ fun MainActivity.drawerShortcutMenu(anchor: View, item: Item) {
         }
     homeMenus.showMenu(at, narrow = true) {
         with(homeMenus) {
-            val actions = buildList {
-                add(Triple("edit", getString(R.string.edit)) { editDrawerShortcut(item) })
-                if (!locked) add(Triple("add", getString(R.string.add_to_home)) { addToHomeFromDrawer(item) })
-                add(Triple("close", getString(R.string.remove)) { removeDrawerShortcut(item) })
-            }
+            val actions =
+                ArrayList<Triple<String, String, () -> Unit>>().apply {
+                    add(Triple("edit", getString(R.string.edit)) { editDrawerShortcut(item) })
+                    if (!locked) add(Triple("add", getString(R.string.add_to_home)) { addToHomeFromDrawer(item) })
+                    add(Triple("close", getString(R.string.remove)) { removeDrawerShortcut(item) })
+                }
             addActions(actions, 4, emptySet())
         }
     }

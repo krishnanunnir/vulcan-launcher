@@ -1147,9 +1147,11 @@ class MainActivity : VulcanActivity() {
             }
         val search = looks.str("searchBar")
         buildDock(gesture, search)
-        val (pagesBox, arrowStrip, pagesSearch) = buildPagesBox(search, dockLabelDp())
+        val homePages = buildPagesBox(search, dockLabelDp())
+        val pagesBox = homePages.box
+        val arrowStrip = homePages.arrow
         homeArrowStrip = arrowStrip
-        homeSearchBar = pagesSearch
+        homeSearchBar = homePages.searchBar
         homeTaps = listOfNotNull(workspace, dock, indicator, arrowStrip)
         content =
             if (!landscape) pagesBox
@@ -2137,16 +2139,16 @@ class MainActivity : VulcanActivity() {
             // cache (RAM and disk), so each pause and resume re-decoded a whole work profile, and every drawer folder
             // preview holding one of its apps, over and over (#336, as suspend/unsuspend #205).
             override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = replacing)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = replacing)
 
             override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = false)
 
             override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = false)
 
             override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = false)
 
             // Apps republish their shortcuts often (messaging apps on every message): redraw only for one pinned on
             // home or kept in the app drawer (#243).
@@ -2187,7 +2189,7 @@ class MainActivity : VulcanActivity() {
                 val widgetIdsToCheck =
                     if (allPkgs.isEmpty()) emptySet()
                     else
-                        buildSet {
+                        LinkedHashSet<Int>().apply {
                             items.forEach { addAll(it.widgetIds) }
                             nowCards().forEach { addAll(it.widgetIds) }
                             widgetFlow.searchBarWidgetId.takeIf { it > 0 }?.let(::add)
@@ -2530,7 +2532,7 @@ class MainActivity : VulcanActivity() {
             root.announceForAccessibility(msg)
             return true
         }
-        return buildMap {
+        return LinkedHashMap<Int, () -> Boolean>().apply {
             if (!dockItem && canStep(0, -step)) put(R.id.action_move_up) { doStep(0, -step) }
             if (!dockItem && canStep(0, step)) put(R.id.action_move_down) { doStep(0, step) }
             if (canStep(dxLeft, 0)) put(R.id.action_move_left) { doStep(dxLeft, 0) }
@@ -2673,7 +2675,7 @@ class MainActivity : VulcanActivity() {
     @Volatile private var wallpaperPages = -1
     private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(applicationContext) }
 
-    private data class WallpaperReq(val token: android.os.IBinder, val pages: Int, val offset: Float)
+    private class WallpaperReq(val token: android.os.IBinder, val pages: Int, val offset: Float)
 
     private val pendingWallpaper = java.util.concurrent.atomic.AtomicReference<WallpaperReq?>(null)
     private val sendWallpaper = Runnable {
@@ -2686,7 +2688,7 @@ class MainActivity : VulcanActivity() {
         runCatching { wm.setWallpaperOffsets(req.token, req.offset, 0.5f) }
     }
 
-    private data class WallpaperZoomReq(val token: android.os.IBinder, val zoom: Float)
+    private class WallpaperZoomReq(val token: android.os.IBinder, val zoom: Float)
 
     private val pendingWallpaperZoom = java.util.concurrent.atomic.AtomicReference<WallpaperZoomReq?>(null)
     private val sendWallpaperZoom = Runnable {

@@ -24,6 +24,7 @@ import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.URI_ACTION
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.listItem
@@ -312,7 +313,7 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
         val gap = (8 * dp).roundToInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            codes.chunked(2).forEachIndexed { rowIdx, pair ->
+            codes.chunks(2).forEachIndexed { rowIdx, pair ->
                 addView(
                     LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL

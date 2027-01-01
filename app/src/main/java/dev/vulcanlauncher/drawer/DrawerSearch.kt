@@ -102,7 +102,7 @@ internal enum class HitCategory(val titleRes: Int) {
 
 internal data class HitAction(val label: String, val symbol: String? = null, val run: () -> Unit)
 
-internal data class ContactAction(
+internal class ContactAction(
     val label: String,
     val symbol: String? = null,
     val badge: String? = null,
@@ -112,7 +112,7 @@ internal data class ContactAction(
 /** Structured Appliance-styled rich search results rendered in [SearchPanel]. */
 internal sealed class RichHit {
     /** Hero quick-answer card: calculator, units, date/time, world clock, color preview, timer/alarm, phone, URL. */
-    data class Answer(
+    class Answer(
         val headline: String,
         val detail: String,
         val badge: String,
@@ -123,7 +123,7 @@ internal sealed class RichHit {
     ) : RichHit()
 
     /** Contact row with photo/initials and inline Call / SMS / WhatsApp / Telegram / Signal / Meet action buttons. */
-    data class Contact(
+    class Contact(
         val id: Long,
         val name: String,
         val phone: String,
@@ -137,7 +137,7 @@ internal sealed class RichHit {
     /**
      * Categorized list row (shortcuts, bookmarks, notes, calendar, folders/tabs, Android & Vulcan settings, engines).
      */
-    data class Row(
+    class Row(
         val category: HitCategory,
         val title: String,
         val subtitle: String = "",
@@ -150,7 +150,7 @@ internal sealed class RichHit {
     ) : RichHit()
 }
 
-private data class SettingTarget(
+private class SettingTarget(
     val titleRes: Int,
     val action: String,
     val synonyms: List<String> = emptyList(),

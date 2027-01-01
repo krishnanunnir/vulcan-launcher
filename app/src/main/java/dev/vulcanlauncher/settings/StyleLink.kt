@@ -93,7 +93,7 @@ fun readStyleLink(text: String): Map<String, String>? {
             (parser.nextValue() as? JSONObject)?.takeIf { parser.nextClean() == '\u0000' }
         }
             .getOrNull() ?: return null
-    return buildMap {
+    return LinkedHashMap<String, String>().apply {
         for (choice in LOOKS) {
             val value =
                 normalizeSettingValue(
@@ -174,10 +174,11 @@ internal fun SettingsActivity.reviewStyleLink(
                                                 "vulcan" -> getString(R.string.app_name)
                                                 else -> getString(R.string.none)
                                             }
-                                        val parts = buildList {
-                                            add(logoName)
-                                            buttons.forEach { add(actionName(it, home.repo::appLabel)) }
-                                        }
+                                        val parts =
+                                            ArrayList<String>().apply {
+                                                add(logoName)
+                                                buttons.forEach { add(actionName(it, home.repo::appLabel)) }
+                                            }
                                         parts.joinToString(" · ")
                                     }
                                     c.action -> actionName(v, home.repo::appLabel)
@@ -192,14 +193,16 @@ internal fun SettingsActivity.reviewStyleLink(
             looks.applyStyle(changes)
             changed()
             toast(R.string.apply_style_done)
-            val perms = buildList {
-                if (changes["contactSearch"] == "on" || changes["nowContacts"] == "on")
-                    add(android.Manifest.permission.READ_CONTACTS)
-                if (changes["nowCalendar"] == "on" || changes["calendarSearch"] == "on")
-                    add(android.Manifest.permission.READ_CALENDAR)
-                if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
-                .filterNot(::granted)
+            val perms =
+                ArrayList<String>()
+                    .apply {
+                        if (changes["contactSearch"] == "on" || changes["nowContacts"] == "on")
+                            add(android.Manifest.permission.READ_CONTACTS)
+                        if (changes["nowCalendar"] == "on" || changes["calendarSearch"] == "on")
+                            add(android.Manifest.permission.READ_CALENDAR)
+                        if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                    }
+                    .filterNot(::granted)
             if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), REQ_PERMISSION)
             if (
                 changes["hideClock"].let { it == "on" || it == "page" } &&

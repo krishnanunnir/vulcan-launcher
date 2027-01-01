@@ -1300,7 +1300,7 @@ class Store(private val context: Context) {
      */
     fun copyAutoBackupsToFolder(): Int? =
         synchronized(FOLDER_LOCK) {
-            val (folder, newestMtime, newestDigest, copies) =
+            val snap =
                 synchronized(SAVED_LOCK) {
                     val folder = backupFolder ?: return 0
                     val files = autoBackups.filter { it.exists() }
@@ -1334,6 +1334,10 @@ class Store(private val context: Context) {
                     if (read.isFailure) return null
                     read.getOrNull() ?: return 0
                 }
+            val folder = snap.folder
+            val newestMtime = snap.newestMtime
+            val newestDigest = snap.newestDigest
+            val copies = snap.copies
             val tree = android.net.Uri.parse(folder)
             val cr = context.contentResolver
             // ponytail: each copy is written in place, so a write cut short leaves that one damaged until the next
@@ -1560,7 +1564,7 @@ class Store(private val context: Context) {
      * What a restore did: whether it [replacedLayout], the "key=value" settings it [rejected], and the home items it
      * [dropped] (couldn't read) or [repaired] (held to the grid), as "item 3" or "item 3 child 1".
      */
-    data class RestoreResult(
+    class RestoreResult(
         val replacedLayout: Boolean,
         val rejected: List<String>,
         val dropped: List<String> = emptyList(),
@@ -1906,7 +1910,7 @@ const val BACKUP_FOLDER_DIGEST = "backupFolderDigest"
 /** data keys of the folder the automatic backups also go to: access this phone was given, so never in a backup. */
 val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_SAVED, BACKUP_FOLDER_DIGEST)
 
-private data class BackupCopySnapshot(
+private class BackupCopySnapshot(
     val folder: String,
     val newestMtime: Long,
     val newestDigest: String,

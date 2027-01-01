@@ -41,7 +41,7 @@ enum class FolderPlace {
 }
 
 /** The drawer's two order settings, read together. */
-data class DrawerOrdering(val sort: DrawerSort, val place: FolderPlace)
+class DrawerOrdering(val sort: DrawerSort, val place: FolderPlace)
 
 /** The only reader of looks.drawerSort and looks.foldersFirst; [setDrawerSort] and [setFolderPlace] write them. */
 fun Looks.drawerOrdering() = DrawerOrdering(DrawerSort.of(str("drawerSort")), FolderPlace.of(on("foldersFirst")))
@@ -194,7 +194,7 @@ fun <T> drawerListWithShortcuts(
 const val FOLDERS_SECTION = "▤"
 
 /** One index entry: its [letter], and the position in the list where it starts. */
-data class Section(val letter: String, val start: Int)
+class Section(val letter: String, val start: Int)
 
 /**
  * The index of [list], a [drawerList] ordered by [o], built from the list itself in one pass so it can't disagree with

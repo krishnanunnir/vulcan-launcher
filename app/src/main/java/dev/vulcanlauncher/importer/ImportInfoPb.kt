@@ -294,7 +294,7 @@ object InfoPbFormat : BackupFormat {
             val swipe =
                 if (r.itemType != ITEM_APP) null
                 else intentComponent(r.intent)?.let { (p, c) -> own.swipes[appKey(p, c, maxOf(0L, r.profileId))] }
-            swipe?.let { r.copy(swipe = it) } ?: r
+            swipe?.let { r.withFields(swipe = it) } ?: r
         }
         return ImportedBackup(
             // Lawnchair keeps no page order and leaves gaps where pages were emptied; its dock is one row.
