@@ -41,6 +41,7 @@ import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onHold
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.searchField
 import dev.vulcanlauncher.ui.seedWidgetColors
@@ -338,7 +339,7 @@ class WidgetFlow(private val a: MainActivity) {
         }
         // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
         if (Build.VERSION.SDK_INT < 31 || !supportsWidgetColors() || (tints[id] ?: "") == tint) return
-        val seed = runCatching { Color.parseColor(tint) }.getOrNull()
+        val seed = parseColorOrNull(tint)
         // Android writes the colours as a small overlay file, and only from the main thread.
         val policy = android.os.StrictMode.allowThreadDiskWrites()
         try {

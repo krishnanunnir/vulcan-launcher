@@ -874,11 +874,11 @@ class StoreTest {
                     "s$it"
                 }
                 .toString()
-        val recovered = blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", backup))
+        val recovered = blankStoreRecovery(hasItems = false, userReset = false, backups = listOf("", backup))
         assertTrue(recovered != null && "layout" in recovered && recovered["looks"]?.get("cols") == "6")
-        assertEquals(null, blankStoreRecovery(hasItems = true, userReset = false, backups = sequenceOf(backup)))
-        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = true, backups = sequenceOf(backup)))
-        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", "{bad")))
+        assertEquals(null, blankStoreRecovery(hasItems = true, userReset = false, backups = listOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = true, backups = listOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = false, backups = listOf("", "{bad")))
         assertTrue(USER_RESET in PASSING_STATE)
         assertFalse(restoredKey("data", USER_RESET))
     }

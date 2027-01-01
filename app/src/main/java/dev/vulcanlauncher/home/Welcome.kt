@@ -56,6 +56,7 @@ import dev.vulcanlauncher.settings.groupIcon
 import dev.vulcanlauncher.settings.radioAccessibility
 import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.confirm
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.systemInsets
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.withAlpha
@@ -272,7 +273,13 @@ private fun MainActivity.finishReview(b: ImportedBackup, packs: List<String>): I
 /** The apps the user has given their own name ([field] "label") or icon ("icon") in Vulcan. */
 private fun MainActivity.customised(field: String) =
     store.obj("custom").let { c ->
-        c.keys().asSequence().filter { c.optJSONObject(it)?.optString(field).orEmpty().isNotEmpty() }.toSet()
+        LinkedHashSet<String>().apply {
+            val ks = c.keys()
+            while (ks.hasNext()) {
+                val k = ks.next()
+                if (c.optJSONObject(k)?.optString(field).orEmpty().isNotEmpty()) add(k)
+            }
+        }
     }
 
 /** Back from Android's home prompt: move on once Vulcan is the home app. */
@@ -1506,10 +1513,7 @@ class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private
     private val cols = settings["drawerCols"]?.toIntOrNull() ?: a.looks.int("drawerCols")
     private val groups = mergedGroups(groupsFromJson(a.store.data.getString("groups", "[]")!!), backup.drawer.groups)
     private val tabColors =
-        listOf<Int?>(null) +
-            groups
-                .filter { it.type == GroupType.TAB }
-                .map { g -> g.color?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() } }
+        listOf<Int?>(null) + groups.filter { it.type == GroupType.TAB }.map { g -> parseColorOrNull(g.color) }
     private val icons: List<android.graphics.drawable.Drawable> = run {
         val hidden = a.store.strings("hidden") + backup.drawer.hidden
         // In the drawer's own order (drawerList), with the imported names: never a second copy of the rule.

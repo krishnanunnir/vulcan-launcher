@@ -31,6 +31,7 @@ import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
@@ -961,7 +962,7 @@ fun SettingsActivity.colorLinkRow(
                     "searchColor" -> m3.surface
                     else -> m3.primary
                 }
-            else -> runCatching { Color.parseColor(currentValue) }.getOrDefault(m3.raised)
+            else -> parseColorOr(currentValue, m3.raised)
         }
     val dot =
         View(this).apply {

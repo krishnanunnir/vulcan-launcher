@@ -391,7 +391,7 @@ abstract class VulcanActivity : Activity() {
                 if (folder) Triple("folder", S.s.action_open_folder) { onPicked("folder") } else null,
             )
         val rows =
-            ACTIONS.zip(ACTION_NAMES).map { (a, n) -> ACTION_SYMBOLS[a]?.let { symbol(it) } to getString(n) } +
+            ACTIONS.indices.map { i -> ACTION_SYMBOLS[ACTIONS[i]]?.let { symbol(it) } to getString(ACTION_NAMES[i]) } +
                 extra.map { symbol(it.first) to getString(it.second) }
         pickList(title, rows) { i -> if (i < ACTIONS.size) onPicked(ACTIONS[i]) else extra[i - ACTIONS.size].third() }
     }

@@ -64,7 +64,7 @@ val SHAPES =
         "octagon",
     )
 val SHAPE_NAMES =
-    listOf(
+    intArrayOf(
         S.s.shape_system,
         S.s.shape_circle,
         S.s.shape_square,
@@ -1367,8 +1367,15 @@ private val CONFIG_THEME_TOKEN = Regex("""\b(?:as\.\d+|themeSeq=\d+|themeChanged
  * `themeChanged=N`). Used for live in-memory change detection only — never persisted in the disk cache stamp, because
  * these counters reset to 0 after a phone reboot.
  */
-internal fun configThemeToken(configDump: String): String =
-    CONFIG_THEME_TOKEN.findAll(configDump).map { it.value }.joinToString("|")
+internal fun configThemeToken(configDump: String): String {
+    val m = CONFIG_THEME_TOKEN.toPattern().matcher(configDump)
+    val sb = StringBuilder()
+    while (m.find()) {
+        if (sb.isNotEmpty()) sb.append('|')
+        sb.append(m.group())
+    }
+    return sb.toString()
+}
 
 /** Active Samsung app-icon theme package (`current_sec_appicon_theme_package`), or empty when unset. */
 fun samsungAppIconThemePackage(context: Context): String = runCatching {

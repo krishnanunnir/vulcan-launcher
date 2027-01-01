@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
 
 /**
  * "Send a backup": read-only and unexported, as [PersonaCardProvider]. Android grants the chosen app read access to the
@@ -25,7 +26,7 @@ class BackupProvider : ContentProvider() {
         internal fun save(context: Context, name: String, bytes: ByteArray): Uri {
             require(NAME.matches(name))
             clear(context)
-            File(dir(context).apply { mkdirs() }, name).writeBytes(bytes)
+            File(dir(context).apply { mkdirs() }, name).also { Files.write(it.toPath(), bytes) }
             return Uri.Builder().scheme("content").authority("${context.packageName}.backups").appendPath(name).build()
         }
 

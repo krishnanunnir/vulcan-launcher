@@ -56,6 +56,7 @@ import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
@@ -85,9 +86,6 @@ internal val SAMPLE_ICON_COLORS =
         0xFFD99B38.toInt(),
         0xFF8C63A8.toInt(),
     )
-
-private fun parseColorOr(value: String, fallback: Int): Int =
-    if (value == "system") fallback else runCatching { Color.parseColor(value) }.getOrDefault(fallback)
 
 private fun drawDuskBg(canvas: Canvas, w: Float, h: Float, radius: Float, paint: Paint) {
     paint.style = Paint.Style.FILL

@@ -208,7 +208,13 @@ object L10n {
         val loaded =
             runCatching {
                 base.assets.open("l10n/index").bufferedReader(Charsets.UTF_8).use { r ->
-                    r.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                    val out = LinkedHashSet<String>()
+                    while (true) {
+                        val line = r.readLine() ?: break
+                        val t = line.trim()
+                        if (t.isNotEmpty()) out += t
+                    }
+                    out
                 }
             }
                 .getOrNull() ?: return emptySet()

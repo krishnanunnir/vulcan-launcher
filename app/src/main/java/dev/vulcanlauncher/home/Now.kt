@@ -46,6 +46,7 @@ import dev.vulcanlauncher.ui.colorKey
 import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.onHold
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -1208,10 +1209,7 @@ private fun MainActivity.buildNow(): NowPanel {
     }
 
     val builtMediaKey = activeNowMediaKey()
-    val nowBg =
-        resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) {
-            runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
-        }
+    val nowBg = resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) { parseColorOrNull(it) }
     return panel.apply {
         mediaKey = builtMediaKey
         this.widgetBindings.addAll(widgetBindings)

@@ -139,7 +139,7 @@ class PageMigrationTest {
         val newer = mapOf("items" to """[{"page":0,"x":0,"y":0,"pkg":"n"}]""", "version" to "4", "sub" to "1")
         val backup = readableBackup(emptyMap(), items, 1, emptyMap(), emptyList(), 4, 2) { "s$it" }.toString()
         for (launch in 1..2) {
-            val l = loadLayout(newer, sequenceOf(backup), 1)
+            val l = loadLayout(newer, listOf(backup), 1)
             // The backup stands in, with its own page count and default page.
             assertTrue(l.standIn)
             assertEquals(PageLayout(items, 4, 2), l.layout)
@@ -149,9 +149,9 @@ class PageMigrationTest {
         }
         // The user's first edit saves the stand-in over the stored text, pages and default page inside it.
         assertTrue(savesNow(automatic = false) { false })
-        val edited = loadLayout(newer, sequenceOf(backup), 1).layout.addPage()
+        val edited = loadLayout(newer, listOf(backup), 1).layout.addPage()
         val f = layoutFile(edited.items, 1, edited.pages, edited.defaultPage)
-        val now = loadLayout(f, emptySequence(), 1)
+        val now = loadLayout(f, emptyList(), 1)
         assertEquals(false, now.standIn)
         assertEquals(PageLayout(items, 5, 2), now.layout)
         // From then on the old looks keys are stale: dropped, not moved over the layout's own.

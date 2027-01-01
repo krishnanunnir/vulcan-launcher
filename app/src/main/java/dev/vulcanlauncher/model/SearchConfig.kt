@@ -357,18 +357,25 @@ fun searchConfigFromJson(raw: String?): SearchConfig {
         } ?: emptyList()
     val enabled =
         o.optJSONObject("enabled")?.let { m ->
-            m.keys().asSequence().mapNotNull { k -> (m.opt(k) as? Boolean)?.let { k to it } }.toMap()
+            LinkedHashMap<String, Boolean>().apply {
+                val ks = m.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    (m.opt(k) as? Boolean)?.let { put(k, it) }
+                }
+            }
         } ?: emptyMap()
     val eAliases =
         o.optJSONObject("engineAliases")?.let { m ->
-            m.keys()
-                .asSequence()
-                .mapNotNull { k ->
-                    val arr = m.optJSONArray(k) ?: return@mapNotNull null
+            LinkedHashMap<String, List<String>>().apply {
+                val ks = m.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    val arr = m.optJSONArray(k) ?: continue
                     val list = (0 until arr.length()).mapNotNull { arr.opt(it) as? String }
-                    k to cleanAliasList(list)
+                    put(k, cleanAliasList(list))
                 }
-                .toMap()
+            }
         } ?: emptyMap()
     val customs =
         o.optJSONArray("customEngines")?.let { a ->
@@ -395,15 +402,16 @@ fun searchConfigFromJson(raw: String?): SearchConfig {
         } ?: emptyList()
     val sAliases =
         o.optJSONObject("sectionAliases")?.let { m ->
-            m.keys()
-                .asSequence()
-                .mapNotNull { k ->
-                    val scope = SearchScope.of(k).takeIf { it != SearchScope.ALL } ?: return@mapNotNull null
-                    val arr = m.optJSONArray(k) ?: return@mapNotNull null
+            LinkedHashMap<SearchScope, List<String>>().apply {
+                val ks = m.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    val scope = SearchScope.of(k).takeIf { it != SearchScope.ALL } ?: continue
+                    val arr = m.optJSONArray(k) ?: continue
                     val list = (0 until arr.length()).mapNotNull { arr.opt(it) as? String }
-                    scope to cleanAliasList(list)
+                    put(scope, cleanAliasList(list))
                 }
-                .toMap()
+            }
         } ?: emptyMap()
     return SearchConfig(
         engineOrder = order,
@@ -845,14 +853,22 @@ fun mergeBookmarks(existing: List<BookmarkItem>, imported: List<BookmarkItem>): 
 
 // ---- Local Quick Notes ----
 
+private fun noteLines(body: String): List<String> {
+    val out = ArrayList<String>()
+    java.io.BufferedReader(java.io.StringReader(body)).use { r ->
+        while (true) out += r.readLine() ?: break
+    }
+    return out
+}
+
 class NoteItem(val id: String, val title: String, val body: String, val updatedAt: Long = 0L) {
     /** Display headline: explicit title, or first non-blank line of body. */
     val headline: String
-        get() = title.ifBlank { body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty() }
+        get() = title.ifBlank { noteLines(body).firstOrNull { it.isNotBlank() }?.trim().orEmpty() }
 
     /** Supporting preview text when both title and body exist (or multi-line body). */
     val preview: String
-        get() = if (title.isNotBlank()) body.trim() else body.lineSequence().drop(1).joinToString(" ").trim()
+        get() = if (title.isNotBlank()) body.trim() else noteLines(body).drop(1).joinToString(" ").trim()
 }
 
 fun notesFromJson(raw: String?): List<NoteItem> {

@@ -22,7 +22,7 @@ val EFFECTS =
         "zoomFade",
     )
 val EFFECT_NAMES =
-    listOf(
+    intArrayOf(
         S.s.effect_simple,
         S.s.effect_cube,
         S.s.effect_flip,

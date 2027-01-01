@@ -2213,13 +2213,13 @@ class Drawer(private val a: MainActivity) {
                 if (a.looks.str("frequent") != "shortcuts") emptyList()
                 else
                     frequentShortcuts(
-                            launches
-                                .keys()
-                                .asSequence()
-                                .filter { it.startsWith("shortcut:") }
-                                .associateWith {
-                                    launches.optInt(it)
-                                },
+                            LinkedHashMap<String, Int>().apply {
+                                val ks = launches.keys()
+                                while (ks.hasNext()) {
+                                    val k = ks.next()
+                                    if (k.startsWith("shortcut:")) put(k, launches.optInt(k))
+                                }
+                            },
                             { pkg, user ->
                                 snapshot.values.any {
                                     it.pkg == pkg && it.serial == user && spaces.shows(it, Surface.SUGGEST, hidden)

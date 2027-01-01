@@ -14,8 +14,14 @@ import dev.vulcanlauncher.model.appKey
 import dev.vulcanlauncher.model.scheduleTime
 import dev.vulcanlauncher.model.searchIconsValue
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.math.roundToInt
+
+private fun File.deleteTree() {
+    if (isDirectory) listFiles()?.forEach { it.deleteTree() }
+    delete()
+}
 
 // A zip holding an SQLite database with a Launcher3-style `favorites` table (and, in older ones, `workspaceScreens` for
 // the page order). Nova's .novabackup (see docs/nova-reference.md) adds its preferences XML with the grid settings;
@@ -26,15 +32,15 @@ import kotlin.math.roundToInt
 private fun <T> withDatabase(context: Context, db: ByteArray, read: (SQLiteDatabase) -> T): T {
     val dir =
         File(context.cacheDir, "launcher-import").apply {
-            deleteRecursively()
+            deleteTree()
             mkdirs()
         }
     val file = File(dir, "import.db")
     try {
-        file.writeBytes(db)
+        Files.write(file.toPath(), db)
         return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use(read)
     } finally {
-        dir.deleteRecursively()
+        dir.deleteTree()
     }
 }
 
@@ -477,7 +483,7 @@ private const val IMPORTED_ICONS = "imported-icons"
 private fun saveIcon(dir: File, png: ByteArray): String? = runCatching {
     val hash = MessageDigest.getInstance("SHA-256").digest(png).take(12).joinToString("") { "%02x".format(it) }
     val f = File(dir.apply { mkdirs() }, "$hash.png")
-    if (!f.exists()) f.writeBytes(png)
+    if (!f.exists()) Files.write(f.toPath(), png)
     Uri.fromFile(f).toString()
 }
     .getOrNull()
@@ -658,7 +664,9 @@ private val NOVA_SHAPES =
         "HEXAGON_90" to "hexagon",
     )
 
-private val NOVA_CORNER = Regex("\\{(\\d{1,2}):(ROUND|SQUIRCLE|CROP)\\}")
+private val NOVA_CORNER_PAT = java.util.regex.Pattern.compile("\\{(\\d{1,2}):(ROUND|SQUIRCLE|CROP)\\}")
+private val DOCK_BG_CORNER_PAT = java.util.regex.Pattern.compile("\\{(\\d+):")
+private val SEARCH_BTN_PAT = java.util.regex.Pattern.compile("\\{([A-Z_]+)\\}")
 
 /**
  * Nova's custom icon shape, "{SHAPE:{22:CROP}:{TR}:{BL}:{BR}:…}" (each corner 0–50, Nova's percentage ÷ 2, and ROUND,
@@ -666,10 +674,11 @@ private val NOVA_CORNER = Regex("\\{(\\d{1,2}):(ROUND|SQUIRCLE|CROP)\\}")
  */
 fun novaCustomShape(value: String): String? {
     val style = mapOf("ROUND" to 'r', "SQUIRCLE" to 's', "CROP" to 'c')
-    val c =
-        NOVA_CORNER.findAll(value.substringAfter("{SHAPE:", ""))
-            .map { style.getValue(it.groupValues[2]) to it.groupValues[1].toInt() }
-            .toList()
+    val c = ArrayList<Pair<Char, Int>>(4)
+    val m = NOVA_CORNER_PAT.matcher(value.substringAfter("{SHAPE:", ""))
+    while (m.find()) {
+        c += style.getValue(m.group(2)!!) to m.group(1)!!.toInt()
+    }
     if (c.size != 4) return null
     return customShape(listOf(c[0], c[1], c[3], c[2])).takeIf { customCorners(it) != null }
 }
@@ -970,8 +979,15 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
             }
         // enabled:{corners…}:padding:behindNav.
         v("dock_background")?.let { bg ->
-            val corners = Regex("\\{(\\d+):").findAll(bg).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
-            set("dockBg", if (!bg.startsWith("true")) "none" else if (corners.any { it > 0 }) "rounded" else "rect")
+            var hasRadius = false
+            val m = DOCK_BG_CORNER_PAT.matcher(bg)
+            while (m.find()) {
+                if ((m.group(1)?.toIntOrNull() ?: 0) > 0) {
+                    hasRadius = true
+                    break
+                }
+            }
+            set("dockBg", if (!bg.startsWith("true")) "none" else if (hasRadius) "rounded" else "rect")
             if (bg.startsWith("true"))
                 set("dockBehindNav", mapOf("true" to "on", "false" to "off")[bg.substringAfterLast(':')])
         }
@@ -1082,13 +1098,12 @@ fun novaSearchIcons(style: String?): String? {
     }
     if (parts.size < 4) return null
     val logo = parts[2].toString()
-    val buttons =
-        Regex("\\{([A-Z_]+)\\}")
-            .findAll(parts[3])
-            .mapNotNull { NOVA_ACTIONS[it.groupValues[1]]?.takeIf(SEARCH_BUTTONS::contains) }
-            .distinct()
-            .take(2)
-            .toList()
+    val buttons = ArrayList<String>(2)
+    val bm = SEARCH_BTN_PAT.matcher(parts[3])
+    while (bm.find() && buttons.size < 2) {
+        val btn = NOVA_ACTIONS[bm.group(1)]?.takeIf(SEARCH_BUTTONS::contains) ?: continue
+        if (btn !in buttons) buttons += btn
+    }
     return searchIconsValue(
         when {
             "fatter_search" in logo || "favicon:" in logo -> "search"

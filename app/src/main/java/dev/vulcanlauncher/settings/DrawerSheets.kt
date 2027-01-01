@@ -25,6 +25,7 @@ import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.landGridOf
+import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -272,8 +273,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
 
         fun resolveDrawerLabelInk(key: String): Int {
             val systemInk = if (glass) withAlpha(m3.onSurface, 0xD9) else m3.onSurface
-            if (key == "system") return systemInk
-            return runCatching { android.graphics.Color.parseColor(key) }.getOrDefault(systemInk)
+            return parseColorOr(key, systemInk)
         }
 
         fun labelSizeReadout(i: Int): String {
@@ -395,7 +395,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                     initial = labelSizeIdx,
                     ownStart = labelSizeChoice.values.indexOf(homeLabelSp.toString()).coerceAtLeast(1),
                     homeText = "$homeLabelSp sp",
-                    readout = ::labelSizeReadout,
+                    readout = { labelSizeReadout(it) },
                     enabled = labelsVisible(),
                     disabledSummary = getString(S.s.labels_off_unused),
                 ) { i ->

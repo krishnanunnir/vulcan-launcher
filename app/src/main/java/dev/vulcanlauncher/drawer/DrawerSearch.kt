@@ -449,18 +449,14 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     fun suggestedShortcuts(codes: List<String>, iconPx: Int, done: (List<Pair<String, Drawer.Entry.ActionE>>) -> Unit) {
         searchWorker.execute {
             val found = runCatching {
-                codes
-                    .asSequence()
-                    .mapNotNull { code ->
+                val out = ArrayList<Pair<String, Drawer.Entry.ActionE>>(3)
+                for (code in codes) {
+                    val s =
                         runCatching {
-                            a.repo
-                                .shortcutOf(code)
-                                ?.takeUnless { a.repo.isProfileHidden(it.userHandle) }
-                                ?.let { code to it }
+                            a.repo.shortcutOf(code)?.takeUnless { a.repo.isProfileHidden(it.userHandle) }
                         }
-                            .getOrNull()
-                    }
-                    .mapNotNull { (code, s) ->
+                            .getOrNull() ?: continue
+                    val entry =
                         runCatching {
                             code to
                                 Drawer.Entry.ActionE(
@@ -470,10 +466,11 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                                     a.startShortcut(s.`package`, s.id, s.userHandle, v)
                                 }
                         }
-                            .getOrNull()
-                    }
-                    .take(3)
-                    .toList()
+                            .getOrNull() ?: continue
+                    out += entry
+                    if (out.size >= 3) break
+                }
+                out
             }
                 .getOrDefault(emptyList())
             a.runOnUiThread { done(found) }

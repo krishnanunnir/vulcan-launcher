@@ -26,6 +26,8 @@ import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.parseColorOr
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
@@ -83,12 +85,8 @@ private fun SettingsActivity.folderTintColor(
     border: Boolean = false,
 ): Int {
     val fallback = if (border && m3.dark) m3.onSurfaceVariant else m3.surfaceHigh
-    val base =
-        if (windowColorKey == "system") fallback
-        else runCatching { Color.parseColor(windowColorKey) }.getOrDefault(fallback)
-    return resolveFolderIconTint(iconColorKey, base, alphaPct) {
-        runCatching { Color.parseColor(it) }.getOrNull()
-    }
+    val base = parseColorOr(windowColorKey, fallback)
+    return resolveFolderIconTint(iconColorKey, base, alphaPct) { parseColorOrNull(it) }
 }
 
 private fun SettingsActivity.folderIconPreviewDrawable(
@@ -273,9 +271,7 @@ private fun SettingsActivity.folderWindowPreviewDrawable(
         val boxW = (boxR - boxL).coerceAtLeast(1f)
         val boxH = (boxB - boxT).coerceAtLeast(1f)
 
-        val baseColor =
-            if (colorKey == "system") m3.surfaceHigh
-            else runCatching { Color.parseColor(colorKey) }.getOrDefault(m3.surfaceHigh)
+        val baseColor = parseColorOr(colorKey, m3.surfaceHigh)
         val boxAlpha = (255 * alphaPct.coerceIn(0, 100) / 100)
         val fill = withAlpha(baseColor, boxAlpha)
         val corner = if (full) stageCorner else (radiusDp / 32f) * minOf(boxW, boxH) * 0.26f
@@ -1030,9 +1026,7 @@ fun SettingsActivity.folderGridRow(): View {
                 canvasDrawable(220f, previewH / dp) { canvas, w, h ->
                     val p = Paint(Paint.ANTI_ALIAS_FLAG)
                     val r = RectF()
-                    val baseColor =
-                        if (curColor == "system") m3.surfaceHigh
-                        else runCatching { Color.parseColor(curColor) }.getOrDefault(m3.surfaceHigh)
+                    val baseColor = parseColorOr(curColor, m3.surfaceHigh)
                     val ink = if (curAlpha < 35) Color.WHITE else onColor(baseColor)
                     val boxW = w * 0.72f
                     val boxL = (w - boxW) / 2f
@@ -1178,11 +1172,9 @@ fun SettingsActivity.folderLabelsRow(): View {
 
     fun resolveFolderInk(labelColorKey: String): Int {
         if (labelColorKey != "system") {
-            return runCatching { Color.parseColor(labelColorKey) }.getOrDefault(m3.onSurface)
+            return parseColorOr(labelColorKey, m3.onSurface)
         }
-        val baseColor =
-            if (curWinColor == "system") m3.surfaceHigh
-            else runCatching { Color.parseColor(curWinColor) }.getOrDefault(m3.surfaceHigh)
+        val baseColor = parseColorOr(curWinColor, m3.surfaceHigh)
         return if (curWinAlpha < 35) Color.WHITE else onColor(baseColor)
     }
 
@@ -1262,9 +1254,7 @@ fun SettingsActivity.folderLabelsRow(): View {
                 canvasDrawable(220f, previewH / dp) { canvas, w, h ->
                     val p = Paint(Paint.ANTI_ALIAS_FLAG)
                     val r = RectF()
-                    val baseColor =
-                        if (curWinColor == "system") m3.surfaceHigh
-                        else runCatching { Color.parseColor(curWinColor) }.getOrDefault(m3.surfaceHigh)
+                    val baseColor = parseColorOr(curWinColor, m3.surfaceHigh)
                     val boxW = w * 0.84f
                     val boxL = (w - boxW) / 2f
                     val boxR = boxL + boxW

@@ -102,15 +102,23 @@ fun fitItems(
                 }
             else emptyList()
         val pageOrder = (listOf(item.page) + (0 until pages)).filter { it in 0 until pages }.distinct()
-        val homeSpots =
-            homeSizes.asSequence().flatMap { (w, h) ->
-                pageOrder.asSequence().flatMap { p ->
-                    (0 until rows).asSequence().flatMap { y ->
-                        (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = w, h = h) }
+        var chosen: Item? = dockSpots.firstOrNull(::free)
+        if (chosen == null) {
+            outer@ for ((w, h) in homeSizes) {
+                for (p in pageOrder) {
+                    for (y in 0 until rows) {
+                        for (x in 0 until cols) {
+                            val cand = item.copy(page = p, x = x, y = y, w = w, h = h)
+                            if (free(cand)) {
+                                chosen = cand
+                                break@outer
+                            }
+                        }
                     }
                 }
             }
-        placed += (dockSpots.asSequence() + homeSpots).firstOrNull(::free) ?: item
+        }
+        placed += chosen ?: item
     }
     return placed
 }

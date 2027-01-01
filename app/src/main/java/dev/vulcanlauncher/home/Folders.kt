@@ -46,6 +46,7 @@ import dev.vulcanlauncher.ui.confirm
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.luminance
 import dev.vulcanlauncher.ui.onHold
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.softInk
 import dev.vulcanlauncher.ui.tick
@@ -58,7 +59,7 @@ import kotlin.math.sqrt
 const val MAX_FOLDER_PREVIEW = 9
 val PREVIEWS = listOf("grid", "grid3", "stack", "line", "fan", "radial")
 val PREVIEW_NAMES =
-    listOf(
+    intArrayOf(
         S.s.sheet_tab_grid,
         S.s.preview_grid3,
         S.s.preview_stack,
@@ -68,7 +69,7 @@ val PREVIEW_NAMES =
     )
 val FOLDER_BGS = listOf("none", "circle", "disc", "platform", "square", "squircle", "icon", "border")
 val FOLDER_BG_NAMES =
-    listOf(
+    intArrayOf(
         S.s.folderbg_none,
         S.s.folderbg_circle,
         S.s.folderbg_disc,
@@ -479,7 +480,7 @@ fun MainActivity.folderTint(surfaceFallback: Int = m3.surfaceHigh) =
         if (looks.str("folderColor") == "system") surfaceFallback else looks.color("folderColor"),
         looks.int("folderAlpha"),
     ) {
-        runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
+        parseColorOrNull(it)
     }
 
 fun MainActivity.folderIcon(children: List<Item>) =

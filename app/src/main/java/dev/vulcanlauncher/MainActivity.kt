@@ -1078,26 +1078,29 @@ class MainActivity : VulcanActivity() {
         val startDock = defaultDockPage()
         // Warm only the visible start page and selected dock icons (reversed so worker and forward render() don't
         // collide on the same first items, plus folder previews) while window styling and views build (~8 ms).
-        val visibleApps =
-            items
-                .asSequence()
-                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == startDock) }
-                .flatMap { item ->
-                    when {
-                        item.folder && item.icon.isEmpty() ->
-                            item.children.asSequence().take(dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW).filter {
-                                it.isApp && it.icon.isEmpty()
-                            }
-                        item.folder && item.icon == "first" ->
-                            item.children.asSequence().take(1).filter { it.isApp && it.icon.isEmpty() }
-                        item.isApp && item.icon.isEmpty() -> sequenceOf(item)
-                        else -> emptySequence()
+        val visibleApps = ArrayList<App>()
+        val seenVisible = HashSet<String>()
+        for (item in items) {
+            if (item.page != startPage && !(isDock(item.page) && dockIndex(item.page) == startDock)) continue
+            when {
+                item.folder && item.icon.isEmpty() -> {
+                    val limit = minOf(dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW, item.children.size)
+                    for (i in 0 until limit) {
+                        val c = item.children[i]
+                        if (c.isApp && c.icon.isEmpty())
+                            repo.app(c)?.let { if (seenVisible.add(it.key)) visibleApps += it }
                     }
                 }
-                .mapNotNull { repo.app(it) }
-                .distinctBy { it.key }
-                .toList()
-                .asReversed()
+                item.folder && item.icon == "first" -> {
+                    val c = item.children.firstOrNull()
+                    if (c != null && c.isApp && c.icon.isEmpty())
+                        repo.app(c)?.let { if (seenVisible.add(it.key)) visibleApps += it }
+                }
+                item.isApp && item.icon.isEmpty() ->
+                    repo.app(item)?.let { if (seenVisible.add(it.key)) visibleApps += it }
+            }
+        }
+        visibleApps.reverse()
         if (visibleApps.isNotEmpty()) repo.prefetchIcons(visibleApps)
         styleWindow()
 
@@ -2909,10 +2912,13 @@ private fun importPickedIcon(context: Context, uri: Uri): Uri? = runCatching {
     val tmp = java.io.File.createTempFile("icon-", ".png", dir)
     try {
         java.io.FileOutputStream(tmp).use { scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
+        val digest =
+            java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(tmp.toPath()))
         val name = digest.joinToString("") { String.format(java.util.Locale.US, "%02x", it) } + ".png"
         val out = java.io.File(dir, name)
-        if (!out.exists() && !tmp.renameTo(out)) tmp.copyTo(out, overwrite = true)
+        if (!out.exists() && !tmp.renameTo(out)) {
+            tmp.inputStream().use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+        }
         Uri.fromFile(out)
     } finally {
         if (tmp.exists()) tmp.delete()

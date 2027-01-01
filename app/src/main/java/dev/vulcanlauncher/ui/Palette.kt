@@ -419,7 +419,7 @@ fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = em
     if (accent == "amoled") return amoledPalette(palette(c, true, "system", ov))
     if (accent == "system" && Build.VERSION.SDK_INT >= 31) return systemPalette(c, dark, ov)
     val seed =
-        runCatching { Color.parseColor(accent) }.getOrNull()
+        parseColorOrNull(accent)
             ?: (if (Build.VERSION.SDK_INT >= 27)
                 runCatching {
                     WallpaperManager.getInstance(c)
@@ -432,6 +432,19 @@ fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = em
             ?: 0xFF6750A4.toInt()
     return seedPalette(seed, dark, ov)
 }
+
+/** Parses an Android `#RRGGBB` / `#AARRGGBB` colour string, or null when blank or invalid. */
+fun parseColorOrNull(value: String?): Int? {
+    if (value.isNullOrEmpty() || value[0] != '#') return null
+    return try {
+        Color.parseColor(value)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+/** Parses a colour string, returning [fallback] for `"system"`, null, or invalid values. */
+fun parseColorOr(value: String?, fallback: Int): Int = parseColorOrNull(value) ?: fallback
 
 /** Theme colour [accent] is built from the wallpaper's own colours on Android [sdk], so it changes with them. */
 fun followsWallpaper(accent: String, sdk: Int) =

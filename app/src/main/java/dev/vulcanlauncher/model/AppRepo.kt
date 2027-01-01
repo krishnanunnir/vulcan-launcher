@@ -168,15 +168,15 @@ internal val MODEL_KEYS = setOf("hidden", "custom")
  * The packages of the apps in [customs] whose custom icon, day or night, depends on one of [pkgs] (`app:` or `pack:`).
  */
 internal fun drawnFrom(customs: org.json.JSONObject, pkgs: Set<String>): Set<String> =
-    customs
-        .keys()
-        .asSequence()
-        .filter { k ->
+    LinkedHashSet<String>().apply {
+        val ks = customs.keys()
+        while (ks.hasNext()) {
+            val k = ks.next()
             val c = customs.optJSONObject(k)
-            c != null && (customIconTarget(c.str("icon")) in pkgs || customIconTarget(c.str("night")) in pkgs)
+            if (c != null && (customIconTarget(c.str("icon")) in pkgs || customIconTarget(c.str("night")) in pkgs))
+                add(k.substringBefore('/'))
         }
-        .map { it.substringBefore('/') }
-        .toSet()
+    }
 
 /** Reads a string field from JSON, treating explicit JSON `null` as empty instead of Android's literal `"null"`. */
 private fun JSONObject.str(k: String): String = if (isNull(k)) "" else optString(k, "")
@@ -650,12 +650,14 @@ class AppRepo(
         customs = store.obj("custom")
         rebindStoredData(appeared)
         hiddenBadges =
-            customs
-                .keys()
-                .asSequence()
-                .filter { customs.optJSONObject(it)?.optBoolean("badge", true) == false }
-                .mapNotNull { k -> parseAppKey(k)?.let { (pkg, _, user) -> badgeKey(pkg, user) } }
-                .toSet()
+            LinkedHashSet<String>().apply {
+                val ks = customs.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    if (customs.optJSONObject(k)?.optBoolean("badge", true) == false)
+                        parseAppKey(k)?.let { (pkg, _, user) -> add(badgeKey(pkg, user)) }
+                }
+            }
         // ponytail: personal profile only (PackageManager sees one user); a work-profile calendar keeps its static
         // icon.
         if (changed != null && changed.isNotEmpty() && dateIconsLoaded) {
@@ -739,7 +741,7 @@ class AppRepo(
             val (next, changed) = rebindKeys(current, if (listKey == "hidden") hiddenResolve else ::resolveKey)
             if (changed) listUpdates[listKey] = next
         }
-        val customKeys = customs.keys().asSequence().toSet()
+        val customKeys = customs.keyList().toSet()
         val customMoves = rebindKeyMap(customKeys, ::resolveKey)
         val nextCustom =
             if (customMoves.isNotEmpty()) {
@@ -748,7 +750,7 @@ class AppRepo(
                 }
             } else null
         val launches = store.launches()
-        val launchKeys = launches.keys().asSequence().toSet()
+        val launchKeys = launches.keyList().toSet()
         var launchesChanged = false
         for (k in launchKeys) {
             val r = resolveKey(k) ?: continue

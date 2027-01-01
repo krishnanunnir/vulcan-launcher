@@ -21,32 +21,34 @@ import dev.vulcanlauncher.ui.nightColorCopy
  * untranslated [shown] (numbers, sizes) when there are none. [title] is a string resource too. Gesture settings have
  * [action] set and are picked with the action picker instead.
  */
+private val EMPTY_NAMES = IntArray(0)
+private val ON_OFF_NAMES = intArrayOf(S.s.on, S.s.off)
+
 class Choice(
     val group: String,
     val key: String,
     val title: Int,
     val default: String,
     val values: List<String>,
-    val names: List<Int> = emptyList(),
+    val names: IntArray = EMPTY_NAMES,
     val shown: List<String> = values,
     val action: Boolean = false,
     val info: Int = 0, // a toggle's summary line
     val reload: Reload = Reload.REBUILD,
 ) {
-    internal val defaultInt: Int by lazy(LazyThreadSafetyMode.PUBLICATION) { default.toInt() }
-    internal val intBounds: IntRange? by
-        lazy(LazyThreadSafetyMode.PUBLICATION) {
-            var min = Int.MAX_VALUE
-            var max = Int.MIN_VALUE
-            var found = false
-            for (v in values) {
-                val n = v.toIntOrNull() ?: continue
-                if (n < min) min = n
-                if (n > max) max = n
-                found = true
-            }
-            if (found) min..max else null
+    internal val defaultIntOrNull: Int? = default.toIntOrNull()
+    internal val intBounds: IntRange? = run {
+        var min = Int.MAX_VALUE
+        var max = Int.MIN_VALUE
+        var found = false
+        for (v in values) {
+            val n = v.toIntOrNull() ?: continue
+            if (n < min) min = n
+            if (n > max) max = n
+            found = true
         }
+        if (found) min..max else null
+    }
 }
 
 /**
@@ -66,7 +68,7 @@ private val GESTURES_BUILT = setOf("g_swipeUp", "g_swipeRight")
  * numbers, so a hand-edited or restored "pages": "100000" can't build 100000 pages.
  */
 fun Choice.intOf(v: String?): Int {
-    val n = v?.toIntOrNull() ?: defaultInt
+    val n = v?.toIntOrNull() ?: defaultIntOrNull ?: default.toInt()
     val bounds = intBounds
     return if (bounds == null) n else n.coerceIn(bounds.first, bounds.last)
 }
@@ -77,7 +79,7 @@ val Choice.takesAlpha
 
 /** What value [i] is called on screen; [text] reads a string resource. */
 fun Choice.name(i: Int, text: (Int) -> String): String =
-    names.getOrNull(i)?.takeIf { it != 0 }?.let(text) ?: shown.getOrElse(i) { "" }
+    if (i in names.indices && names[i] != 0) text(names[i]) else shown.getOrElse(i) { "" }
 
 /** What stored value [v] is called on screen; custom icon shapes map to [S.s.shape_custom]. */
 fun Choice.valueLabel(v: String, text: (Int) -> String): String {
@@ -98,7 +100,10 @@ fun scheduleMinutes(v: String?): Int? =
 private val SCHEDULE = Regex("([0-9]|1[0-9]|2[0-3])(?::([0-5][0-9]))?")
 
 /** The schedule value stored for [minutes] after midnight: "22:30". */
-fun scheduleTime(minutes: Int) = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
+fun scheduleTime(minutes: Int): String {
+    val m = minutes % 60
+    return "${minutes / 60}:" + if (m in 0..9) "0$m" else "$m"
+}
 
 // Schedule times in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
 fun Context.scheduleName(v: String): String? =
@@ -139,12 +144,13 @@ private val PADDING_VALUES =
  * is none.
  */
 fun paddingOf(v: String): Triple<Int, Int, Int> {
-    val n = v.split('x').map { it.toIntOrNull()?.coerceIn(0, PADDING_STEPS.last()) ?: return Triple(0, 0, 0) }
-    return when (n.size) {
-        2 -> Triple(n[0], n[1], n[1])
-        3 -> Triple(n[0], n[1], n[2])
-        else -> Triple(0, 0, 0)
-    }
+    val n = v.split('x')
+    if (n.size != 2 && n.size != 3) return Triple(0, 0, 0)
+    val last = PADDING_STEPS.last()
+    val w = n[0].toIntOrNull()?.coerceIn(0, last) ?: return Triple(0, 0, 0)
+    val t = n[1].toIntOrNull()?.coerceIn(0, last) ?: return Triple(0, 0, 0)
+    val b = if (n.size == 3) n[2].toIntOrNull()?.coerceIn(0, last) ?: return Triple(0, 0, 0) else t
+    return Triple(w, t, b)
 }
 
 /** Dock padding steps (dp): horizontal (left & right) and vertical (top & bottom). */
@@ -154,9 +160,11 @@ private val DOCK_PADDING_VALUES = DOCK_PAD_X_STEPS.flatMap { w -> DOCK_PAD_Y_STE
 
 /** A dock padding value in dp as (left and right, top and bottom); anything else is none. */
 fun dockPaddingOf(v: String): Pair<Int, Int> {
-    val n = v.split('x').map { it.toIntOrNull() ?: return 0 to 0 }
+    val n = v.split('x')
     if (n.size != 2) return 0 to 0
-    return n[0].coerceIn(0, DOCK_PAD_X_STEPS.last()) to n[1].coerceIn(0, DOCK_PAD_Y_STEPS.last())
+    val x = n[0].toIntOrNull()?.coerceIn(0, DOCK_PAD_X_STEPS.last()) ?: return 0 to 0
+    val y = n[1].toIntOrNull()?.coerceIn(0, DOCK_PAD_Y_STEPS.last()) ?: return 0 to 0
+    return x to y
 }
 
 /**
@@ -186,8 +194,11 @@ private val DRAWER_LAND_VALUES =
 
 /** A landscape grid value as (columns, rows), or null for "auto" and anything else. */
 fun landGridOf(v: String): Pair<Int, Int>? {
-    val n = v.split('x').map { it.toIntOrNull() ?: return null }
-    return if (n.size == 2 && n[0] in DRAWER_LAND_COLS && n[1] in DRAWER_LAND_ROWS) n[0] to n[1] else null
+    val n = v.split('x')
+    if (n.size != 2) return null
+    val c = n[0].toIntOrNull() ?: return null
+    val r = n[1].toIntOrNull() ?: return null
+    return if (c in DRAWER_LAND_COLS && r in DRAWER_LAND_ROWS) c to r else null
 }
 
 /** The home search bar's logo, and the buttons a bar can hold at its end. */
@@ -224,7 +235,7 @@ private fun onOff(
         title,
         if (default) "on" else "off",
         listOf("on", "off"),
-        listOf(S.s.on, S.s.off),
+        ON_OFF_NAMES,
         info = info,
         reload = reload,
     )
@@ -239,7 +250,7 @@ private fun sizes(group: String, key: String, title: Int, default: String = "48"
             title,
             default,
             h + r,
-            h.map { S.s.labelSize_home } + r.map { 0 },
+            if (home) intArrayOf(S.s.labelSize_home) + IntArray(r.size) else IntArray(r.size),
             shown = h.map { "" } + r.map { "$it dp" },
         )
     }
@@ -256,13 +267,13 @@ private fun labelSize(group: String, key: String, off: Boolean = false) =
             S.s.set_labelSize,
             "home",
             listOf("home") + extra + it,
-            listOf(S.s.labelSize_home) + extra.map { S.s.off } + it.map { 0 },
+            (if (off) intArrayOf(S.s.labelSize_home, S.s.off) else intArrayOf(S.s.labelSize_home)) + IntArray(it.size),
             shown = listOf("") + extra.map { "" } + it.map { s -> "$s sp" },
         )
     }
 
 private fun percent(group: String, key: String, title: Int, default: String) =
-    Choice(group, key, title, default, range(0, 100, 10), shown = range(0, 100, 10).map { "$it%" })
+    range(0, 100, 10).let { r -> Choice(group, key, title, default, r, shown = r.map { "$it%" }) }
 
 val COLOR_VALUES =
     listOf(
@@ -281,7 +292,7 @@ val COLOR_VALUES =
         "#D81B60",
     )
 val COLOR_NAMES =
-    listOf(
+    intArrayOf(
         S.s.color_white,
         S.s.color_black,
         S.s.color_grey,
@@ -300,7 +311,7 @@ val COLOR_NAMES =
 /** With [themed], "system" (the wallpaper-based Material colour) is offered first. */
 private fun color(group: String, key: String, title: Int, default: String, themed: Boolean = false) =
     if (themed)
-        Choice(group, key, title, default, listOf("system") + COLOR_VALUES, listOf(S.s.color_system) + COLOR_NAMES)
+        Choice(group, key, title, default, listOf("system") + COLOR_VALUES, intArrayOf(S.s.color_system) + COLOR_NAMES)
     else Choice(group, key, title, default, COLOR_VALUES, COLOR_NAMES)
 
 const val HOME = "Home screen"
@@ -343,6 +354,29 @@ val DEFAULT_PAGE_CHOICE =
     Choice(HOME, "defaultPage", S.s.set_defaultPage, "0", range(0, MAX_PAGES - 1), shown = range(1, MAX_PAGES))
 val PAGE_CHOICES = listOf(PAGES_CHOICE, DEFAULT_PAGE_CHOICE)
 
+private val FONT_VALUES =
+    listOf(
+        "system",
+        "sans-serif",
+        "sans-serif-medium",
+        "sans-serif-light",
+        "sans-serif-condensed",
+        "serif",
+        "monospace",
+    )
+private val FONT_NAMES =
+    intArrayOf(
+        S.s.labelFont_system,
+        S.s.labelFont_sans_serif,
+        S.s.labelFont_sans_serif_medium,
+        S.s.labelFont_sans_serif_light,
+        S.s.labelFont_sans_serif_condensed,
+        S.s.labelFont_serif,
+        S.s.labelFont_monospace,
+    )
+private val NIGHT_HOURS = range(0, 23)
+private val NIGHT_HOUR_LABELS = NIGHT_HOURS.map { "$it:00" }
+
 val LOOKS =
     listOf(
         Choice(HOME, "cols", S.s.set_drawerCols, "5", range(2, 12)),
@@ -365,39 +399,16 @@ val LOOKS =
                 },
         ),
         onOff(HOME, "labels", S.s.set_labels, true),
-        Choice(HOME, "labelSize", S.s.set_labelSize, "12", range(8, 24), shown = range(8, 24).map { "$it sp" }),
+        range(8, 24).let { r -> Choice(HOME, "labelSize", S.s.set_labelSize, "12", r, shown = r.map { "$it sp" }) },
         color(HOME, "labelColor", S.s.set_labelColor, "#FFFFFF"),
-        Choice(
-            HOME,
-            "labelFont",
-            S.s.set_labelFont,
-            "system",
-            listOf(
-                "system",
-                "sans-serif",
-                "sans-serif-medium",
-                "sans-serif-light",
-                "sans-serif-condensed",
-                "serif",
-                "monospace",
-            ),
-            listOf(
-                S.s.labelFont_system,
-                S.s.labelFont_sans_serif,
-                S.s.labelFont_sans_serif_medium,
-                S.s.labelFont_sans_serif_light,
-                S.s.labelFont_sans_serif_condensed,
-                S.s.labelFont_serif,
-                S.s.labelFont_monospace,
-            ),
-        ),
+        Choice(HOME, "labelFont", S.s.set_labelFont, "system", FONT_VALUES, FONT_NAMES),
         Choice(
             HOME,
             "labelLines",
             S.s.set_labelLines,
             "1",
             listOf("1", "2"),
-            listOf(S.s.labelLines_1, S.s.labelLines_2),
+            intArrayOf(S.s.labelLines_1, S.s.labelLines_2),
         ),
         onOff(HOME, "labelShadow", S.s.set_labelShadow, true),
         Choice(HOME, "scrollEffect", S.s.set_scrollEffect, "simple", EFFECTS, EFFECT_NAMES),
@@ -407,7 +418,7 @@ val LOOKS =
             S.s.set_indicator,
             "plain",
             listOf("plain", "signal", "none", "dots", "line"),
-            listOf(
+            intArrayOf(
                 S.s.indicator_plain,
                 S.s.indicator_signal,
                 S.s.indicator_none,
@@ -423,7 +434,7 @@ val LOOKS =
             S.s.set_indicatorColor,
             "system",
             listOf("system") + COLOR_VALUES,
-            listOf(S.s.indicatorColor_labels) + COLOR_NAMES,
+            intArrayOf(S.s.indicatorColor_labels) + COLOR_NAMES,
         ),
         // Where the indicator sits across the strip under the pages (#323); its own sheet holds all of these.
         Choice(
@@ -432,7 +443,7 @@ val LOOKS =
             S.s.set_indicatorAlign,
             "center",
             listOf("center", "left", "right"),
-            listOf(S.s.indicatorAlign_center, S.s.indicatorAlign_left, S.s.indicatorAlign_right),
+            intArrayOf(S.s.indicatorAlign_center, S.s.indicatorAlign_left, S.s.indicatorAlign_right),
         ),
         // Off, the indicator stays put; on, it shows while the pages move and fades out once they settle (#323).
         onOff(HOME, "indicatorAutoHide", S.s.set_indicatorAutoHide, false, S.s.set_indicatorAutoHide_info),
@@ -443,7 +454,7 @@ val LOOKS =
             S.s.set_wallpaperScroll,
             "on",
             listOf("on", "off", "reverse"),
-            listOf(S.s.wallpaperScroll_on, S.s.wallpaperScroll_off, S.s.wallpaperScroll_reverse),
+            intArrayOf(S.s.wallpaperScroll_on, S.s.wallpaperScroll_off, S.s.wallpaperScroll_reverse),
         ),
         Choice(
             HOME,
@@ -451,7 +462,7 @@ val LOOKS =
             S.s.set_searchBar,
             "dockBelow",
             listOf("off", "top", "bottom", "dockAbove", "dockBelow"),
-            listOf(
+            intArrayOf(
                 S.s.searchBar_off,
                 S.s.searchBar_top,
                 S.s.searchBar_bottom,
@@ -465,7 +476,7 @@ val LOOKS =
             S.s.set_searchStyle,
             "pill",
             listOf("rect", "rounded", "pill"),
-            listOf(S.s.searchStyle_rect, S.s.searchStyle_rounded, S.s.searchStyle_pill),
+            intArrayOf(S.s.searchStyle_rect, S.s.searchStyle_rounded, S.s.searchStyle_pill),
         ),
         // As Nova's search bar logo and its action slots (T1-10).
         Choice(HOME, "searchIcons", S.s.set_searchIcons, "search:voice", SEARCH_ICON_VALUES),
@@ -478,28 +489,18 @@ val LOOKS =
             S.s.set_glanceStyle,
             "style",
             listOf("style", "clock", "date"),
-            listOf(S.s.glanceStyle_theme, S.s.glanceStyle_clock, S.s.glanceStyle_date),
+            intArrayOf(S.s.glanceStyle_theme, S.s.glanceStyle_clock, S.s.glanceStyle_date),
         ),
         onOff(HOME, "lockLayout", S.s.set_lockLayout, false),
         onOff(HOME, "widgetOverlap", S.s.set_widgetOverlap, false),
         // 0: the widget keeps its own corners.
-        Choice(
-            HOME,
-            "widgetRadius",
-            S.s.set_widgetRadius,
-            "0",
-            range(0, 32, 4),
-            shown = range(0, 32, 4).map { "$it dp" },
-        ),
+        range(0, 32, 4).let { r ->
+            Choice(HOME, "widgetRadius", S.s.set_widgetRadius, "0", r, shown = r.map { "$it dp" })
+        },
         // Android's own padding around each widget, scaled as Lawnchair does: 0% for edge to edge (#121).
-        Choice(
-            HOME,
-            "widgetPadding",
-            S.s.set_widgetPadding,
-            "100",
-            range(0, 200, 25),
-            shown = range(0, 200, 25).map { "$it%" },
-        ),
+        range(0, 200, 25).let { r ->
+            Choice(HOME, "widgetPadding", S.s.set_widgetPadding, "100", r, shown = r.map { "$it%" })
+        },
         onOff(HOME, "autoAdd", S.s.set_autoAdd, false),
         // As Nova: on every page, or only the default one (where a clock widget usually sits).
         Choice(
@@ -508,7 +509,7 @@ val LOOKS =
             S.s.set_hideClock,
             "off",
             listOf("off", "page", "on"),
-            listOf(S.s.off, S.s.action_defaultpage, S.s.hideClock_on),
+            intArrayOf(S.s.off, S.s.action_defaultpage, S.s.hideClock_on),
             info = S.s.set_hideClock_info,
         ),
         // "solid": painted in the theme's background instead of showing the wallpaper, the navigation bar too.
@@ -520,7 +521,7 @@ val LOOKS =
             S.s.set_statusBar,
             "show",
             listOf("show", "shadow", "solid", "hide"),
-            listOf(
+            intArrayOf(
                 S.s.statusBar_show,
                 S.s.statusBar_shadow,
                 S.s.statusBar_solid,
@@ -534,7 +535,7 @@ val LOOKS =
             S.s.set_darkStatusIcons,
             "auto",
             listOf("auto", "off", "on"),
-            listOf(S.s.darkStatusIcons_auto, S.s.darkStatusIcons_off, S.s.darkStatusIcons_on),
+            intArrayOf(S.s.darkStatusIcons_auto, S.s.darkStatusIcons_off, S.s.darkStatusIcons_on),
         ),
         // Portrait by default: landscape is opt-in (a phone grid held sideways is cramped).
         Choice(
@@ -543,7 +544,7 @@ val LOOKS =
             S.s.set_orientation,
             "portrait",
             listOf("portrait", "auto", "landscape"),
-            listOf(S.s.orientation_portrait, S.s.orientation_auto, S.s.orientation_landscape),
+            intArrayOf(S.s.orientation_portrait, S.s.orientation_auto, S.s.orientation_landscape),
         ),
         onOff(DOCK_GROUP, "dock", S.s.group_dock, true),
         Choice(DOCK_GROUP, "dockCols", S.s.set_dockCols, "5", range(2, 9)),
@@ -557,7 +558,7 @@ val LOOKS =
                 S.s.set_labels,
                 "off",
                 listOf("off", "on") + it,
-                listOf(S.s.off, S.s.labelSize_home) + it.map { 0 },
+                intArrayOf(S.s.off, S.s.labelSize_home) + IntArray(it.size),
                 shown = listOf("", "") + it.map { s -> "$s sp" },
             )
         },
@@ -575,7 +576,7 @@ val LOOKS =
             S.s.set_dockBg,
             "none",
             listOf("housing", "glass", "none", "rect", "rounded", "card"),
-            listOf(
+            intArrayOf(
                 S.s.dockBg_housing,
                 S.s.dockBg_glass,
                 S.s.dockBg_none,
@@ -598,7 +599,7 @@ val LOOKS =
             S.s.set_dockAfterLaunch,
             "stay",
             listOf("stay", "first", "close"),
-            listOf(S.s.dockAfterLaunch_stay, S.s.dockAfterLaunch_first, S.s.dockAfterLaunch_close),
+            intArrayOf(S.s.dockAfterLaunch_stay, S.s.dockAfterLaunch_first, S.s.dockAfterLaunch_close),
         ),
         Choice(
             DOCK_GROUP,
@@ -606,7 +607,7 @@ val LOOKS =
             S.s.set_dockLandscape,
             "auto",
             listOf("auto", "side", "bottom"),
-            listOf(S.s.dockLandscape_auto, S.s.dockLandscape_side, S.s.dockLandscape_bottom),
+            intArrayOf(S.s.dockLandscape_auto, S.s.dockLandscape_side, S.s.dockLandscape_bottom),
         ),
         Choice(
             DRAWER,
@@ -614,7 +615,7 @@ val LOOKS =
             S.s.set_drawerStyle,
             "grid",
             listOf("housing", "glass", "grid", "list", "pages"),
-            listOf(
+            intArrayOf(
                 S.s.drawerStyle_housing,
                 S.s.drawerStyle_glass,
                 S.s.drawerStyle_grid,
@@ -629,7 +630,7 @@ val LOOKS =
             S.s.set_searchBar,
             "style",
             listOf("style", "off", "top", "bottom"),
-            listOf(
+            intArrayOf(
                 S.s.drawerSearch_style,
                 S.s.searchBar_off,
                 S.s.searchBar_top,
@@ -651,7 +652,7 @@ val LOOKS =
             S.s.set_drawerTheme,
             "auto",
             listOf("auto", "dark", "light"),
-            listOf(S.s.drawerTheme_auto, S.s.drawerTheme_dark, S.s.drawerTheme_light),
+            intArrayOf(S.s.drawerTheme_auto, S.s.drawerTheme_dark, S.s.drawerTheme_light),
         ),
         percent(DRAWER, "drawerAlpha", S.s.set_drawerAlpha, "100"),
         // As Nova's drawer animation (T1-16): how the drawer comes in when it opens.
@@ -661,7 +662,7 @@ val LOOKS =
             S.s.set_drawerAnim,
             "slide",
             listOf("slide", "zoom", "fade"),
-            listOf(S.s.drawerAnim_slide, S.s.drawerAnim_zoom, S.s.drawerAnim_fade),
+            intArrayOf(S.s.drawerAnim_slide, S.s.drawerAnim_zoom, S.s.drawerAnim_fade),
         ),
         Choice(DRAWER, "drawerSort", S.s.set_drawerSort, "az", SORTS, SORT_NAMES),
         Choice(
@@ -670,7 +671,7 @@ val LOOKS =
             S.s.set_fillFromBottom,
             "off",
             listOf("off", "controls", "on"),
-            listOf(S.s.fillFromBottom_off, S.s.fillFromBottom_controls, S.s.fillFromBottom_on),
+            intArrayOf(S.s.fillFromBottom_off, S.s.fillFromBottom_controls, S.s.fillFromBottom_on),
             info = S.s.set_fillFromBottom_info,
         ),
         // "shortcuts" adds the shortcuts used most under the apps, as Nova's suggested shortcuts (T1-07).
@@ -680,7 +681,7 @@ val LOOKS =
             S.s.set_frequent,
             "on",
             listOf("off", "on", "shortcuts"),
-            listOf(S.s.off, S.s.frequent_apps, S.s.frequent_shortcuts),
+            intArrayOf(S.s.off, S.s.frequent_apps, S.s.frequent_shortcuts),
         ),
         onOff(DRAWER, "showKeyboard", S.s.set_showKeyboard, false),
         onOff(DRAWER, "pullToSearch", S.s.set_pullToSearch, false, S.s.set_pullToSearch_info),
@@ -697,7 +698,7 @@ val LOOKS =
             "wrap",
             // "underline": Nova's Classic tabs; "off": no bar, tabs change by swiping (Nova's tab bar None).
             listOf("scroll", "wrap", "equal", "underline", "off"),
-            listOf(
+            intArrayOf(
                 S.s.tab_bar_scroll,
                 S.s.tab_bar_wrap,
                 S.s.tab_bar_equal,
@@ -724,7 +725,7 @@ val LOOKS =
             S.s.set_folderIconColor,
             "window",
             listOf("window") + COLOR_VALUES,
-            listOf(S.s.folderIconColor_window) + COLOR_NAMES,
+            intArrayOf(S.s.folderIconColor_window) + COLOR_NAMES,
         ),
         color(FOLDERS, "folderColor", S.s.set_folderColor, "system", themed = true),
         // The open folder's window, as the drawer's Background opacity.
@@ -735,24 +736,19 @@ val LOOKS =
             S.s.set_folderClip,
             "off",
             listOf("off", "on", "overhang"),
-            listOf(S.s.folderClip_off, S.s.folderClip_on, S.s.folderClip_overhang),
+            intArrayOf(S.s.folderClip_off, S.s.folderClip_on, S.s.folderClip_overhang),
         ),
         onOff(FOLDERS, "folderFirstBig", S.s.set_folderFirstBig, false),
-        Choice(
-            FOLDERS,
-            "folderRadius",
-            S.s.set_folderRadius,
-            "28",
-            range(0, 48, 4),
-            shown = range(0, 48, 4).map { "$it dp" },
-        ),
+        range(0, 48, 4).let { r ->
+            Choice(FOLDERS, "folderRadius", S.s.set_folderRadius, "28", r, shown = r.map { "$it dp" })
+        },
         Choice(
             FOLDERS,
             "folderWindow",
             S.s.set_folderWindow,
             "popup",
             listOf("popup", "bottom", "fullscreen"),
-            listOf(S.s.folderWindow_popup, S.s.folderWindow_bottom, S.s.folderWindow_fullscreen),
+            intArrayOf(S.s.folderWindow_popup, S.s.folderWindow_bottom, S.s.folderWindow_fullscreen),
         ),
         Choice(
             FOLDERS,
@@ -760,7 +756,7 @@ val LOOKS =
             S.s.set_folderScroll,
             "vertical",
             listOf("vertical", "horizontal"),
-            listOf(S.s.folderScroll_vertical, S.s.folderScroll_horizontal),
+            intArrayOf(S.s.folderScroll_vertical, S.s.folderScroll_horizontal),
         ),
         sizes(FOLDERS, "folderIconSize", S.s.set_folderIconSize, "home", home = true),
         onOff(FOLDERS, "folderSwipe", S.s.set_folderSwipe, false, S.s.set_folderSwipe_info),
@@ -770,7 +766,7 @@ val LOOKS =
             S.s.set_folderNames,
             "bottom",
             listOf("off", "top", "bottom"),
-            listOf(S.s.none, S.s.padding_top, S.s.padding_bottom),
+            intArrayOf(S.s.none, S.s.padding_top, S.s.padding_bottom),
         ),
         labelSize(FOLDERS, "folderLabelSize", off = true),
         Choice(
@@ -778,26 +774,8 @@ val LOOKS =
             "folderLabelFont",
             S.s.set_labelFont,
             "home",
-            listOf(
-                "home",
-                "system",
-                "sans-serif",
-                "sans-serif-medium",
-                "sans-serif-light",
-                "sans-serif-condensed",
-                "serif",
-                "monospace",
-            ),
-            listOf(
-                S.s.labelSize_home,
-                S.s.labelFont_system,
-                S.s.labelFont_sans_serif,
-                S.s.labelFont_sans_serif_medium,
-                S.s.labelFont_sans_serif_light,
-                S.s.labelFont_sans_serif_condensed,
-                S.s.labelFont_serif,
-                S.s.labelFont_monospace,
-            ),
+            listOf("home") + FONT_VALUES,
+            intArrayOf(S.s.labelSize_home) + FONT_NAMES,
         ),
         color(FOLDERS, "folderLabelColor", S.s.set_labelColor, "system", themed = true),
         // Auto: sized to the contents (folderGrid); a number fixes the columns, or how many rows show before it
@@ -808,7 +786,7 @@ val LOOKS =
             S.s.set_drawerCols,
             "auto",
             listOf("auto") + range(2, 6),
-            listOf(S.s.folderGrid_auto),
+            intArrayOf(S.s.folderGrid_auto),
             shown = listOf("") + range(2, 6),
         ),
         Choice(
@@ -817,7 +795,7 @@ val LOOKS =
             S.s.set_drawerRows,
             "auto",
             listOf("auto") + range(1, 6),
-            listOf(S.s.folderGrid_auto),
+            intArrayOf(S.s.folderGrid_auto),
             shown = listOf("") + range(1, 6),
         ),
         Choice(LOOK, "shape", S.s.set_shape, "system", SHAPES, SHAPE_NAMES),
@@ -827,7 +805,7 @@ val LOOKS =
             S.s.set_reshape,
             "unthemed",
             listOf("off", "unthemed", "always"),
-            listOf(S.s.reshape_off, S.s.reshape_unthemed, S.s.reshape_always),
+            intArrayOf(S.s.reshape_off, S.s.reshape_unthemed, S.s.reshape_always),
         ),
         onOff(LOOK, "autogen", S.s.set_autogen, true),
         onOff(LOOK, "normalize", S.s.set_normalize, false),
@@ -850,7 +828,7 @@ val LOOKS =
             S.s.set_wiggle,
             "off",
             listOf("off", "held", "on"),
-            listOf(S.s.off, S.s.wiggle_held, S.s.wiggle_all),
+            intArrayOf(S.s.off, S.s.wiggle_held, S.s.wiggle_all),
         ),
         Choice(
             LOOK,
@@ -858,7 +836,7 @@ val LOOKS =
             S.s.set_launchAnim,
             "zoom",
             listOf("system", "zoom", "reveal", "circle", "fade", "slideUp", "slideLeft", "none"),
-            listOf(
+            intArrayOf(
                 S.s.launchAnim_system,
                 S.s.launchAnim_zoom,
                 S.s.launchAnim_reveal,
@@ -877,7 +855,7 @@ val LOOKS =
             listOf("appliance", "system", "wallpaper", "amoled") + COLOR_VALUES,
             // Android 12+ has system colours of its own, which may not follow the wallpaper; before, they are the
             // wallpaper's.
-            listOf(
+            intArrayOf(
                 S.s.accent_appliance,
                 if (android.os.Build.VERSION.SDK_INT >= 31) S.s.theme_system else S.s.color_system,
                 S.s.theme_wallpaper,
@@ -901,22 +879,22 @@ val LOOKS =
             S.s.set_popupStyle,
             "rounded",
             listOf("rounded", "separate", "square"),
-            listOf(S.s.popupStyle_rounded, S.s.popupStyle_separate, S.s.popupStyle_square),
+            intArrayOf(S.s.popupStyle_rounded, S.s.popupStyle_separate, S.s.popupStyle_square),
         ),
         // Any list of POPUP_ITEMS tokens (Choice.accepts): the one value here is the default.
         Choice(LOOK, "popupItems", S.s.set_popupItems, POPUP_ITEMS_DEFAULT, listOf(POPUP_ITEMS_DEFAULT)),
         onOff(LOOK, "dragZoom", S.s.set_dragZoom, false, S.s.set_dragZoom_info),
         onOff(LOOK, "undoBar", S.s.set_undoBar, true),
         Choice(LOOK, "nightMode", S.s.set_nightMode, "system", NIGHT_MODES, NIGHT_MODE_NAMES),
-        Choice(LOOK, "nightStart", S.s.set_nightStart, "20", range(0, 23), shown = range(0, 23).map { "$it:00" }),
-        Choice(LOOK, "nightEnd", S.s.set_nightEnd, "7", range(0, 23), shown = range(0, 23).map { "$it:00" }),
+        Choice(LOOK, "nightStart", S.s.set_nightStart, "20", NIGHT_HOURS, shown = NIGHT_HOUR_LABELS),
+        Choice(LOOK, "nightEnd", S.s.set_nightEnd, "7", NIGHT_HOURS, shown = NIGHT_HOUR_LABELS),
         Choice(
             BADGES,
             "badges",
             S.s.set_badges,
             "off",
             listOf("off", "dots", "numeric", "dynamic"),
-            listOf(S.s.badges_off, S.s.badges_dots, S.s.badges_numeric, S.s.badges_dynamic),
+            intArrayOf(S.s.badges_off, S.s.badges_dots, S.s.badges_numeric, S.s.badges_dynamic),
         ),
         Choice(
             BADGES,
@@ -924,7 +902,7 @@ val LOOKS =
             S.s.set_badgePos,
             "topRight",
             listOf("topLeft", "topRight", "bottomLeft", "bottomRight"),
-            listOf(
+            intArrayOf(
                 S.s.badgePos_topleft,
                 S.s.badgePos_topright,
                 S.s.badgePos_bottomleft,
@@ -937,7 +915,7 @@ val LOOKS =
             S.s.set_badgeShape,
             "circle",
             listOf("circle", "teardrop", "squircle", "rounded"),
-            listOf(S.s.shape_circle, S.s.shape_teardrop, S.s.shape_squircle, S.s.shape_rounded),
+            intArrayOf(S.s.shape_circle, S.s.shape_teardrop, S.s.shape_squircle, S.s.shape_rounded),
         ),
         Choice(
             BADGES,
@@ -945,7 +923,7 @@ val LOOKS =
             S.s.sheet_tab_size,
             "medium",
             listOf("small", "medium", "large"),
-            listOf(S.s.badgeSize_small, S.s.badgeSize_medium, S.s.badgeSize_large),
+            intArrayOf(S.s.badgeSize_small, S.s.badgeSize_medium, S.s.badgeSize_large),
         ),
         // "match": each badge in its own app icon's main colour.
         Choice(
@@ -954,7 +932,7 @@ val LOOKS =
             S.s.tab_color,
             "#E53935",
             listOf("match") + COLOR_VALUES,
-            listOf(S.s.badgeColor_icon) + COLOR_NAMES,
+            intArrayOf(S.s.badgeColor_icon) + COLOR_NAMES,
         ),
         onOff(NOW, "nowPage", S.s.group_now, true, S.s.set_nowPage_info),
         onOff(NOW, "nowClock", S.s.set_nowClock, true),
@@ -1233,9 +1211,7 @@ class Looks(context: Context) {
     fun colors(dark: Boolean) =
         (COLOR_ROLES + SURFACE_ROLES)
             .mapNotNull { (k, _) ->
-                raw(colorKey(k, dark))
-                    ?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() }
-                    ?.let { k to it }
+                dev.vulcanlauncher.ui.parseColorOrNull(raw(colorKey(k, dark)))?.let { k to it }
             }
             .toMap()
 
@@ -1255,10 +1231,7 @@ class Looks(context: Context) {
     /** A label size setting in sp; "home" (or a missing key) is the home screen's. */
     fun labelSize(key: String) = prefs.getString(key, null)?.toFloatOrNull() ?: int("labelSize").toFloat()
 
-    fun color(key: String) = runCatching {
-        android.graphics.Color.parseColor(str(key))
-    }
-        .getOrDefault(android.graphics.Color.WHITE)
+    fun color(key: String) = dev.vulcanlauncher.ui.parseColorOr(str(key), android.graphics.Color.WHITE)
 
     val cols
         get() = int("cols")

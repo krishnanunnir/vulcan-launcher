@@ -155,15 +155,14 @@ fun lawnchairAction(value: String, serial: (Long) -> Long?): String? {
 fun lawnchairNames(json: String?, serial: (Long) -> Long?): Map<String, String> {
     // fallback: names that aren't JSON stay behind
     val o = json?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return emptyMap()
-    return o.keys()
-        .asSequence()
-        .mapNotNull { k ->
-            o.optString(k)
-                .trim()
-                .takeIf { it.isNotEmpty() }
-                ?.let { name -> componentKey(k, serial)?.let { it to name } }
+    return LinkedHashMap<String, String>().apply {
+        val ks = o.keys()
+        while (ks.hasNext()) {
+            val k = ks.next()
+            val name = o.optString(k).trim()
+            if (name.isNotEmpty()) componentKey(k, serial)?.let { put(it, name) }
         }
-        .toMap()
+    }
 }
 
 /** Lawnchair's icon shapes where Vulcan's name differs; the rest are Vulcan's as they are. */

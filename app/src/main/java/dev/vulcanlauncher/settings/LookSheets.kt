@@ -1284,7 +1284,7 @@ private fun SettingsActivity.showIconShapeSheet() {
             rebuild()
         }
         val shapePage = compactShapeGrid { picked ->
-            if (picked == CUSTOM_TILE) showCustomShapeSheet(shape, ::pick) else pick(picked)
+            if (picked == CUSTOM_TILE) showCustomShapeSheet(shape) { pick(it) } else pick(picked)
         }
 
         // Tab 1: Reshape legacy icons + Normalize + Icon shadow + Android 7.1 icons
@@ -1371,10 +1371,13 @@ private fun SettingsActivity.showIconShapeSheet() {
 private fun SettingsActivity.customIconCount(): Int =
     withoutCustomIcons(home.items).second +
         synchronized(home.repo.customs) {
-            home.repo.customs.keys().asSequence().count {
-                val c = home.repo.customs.optJSONObject(it)
-                c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()
+            val ks = home.repo.customs.keys()
+            var count = 0
+            while (ks.hasNext()) {
+                val c = home.repo.customs.optJSONObject(ks.next())
+                if (c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()) count++
             }
+            count
         }
 
 /** Puts every icon picked in Edit back to the default, in one layout edit; names and other edits stay. */
@@ -1383,11 +1386,14 @@ private fun SettingsActivity.resetCustomIcons() {
     h.editLayout(redraw = false) { it.copy(items = withoutCustomIcons(it.items).first) }
     val pkgs =
         synchronized(h.repo.customs) {
-            val keys =
-                h.repo.customs.keys().asSequence().toList().filter {
-                    val c = h.repo.customs.optJSONObject(it)
-                    c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()
-                }
+            val keys = ArrayList<String>()
+            val ks = h.repo.customs.keys()
+            while (ks.hasNext()) {
+                val k = ks.next()
+                val c = h.repo.customs.optJSONObject(k)
+                if (c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty())
+                    keys += k
+            }
             keys.forEach { k ->
                 val c = h.repo.customs.getJSONObject(k)
                 c.remove("icon")

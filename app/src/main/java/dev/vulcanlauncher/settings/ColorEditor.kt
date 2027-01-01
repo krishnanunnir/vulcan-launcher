@@ -28,6 +28,7 @@ import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.lowContrast
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.palette
+import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.role
 import dev.vulcanlauncher.ui.rounded
@@ -312,7 +313,7 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
         slot.background = rounded(p.well, 15 * dp)
         slot.setImageDrawable(symbol("search", p.onSurfaceVariant, 16f))
     }
-    return wall to ::paint
+    return wall to { p -> paint(p) }
 }
 
 /**
@@ -430,9 +431,7 @@ fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (Str
     val dynamicDefault = themed || matchesWindow
     val allowAlpha = c.takesAlpha
     val auto = if (dynamicDefault) partTheme(c.key) else Color.parseColor(c.default)
-    val startColor =
-        if (initial == "system" || initial == "window") auto
-        else runCatching { Color.parseColor(initial) }.getOrDefault(auto)
+    val startColor = parseColorOr(initial, auto)
     val (sample, paint) = partSample(c.key)
     colorSheet(
         c.title,
@@ -1268,7 +1267,7 @@ fun VulcanActivity.pickTabColor(
     val auto = drawerTabFill()
     colorSheet(
         S.s.tab_color,
-        current?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: auto,
+        parseColorOr(current, auto),
         current == null,
         auto,
         S.s.color_from_theme,
@@ -1301,7 +1300,7 @@ fun VulcanActivity.pickWidgetColor(current: String, done: (String?) -> Unit) {
         else systemPalette.primary
     colorSheet(
         S.s.widget_color,
-        runCatching { Color.parseColor(current) }.getOrNull() ?: auto,
+        parseColorOr(current, auto),
         current.isEmpty(),
         auto,
         S.s.widget_color_phone,
@@ -1394,7 +1393,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
                 val wallpaper = palette(this@pickTheme, darkPanels, reset).signal
                 colorSheet(
                     S.s.theme_yours,
-                    mine?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: wallpaper,
+                    parseColorOr(mine, wallpaper),
                     false,
                     wallpaper,
                     S.s.theme_wallpaper,

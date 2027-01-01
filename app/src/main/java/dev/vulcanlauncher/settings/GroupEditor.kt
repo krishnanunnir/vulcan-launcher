@@ -2,7 +2,6 @@ package dev.vulcanlauncher.settings
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
@@ -97,6 +96,7 @@ import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
@@ -258,9 +258,7 @@ private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
         }
     val base = if (looks.str("folderColor") == "system") m3.surfaceHighest else looks.color("folderColor")
     val tint =
-        resolveFolderIconTint(looks.str("folderIconColor"), base, looks.int("folderAlpha")) {
-            runCatching { Color.parseColor(it) }.getOrNull()
-        }
+        resolveFolderIconTint(looks.str("folderIconColor"), base, looks.int("folderAlpha")) { parseColorOrNull(it) }
     return FolderIcon(
         icons,
         looks.str("folderPreview"),
@@ -454,7 +452,7 @@ fun VulcanActivity.chooseFavourites() {
             home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
         }
         val favCols = drawerGridCols(looks, resources.displayMetrics)
-        if (keep.size > 1) arrangeApps(getString(S.s.favourites), keep, columns = favCols, onSave = ::save)
+        if (keep.size > 1) arrangeApps(getString(S.s.favourites), keep, columns = favCols, onSave = { save(it) })
         else save(keep)
     }
 }
@@ -1012,7 +1010,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                         "private" -> null
                         else -> tabs.firstOrNull { it.name == firstKey }?.color
                     }
-                val own = ownHex?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+                val own = parseColorOrNull(ownHex)
                 val fill = own ?: drawerTabFill()
                 shownEntries.forEachIndexed { i, (_, n, iconName) ->
                     val on = i == 0
@@ -1462,7 +1460,8 @@ private fun SettingsActivity.newGroup(type: GroupType) {
             saveGroups(rest + Group(name, type, apps, keepInDrawer = keepInDrawer))
         }
     }
-    if (type == GroupType.FOLDER) askFolderName(::create) else askName(getString(S.s.new_tab)) { create(it, false) }
+    if (type == GroupType.FOLDER) askFolderName { name, keep -> create(name, keep) }
+    else askName(getString(S.s.new_tab)) { create(it, false) }
 }
 
 /**
@@ -1947,7 +1946,7 @@ fun VulcanActivity.editGroup(g: Group) {
             dot.background =
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: drawerTabFill())
+                    setColor(parseColorOrNull(color) ?: drawerTabFill())
                     setStroke(dp.toInt(), m3.outlineVariant)
                 }
         }
@@ -2109,7 +2108,7 @@ fun VulcanActivity.editAllTab() {
         dot.background =
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: drawerTabFill())
+                setColor(parseColorOrNull(color) ?: drawerTabFill())
                 setStroke(dp.toInt(), m3.outlineVariant)
             }
     }

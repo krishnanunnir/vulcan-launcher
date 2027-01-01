@@ -538,7 +538,7 @@ fun MainActivity.pickIcon(
         }
     }
     if (appComponent == null || packs.isEmpty()) {
-        pickList(getString(S.s.icon), rows, onPick = ::handlePick)
+        pickList(getString(S.s.icon), rows, onPick = { handlePick(it) })
         return
     }
     val hPad = (24 * dp).toInt()

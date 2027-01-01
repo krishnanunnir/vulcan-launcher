@@ -47,7 +47,7 @@ val ACTION_LIST =
         Action("homesettings", S.s.default_home, "home"),
     )
 val ACTIONS = ACTION_LIST.map { it.code }
-val ACTION_NAMES = ACTION_LIST.map { it.name }
+val ACTION_NAMES = IntArray(ACTION_LIST.size) { ACTION_LIST[it].name }
 val ACTION_SYMBOLS = ACTION_LIST.associate { it.code to it.symbol }
 
 /**
@@ -139,11 +139,13 @@ fun urlAction(code: String): String? {
     return if (host.isNotEmpty() && !host.startsWith('.') && !host.endsWith('.')) scheme + rest else null
 }
 
+private val URL_SCHEME_RE = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d+(?:[/?#]|$))")
+
 /** Normalizes user-typed website input into a valid `http://` or `https://` URL, prepending `https://` if needed. */
 fun normalizeUrlInput(raw: String): String? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty() || trimmed.any(Char::isWhitespace)) return null
-    val hasNonPortScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d+(?:[/?#]|$))").containsMatchIn(trimmed)
+    val hasNonPortScheme = URL_SCHEME_RE.containsMatchIn(trimmed)
     val withScheme = if (hasNonPortScheme) trimmed else "https://$trimmed"
     return urlAction("url:$withScheme")
 }
@@ -193,7 +195,7 @@ val GESTURE_KEYS =
 fun togglesDock(action: (String) -> String) = (GESTURE_KEYS + "homeButton").any { action(it) == "toggledock" }
 
 val GESTURE_NAMES =
-    listOf(
+    intArrayOf(
         S.s.gesture_swipeup,
         S.s.gesture_swipedown,
         S.s.gesture_swipeup2,
@@ -282,7 +284,7 @@ fun twoFingerGesture(
 
 val NIGHT_MODES = listOf("off", "on", "system", "schedule", "sun")
 val NIGHT_MODE_NAMES =
-    listOf(
+    intArrayOf(
         S.s.night_off,
         S.s.night_on,
         S.s.night_system,
@@ -319,7 +321,7 @@ fun isNightSun(hour: Double, sun: Pair<Double, Double>) =
 
 val SEARCH_ENGINES = listOf("browser", "google", "duckduckgo", "bing", "startpage", "ecosia", "brave")
 val SEARCH_ENGINE_NAMES =
-    listOf(
+    intArrayOf(
         S.s.engine_browser,
         S.s.engine_google,
         S.s.engine_duckduckgo,
@@ -359,7 +361,7 @@ fun isNight(mode: NightMode, minute: Int, start: Int, end: Int, systemNight: Boo
 /** [DrawerSort]'s keys, in the settings' order (a literal: tools/ui-test/gen_settings.py reads it). */
 val SORTS = listOf("az", "za", "installed", "used", "manual")
 val SORT_NAMES =
-    listOf(
+    intArrayOf(
         S.s.sort_az,
         S.s.sort_za,
         S.s.sort_installed,
