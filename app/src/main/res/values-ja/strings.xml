@@ -2,8 +2,6 @@
 <!-- Japanese translation. Same names as values/strings.xml. -->
 <resources>
     <string name="action_service_description">ジェスチャーで画面のロック、最近使ったアプリ、クイック設定、電源メニューを開けるようにします。画面の内容は読み取りません。</string>
-    <string name="set_cols">列数</string>
-    <string name="set_rows">行数</string>
     <string name="set_pages">ページ数</string>
     <string name="set_defaultPage">デフォルトのページ</string>
     <string name="set_subgrid">サブグリッド配置</string>
@@ -32,7 +30,6 @@
     <string name="indicator_plain">シンプルなドット</string>
     <string name="indicator_signal">シグナルドット</string>
     <string name="indicator_none">なし</string>
-    <string name="indicator_dots">ドット</string>
     <string name="indicator_line">ライン</string>
     <string name="set_indicatorAlign">配置</string>
     <string name="indicatorAlign_center">中央</string>
@@ -50,7 +47,6 @@
     <string name="set_searchIcons">検索バーのアイコン</string>
     <string name="search_logo">ロゴ</string>
     <string name="search_logo_search">虫眼鏡</string>
-    <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">ボタン</string>
     <string name="search_buttons_info">最大2つ、末尾に、タップした順に表示</string>
     <string name="search_tab_place">位置と形</string>
@@ -78,7 +74,6 @@
     <string name="set_hideClock_info">ホーム画面で。パソコンから一度だけ権限を与える必要があります</string>
     <string name="set_statusBar">通知バー</string>
     <string name="statusBar_show">表示</string>
-    <string name="statusBar_hide">非表示</string>
     <string name="statusBar_solid">塗りつぶし</string>
     <string name="statusBar_shadow">影</string>
     <string name="set_darkStatusIcons">ステータスバーアイコン</string>
@@ -91,11 +86,8 @@
     <string name="orientation_auto">自動</string>
     <string name="orientation_landscape">横向き</string>
     <string name="orientation_auto_info">Androidの自動回転がオンのとき、端末の向きに合わせて回転</string>
-    <string name="set_dock">ドック</string>
     <string name="set_dockCols">ドックのアイコン数</string>
     <string name="set_dockPages">ドックのページ数</string>
-    <string name="set_dockIconSize">アイコンサイズ</string>
-    <string name="set_dockLabels">ラベル</string>
     <string name="set_dockBg">背景</string>
     <string name="dockBg_housing">ハウジング</string>
     <string name="dockBg_glass">ガラス</string>
@@ -104,7 +96,6 @@
     <string name="dockBg_rounded">角丸</string>
     <string name="dockBg_card">カード</string>
     <string name="set_dockColor">背景色</string>
-    <string name="set_dockAlpha">背景の不透明度</string>
     <string name="set_dockBehindNav">ナビゲーションバーの背面にも描画</string>
     <string name="set_swipeIndicator">ドックの上のスワイプ矢印</string>
     <string name="set_dockShadow">背景の影</string>
@@ -131,8 +122,6 @@
     <string name="drawerAnim_fade">フェード</string>
     <string name="set_drawerInfinite">無限スクロール</string>
     <string name="set_drawerInfinite_info">最後のタブやページから最初へ戻る</string>
-    <string name="set_drawerIconSize">アイコンサイズ</string>
-    <string name="set_drawerLabels">ラベル</string>
     <string name="set_drawerTheme">パネルテーマ（ドロワー、メニュー、設定）</string>
     <string name="drawerTheme_auto">ナイトモードに追従</string>
     <string name="drawerTheme_dark">ダーク</string>
@@ -156,7 +145,6 @@
     <string name="set_webSearch_info">ブラウザ、マップ、動画、ストアアプリを開きます</string>
     <string name="set_searchEngine">ウェブ検索先</string>
     <string name="set_contactSearch">連絡先を検索</string>
-    <string name="set_contactSearch_info">連絡先の権限を求めます</string>
     <string name="set_searchShortcuts">アプリショートカット</string>
     <string name="set_searchShortcuts_info">「新しいタブ」や「作成」など</string>
     <string name="set_searchSettings">Androidの設定</string>
@@ -180,8 +168,6 @@
     <string name="set_folderSwipe">スワイプで開く</string>
     <string name="set_folderSwipe_info">タップで最初の項目を起動</string>
     <string name="set_folderNames">フォルダ名を表示</string>
-    <string name="set_folderCols">列数</string>
-    <string name="set_folderRows">行数</string>
     <string name="folderGrid_auto">自動</string>
     <string name="set_shape">アイコンの形</string>
     <string name="set_reshape">旧アイコンの形を変更</string>
@@ -242,12 +228,9 @@
     <string name="badgePos_topright">右上</string>
     <string name="badgePos_bottomleft">左下</string>
     <string name="badgePos_bottomright">右下</string>
-    <string name="set_badgeSize">サイズ</string>
     <string name="badgeSize_small">小</string>
     <string name="badgeSize_medium">中</string>
     <string name="badgeSize_large">大</string>
-    <string name="set_badgeColor">色</string>
-    <string name="set_nowPage">Nowページ</string>
     <string name="set_nowPage_info">オフ：Nowページのアクションは何も実行しません</string>
     <string name="set_nowClock">日付と時刻</string>
     <string name="set_nowMedia">メディアコントロール</string>
@@ -278,7 +261,6 @@
     <string name="effect_cube">キューブ</string>
     <string name="effect_flip">フリップ</string>
     <string name="effect_flipvertical">縦フリップ</string>
-    <string name="effect_glass">ガラス</string>
     <string name="effect_accordion">アコーディオン</string>
     <string name="effect_cardstack">カードスタック</string>
     <string name="effect_inout">イン・アウト</string>
@@ -322,7 +304,6 @@
     <string name="night_system">システムに従う</string>
     <string name="night_schedule">スケジュール</string>
     <string name="night_sun">日没から日の出まで（位置情報）</string>
-    <string name="preview_grid">グリッド</string>
     <string name="preview_grid3">グリッド 3×3</string>
     <string name="preview_stack">スタック</string>
     <string name="preview_line">ライン</string>
@@ -367,7 +348,6 @@
     <string name="percent">%1$d%%</string>
     <string name="action_none">なし</string>
     <string name="action_drawer">アプリ一覧</string>
-    <string name="action_now">Nowページ</string>
     <string name="action_notifications">通知を展開</string>
     <string name="action_quicksettings">クイック設定を展開</string>
     <string name="action_togglebar">通知バーを切り替え</string>
@@ -417,7 +397,6 @@
     <string name="group_drawer">アプリ一覧</string>
     <string name="group_folders">フォルダ</string>
     <string name="group_look">見た目と操作感</string>
-    <string name="group_night">ナイトモード</string>
     <string name="group_badges">通知バッジ</string>
     <string name="group_gestures">ジェスチャーと入力</string>
     <string name="group_now">Nowページ</string>
@@ -439,24 +418,12 @@
     <string name="cat_now">Nowページのカード</string>
     <string name="group_search">検索</string>
     <string name="cat_search">Web、連絡先、ショートカット、クイック回答</string>
-    <string name="panel_style">スタイル</string>
     <string name="sec_layout">レイアウト</string>
-    <string name="sec_labels">ラベル</string>
-    <string name="sec_search">検索</string>
-    <string name="sec_scroll">スクロール</string>
-    <string name="sec_widgets">ウィジェットと時計</string>
     <string name="sec_status">ステータスバー</string>
-    <string name="sec_new_apps">新しいアプリ</string>
     <string name="sec_advanced">詳細設定</string>
-    <string name="sec_background">背景</string>
-    <string name="sec_colors">色</string>
-    <string name="sec_apps">アプリ</string>
     <string name="sec_folder_icon">フォルダアイコン</string>
     <string name="sec_window">フォルダウィンドウ</string>
-    <string name="sec_search_bar">検索バー</string>
-    <string name="sec_results">結果</string>
     <string name="sec_icons">アイコン</string>
-    <string name="sec_animation">アニメーション</string>
     <string name="sec_popups">メニューとポップアップ</string>
     <string name="sec_buttons">ボタンアクション</string>
     <string name="sec_gestures">ジェスチャー</string>
@@ -554,11 +521,9 @@
     <string name="tab_icon_apps">アプリ</string>
     <string name="tab_icon_star">スター</string>
     <string name="tab_icon_home">ホーム</string>
-    <string name="tab_icon_briefcase">仕事</string>
     <string name="tab_icon_folder">フォルダ</string>
     <string name="tab_icon_globe">グローブ</string>
     <string name="tab_icon_music">ミュージック</string>
-    <string name="tab_icon_camera">カメラ</string>
     <string name="tab_icon_chat">チャット</string>
     <string name="tab_icon_phone">電話</string>
     <string name="tab_icon_mail">メール</string>
@@ -569,7 +534,6 @@
     <string name="tab_icon_palette">アート</string>
     <string name="tab_icon_book">本</string>
     <string name="tab_icon_tool">ツール</string>
-    <string name="tab_icon_settings">設定</string>
     <string name="tab_icon_lock">プライベート</string>
     <string name="choose_apps">アプリを選択</string>
     <string name="convert_to_tab">タブに変換</string>
@@ -609,7 +573,6 @@
     <string name="resize">サイズ変更</string>
     <string name="unstack">重なりを解除</string>
     <string name="widgets">ウィジェット</string>
-    <string name="shortcuts">ショートカット</string>
     <string name="wallpaper">壁紙</string>
     <string name="pages">ページ</string>
     <string name="unlock">ロック解除</string>
@@ -632,7 +595,6 @@
     <string name="added_to_drawer">アプリドロワーに追加しました</string>
     <string name="move_to_drawer">アプリドロワーへ移動</string>
     <string name="moved_to_drawer">アプリドロワーへ移動しました</string>
-    <string name="add_apps">アプリ</string>
     <plurals name="apps_added">
         <item quantity="one">%d個のアプリを追加しました</item>
         <item quantity="other">%d個のアプリを追加しました</item>
@@ -693,7 +655,6 @@
     <string name="charging">充電中 · %1$d%%</string>
     <string name="charged">充電完了</string>
     <string name="search">検索</string>
-    <string name="voice_search">音声検索</string>
     <string name="pages_hint">タップで開く · ⌂をタップでホームにする · 長押ししてドラッグで移動または削除</string>
     <string name="page_set_default">デフォルトのページに設定</string>
     <string name="page_remove">ページを削除</string>
@@ -742,15 +703,7 @@
     <string name="search_timer">タイマー %1$s</string>
     <string name="search_alarm">アラーム %1$s</string>
     <string name="search_call">%1$sに電話</string>
-    <string name="search_message">%1$sにメッセージ</string>
-    <string name="search_open">%1$sを開く</string>
     <string name="search_tab">%1$sタブ</string>
-    <string name="search_vulcan_setting">%1$s（設定）</string>
-    <string name="search_event">%1$s、%2$s</string>
-    <string name="search_store">%1$sで「%2$s」を検索</string>
-    <string name="search_store_any">アプリストア</string>
-    <string name="search_maps_any">マップアプリ</string>
-    <string name="search_video_any">動画アプリ</string>
     <string name="copied">コピーしました</string>
     <string name="no_clock_app">対応する時計アプリがありません</string>
     <string name="page_wifi">Wi-Fi設定</string>
@@ -772,7 +725,6 @@
     <string name="page_about">端末情報</string>
     <string name="hidden_hide">非表示アプリを表示しない</string>
     <string name="hidden_show">非表示アプリを表示</string>
-    <string name="launcher_settings">ランチャー設定</string>
     <string name="letter_index">文字インデックス</string>
     <string name="a11y_menu">メニュー</string>
     <plurals name="a11y_notifications">
@@ -815,7 +767,6 @@
         <item quantity="other">色を%1$d件変更しました</item>
     </plurals>
     <string name="role_accent">アクセント</string>
-    <string name="role_surface">背景</string>
     <string name="role_text">テキスト</string>
     <string name="role_text2">補助テキスト</string>
     <string name="role_raised">カードとメニュー</string>
@@ -834,7 +785,6 @@
     <string name="hsv_brightness">明度</string>
     <string name="step_less">%1$sを減らす</string>
     <string name="step_more">%1$sを増やす</string>
-    <string name="reset_colors">すべての色をリセット</string>
     <string name="low_contrast">読みにくい</string>
     <string name="low_contrast_info">この色では、一部のテキストのコントラスト比が%1$s:1となり、読みやすくするために必要な%2$s:1を下回ります。</string>
     <string name="save_anyway">それでも保存</string>
@@ -857,7 +807,6 @@
     <string name="set_indicatorColor">インジケーターの色</string>
     <string name="indicatorColor_labels">ラベルと同じ</string>
     <string name="night_surface_hint">夜間もドロワーやNowページを明るく保つには、カスタムカラーで夜の色を設定してください。</string>
-    <string name="set_drawerSearch">検索バー</string>
     <string name="drawerSearch_style">ドロワーのスタイルに従う</string>
     <string name="labelSize_home">ホーム画面と同じ</string>
     <string name="size_own">カスタムサイズ</string>
@@ -868,7 +817,6 @@
     <string name="action_first_in_folder">フォルダ内の最初の項目</string>
     <string name="widget_padding">余白</string>
     <string name="widget_pad_same">他のウィジェットと同じ（%1$s）</string>
-    <string name="menu_color">色</string>
     <string name="widget_color">ウィジェットの色</string>
     <string name="widget_color_phone">スマートフォンの色</string>
     <string name="widget_color_sample">Androidの色を使うウィジェットに適用されます</string>
@@ -914,7 +862,6 @@
     </plurals>
     <string name="backup_folder_none">フォルダなし</string>
     <string name="backup_folder_stage_tap">タップして選択</string>
-    <string name="backup_folder_stage_pending">準備完了</string>
     <string name="backup_folder_stage_err">書き込めませんでした</string>
     <string name="backup_folder_stage_note">暗号化されていないJSON · 同期アプリ用</string>
     <string name="backup_status_synced">同期済み</string>
@@ -982,13 +929,11 @@
     <string name="backup_style_review_btn">変更を確認</string>
     <string name="backup_style_review_info">適用前にプレビュー</string>
     <string name="share_style_link">URLとして共有</string>
-    <string name="share_style_message">このリンクには、デフォルトから変更した対応設定が含まれます。アプリ、ウィジェット、ホーム画面の項目は含まれません。</string>
     <string name="share_style_copy">リンクをコピー</string>
     <string name="share_style_send">共有</string>
     <string name="apply_style_link">URLからインポート</string>
     <string name="apply_style_hint">スタイルリンクを貼り付け</string>
     <string name="apply_style_paste">貼り付け</string>
-    <string name="apply_style_review">確認</string>
     <string name="apply_style_invalid">有効なVulcan Designerのスタイルリンクを貼り付けてください。</string>
     <string name="apply_style_empty_clipboard">クリップボードにリンクがありません。</string>
     <string name="apply_style_no_changes">このリンクで変更される設定はありません</string>
@@ -1038,18 +983,15 @@
     <string name="welcome_restore">Vulcanのバックアップを復元</string>
     <string name="welcome_fresh">最初から始める</string>
     <string name="quick_start">クイックスタート</string>
-    <string name="quick_start_info">色、ライト／ダーク、ドロワーをもう一度選ぶ</string>
     <string name="quick_start_title">自分好みにしましょう</string>
     <string name="quick_start_body">あとから設定でいつでも変更できます。</string>
     <string name="quick_colors">色</string>
-    <string name="quick_vulcan">Vulcan</string>
     <string name="quick_wallpaper">壁紙</string>
     <string name="quick_black">黒</string>
     <string name="quick_mode">ライト／ダーク</string>
     <string name="quick_light">ライト</string>
     <string name="quick_dark">ダーク</string>
     <string name="quick_system">端末に従う</string>
-    <string name="quick_grid">グリッド</string>
     <string name="quick_pages">ページ</string>
     <string name="widget_slot_add">タップして追加</string>
     <string name="widget_slot_missing">アプリが未インストール</string>
@@ -1082,9 +1024,7 @@
     <string name="review_stays_behind">引き継がれないもの</string>
     <string name="review_row_home">ホーム画面</string>
     <string name="review_where">%1$s、元の位置のまま</string>
-    <string name="review_row_dock">ドック</string>
     <string name="review_widgets_later">%1$d個、Androidで許可され次第</string>
-    <string name="review_row_grid">グリッド</string>
     <string name="review_row_drawer">アプリドロワー</string>
     <string name="review_only_in">%1$sでのみ動作します</string>
     <string name="review_not_installed">この端末にインストールされていません</string>
@@ -1223,12 +1163,10 @@
     </plurals>
     <string name="sample_app_camera">カメラ</string>
     <string name="sample_app_recorder">ボイスレコーダー</string>
-    <string name="sample_app_phone">電話</string>
     <string name="sample_app_chat">チャット</string>
     <string name="sample_app_web">Web</string>
     <string name="sample_app_maps">マップ</string>
     <string name="sample_app_music">音楽</string>
-    <string name="sample_app_clock">時計</string>
     <string name="sample_clock_date">12月7日（月）</string>
     <string name="sheet_drawer_style">ドロワーのスタイルと不透明度</string>
     <string name="sheet_drawer_search">ドロワー検索</string>
@@ -1237,8 +1175,6 @@
     <string name="drawer_arrange_manual_hint">アプリをドラッグして好きな順序に並べ替え</string>
     <string name="drawer_label_same_as_home">ホームと同じ</string>
     <string name="same_as_home_dp">ホームと同じ · %1$d dp</string>
-    <string name="drawer_search_off_unused">検索バーがオフの間は使用されません</string>
-    <string name="pages_default_summary">%2$d ページ中 %1$d ページ</string>
     <string name="set_wallpaperScroll_info">ホームページ間をスワイプするときに幅の広い壁紙をパンする</string>
     <string name="set_rememberPosition_info">最後に開いたタブとスクロール位置でドロワーを開く</string>
     <string name="set_closeAfterLaunch_info">アプリを開いたらホーム画面に戻る</string>
@@ -1250,7 +1186,6 @@
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">外観</string>
     <string name="sec_folder_interaction">操作</string>
-    <string name="sheet_tab_background">背景</string>
     <string name="folder_sample_name">仕事</string>
     <string name="folderbg_icon_short">アイコンの形</string>
     <string name="folder_clipped_short">クリップ</string>
@@ -1283,7 +1218,6 @@
         <item quantity="one">%1$d 行を超えたらスクロール</item>
         <item quantity="other">%1$d 行を超えたらスクロール</item>
     </plurals>
-    <string name="sheet_folder_labels">ラベル</string>
     <string name="folder_sample_notes">メモ</string>
     <string name="badges_numeric_short">数字</string>
     <string name="badges_dynamic_short">動的</string>
@@ -1330,7 +1264,6 @@
     <string name="reshape_unthemed_short">テーマなし</string>
     <string name="shape_summary_reshape">%1$sの形を変更</string>
     <string name="shape_summary_normalized">正規化</string>
-    <string name="shape_summary_shadow">影</string>
     <string name="shape_summary_legacy">7.1 アイコン</string>
     <string name="night_day_label">昼</string>
     <string name="night_dark_label">夜</string>
@@ -1373,9 +1306,7 @@
     <string name="action_picker_clear">クリア</string>
     <string name="action_picker_none_assigned">アクション未割り当て</string>
     <string name="action_picker_assigned">割り当て済み: %1$s</string>
-    <string name="action_tab_launcher">ランチャー</string>
     <string name="action_tab_system">システム</string>
-    <string name="action_tab_apps">アプリ</string>
     <string name="action_open_app_info">インストール済みの任意のアプリを起動</string>
     <string name="action_shortcut_info">直接発信、新しいタブ、作成など</string>
     <string name="action_jump_page_info">特定のホームページへ直接切り替え</string>
@@ -1468,19 +1399,14 @@
     <string name="search_clear">検索をクリア</string>
     <string name="search_filter">結果を絞り込む</string>
     <string name="search_scope_all">すべての結果</string>
-    <string name="search_scope_apps">アプリ</string>
     <string name="search_scope_contacts">連絡先</string>
-    <string name="search_scope_settings">設定</string>
     <string name="search_scope_calendar">カレンダー</string>
     <string name="search_scope_bookmarks">ブックマーク</string>
     <string name="search_scope_notes">メモ</string>
     <string name="search_scope_shortcuts">ショートカット</string>
     <string name="search_scope_clock">世界時計</string>
     <string name="search_cat_engine">検索エンジン</string>
-    <string name="search_cat_shortcuts">ショートカット</string>
-    <string name="search_cat_contacts">連絡先</string>
     <string name="search_cat_calendar">カレンダー</string>
-    <string name="search_cat_bookmarks">ブックマーク</string>
     <string name="search_cat_notes">メモ</string>
     <string name="search_cat_folders">フォルダとタブ</string>
     <string name="search_cat_settings">端末の設定</string>
@@ -1488,8 +1414,6 @@
     <string name="search_badge_calc">電卓</string>
     <string name="search_badge_convert">単位換算</string>
     <string name="search_badge_date">日付と時刻</string>
-    <string name="search_badge_clock">世界時計</string>
-    <string name="search_badge_color">色</string>
     <string name="search_badge_phone">電話番号</string>
     <string name="search_badge_link">ウェブリンク</string>
     <string name="search_badge_timer">タイマー</string>
@@ -1508,7 +1432,6 @@
     <string name="search_action_meet">Meet</string>
     <string name="search_action_open">開く</string>
     <string name="search_action_save_bookmark">ブックマークを保存</string>
-    <string name="search_action_save_note">メモを保存</string>
     <string name="search_action_start_timer">タイマーを開始</string>
     <string name="search_action_set_alarm">アラームを設定</string>
     <string name="search_open_browser">ブラウザで開く</string>
@@ -1548,12 +1471,10 @@
     <string name="sec_search_section_aliases">セクションとツールのエイリアス</string>
     <string name="sec_search_behavior">並び順と履歴</string>
     <string name="sec_search_nicknames">ニックネームとインスタントトリガー</string>
-    <string name="sec_search_bookmarks">ブックマーク</string>
     <string name="sec_search_notes">クイックメモ</string>
     <string name="search_add_engine">カスタム検索エンジンを追加</string>
     <string name="search_edit_engine">カスタム検索エンジンを編集</string>
     <string name="search_engine_name_hint">エンジン名（例: MDN、GitHub）</string>
-    <string name="search_engine_url_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="search_engine_aliases_hint">エイリアス（カンマ区切り、例: gh, code）</string>
     <string name="search_engine_browser">開くブラウザ</string>
     <string name="search_engine_browser_default">システムのデフォルト</string>
@@ -1613,19 +1534,15 @@
     <string name="page_usage_access">使用状況へのアクセス</string>
     <string name="page_overlay">他のアプリの上に重ねて表示</string>
     <string name="page_unknown_apps">提供元不明のアプリのインストール</string>
-    <string name="page_android_settings">Androidの設定</string>
     <string name="clipboard_label">クリップボード</string>
     <string name="clipboard_open_url">%1$sを開く</string>
     <string name="clipboard_call_number">%1$sに電話</string>
-    <string name="clipboard_action_save">保存</string>
-    <string name="clipboard_action_sms">SMS</string>
     <string name="clipboard_action_inspect">詳しく見る</string>
     <string name="clipboard_dismiss">クリップボードの候補を閉じる</string>
     <string name="clipboard_copied">%1$sをコピーしました</string>
     <string name="now_notes_bookmarks">メモとブックマーク</string>
     <string name="now_notes_hide">メモとブックマークを非表示</string>
     <string name="now_add_note">メモを追加</string>
-    <string name="search_cat_commands">コマンド</string>
     <string name="search_commands_page">コマンド</string>
     <string name="search_commands_page_info">検索からリンクやアプリの画面を開く</string>
     <string name="search_commands_info" formatted="false">コマンドはリンクやアプリの画面を開きます。検索にその単語を入力し、続けて探したいものを入力します（例: 「mail ann@example.com」）。リンク内の %s は入力した内容に置き換わります。</string>
@@ -1669,7 +1586,6 @@
     <string name="nightIconPack_same">昼と同じ</string>
     <string name="nightIconPack_short">夜間: %1$s</string>
     <string name="tab_icon_calendar">予定</string>
-    <string name="tab_icon_clock">時計</string>
     <string name="tab_icon_search">検索</string>
     <string name="tab_icon_mic">音声</string>
     <string name="tab_icon_person">連絡先</string>
@@ -1686,7 +1602,6 @@
     <string name="tab_icon_note">メモ</string>
     <string name="tab_icon_image">写真</string>
     <string name="tab_icon_sun">昼</string>
-    <string name="tab_icon_moon">夜</string>
     <string name="tab_icon_sparkle">AI</string>
     <string name="tab_icon_widgets">ウィジェット</string>
     <string name="tab_icon_layers">レイヤー</string>

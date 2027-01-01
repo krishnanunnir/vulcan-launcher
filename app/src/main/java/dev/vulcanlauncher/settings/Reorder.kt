@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.DecelerateInterpolator
 import android.widget.ScrollView
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.model.Group
@@ -145,14 +146,14 @@ class Reorder(
                             info.addAction(
                                 AccessibilityNodeInfo.AccessibilityAction(
                                     R.id.action_move_up,
-                                    a.getString(R.string.move_up),
+                                    a.getString(S.s.move_up),
                                 ),
                             )
                         if (i < rows.size - 1)
                             info.addAction(
                                 AccessibilityNodeInfo.AccessibilityAction(
                                     R.id.action_move_down,
-                                    a.getString(R.string.move_down),
+                                    a.getString(S.s.move_down),
                                 ),
                             )
                     }
@@ -269,7 +270,7 @@ class Reorder(
     /** A drag handle for [row]: touching it starts the drag at once. */
     @SuppressLint("ClickableViewAccessibility")
     fun handle(row: View): View =
-        a.iconButton("drag", a.getString(R.string.drag_to_reorder)) {}
+        a.iconButton("drag", a.getString(S.s.drag_to_reorder)) {}
             .apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the row carries Move up/down
                 setOnTouchListener { _, ev ->
@@ -963,10 +964,10 @@ class ReorderGrid(
                     info.collectionItemInfo = AccessibilityNodeInfo.CollectionItemInfo.obtain(row, 1, col, 1, false)
                     val actions =
                         listOf(
-                            Triple(GridDirection.UP, R.id.action_move_up, R.string.move_up),
-                            Triple(GridDirection.DOWN, R.id.action_move_down, R.string.move_down),
-                            Triple(GridDirection.LEFT, R.id.action_move_left, R.string.move_left),
-                            Triple(GridDirection.RIGHT, R.id.action_move_right, R.string.move_right),
+                            Triple(GridDirection.UP, R.id.action_move_up, S.s.move_up),
+                            Triple(GridDirection.DOWN, R.id.action_move_down, S.s.move_down),
+                            Triple(GridDirection.LEFT, R.id.action_move_left, S.s.move_left),
+                            Triple(GridDirection.RIGHT, R.id.action_move_right, S.s.move_right),
                         )
                     for ((dir, id, label) in actions) {
                         if (gridMoveTarget(i, childCount, c, dir, rtl) != null) {
@@ -993,8 +994,8 @@ class ReorderGrid(
                     val (newCol, newRow) = slotCoords(target, c)
                     movedView?.let { mv ->
                         val msg =
-                            if (c > 1) a.getString(R.string.moved_to_grid, newRow + 1, newCol + 1)
-                            else a.getString(R.string.moved_to_slot, target + 1)
+                            if (c > 1) a.getString(S.s.moved_to_grid, newRow + 1, newCol + 1)
+                            else a.getString(S.s.moved_to_slot, target + 1)
                         mv.post {
                             if (!mv.isAttachedToWindow) return@post
                             mv.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)

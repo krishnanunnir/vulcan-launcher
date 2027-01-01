@@ -7,8 +7,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Process
@@ -26,7 +24,7 @@ import dev.vulcanlauncher.FolderChild
 import dev.vulcanlauncher.GroupChild
 import dev.vulcanlauncher.HomeState
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.activityName
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.IconView
@@ -39,6 +37,7 @@ import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.Outcome
 import dev.vulcanlauncher.model.URI_ACTION
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.isDrawerShortcut
 import dev.vulcanlauncher.model.labelOrder
@@ -84,35 +83,12 @@ private fun putShortcutIconState(key: String, d: Drawable) {
 }
 
 /** A Drawable slot that starts blank and receives its icon from [menuIconLoader] without changing menu layout. */
-private class AsyncIconDrawable : Drawable() {
-    @Volatile private var inner: Drawable? = null
-
+private class AsyncIconDrawable : android.graphics.drawable.DrawableWrapper(null) {
     fun set(d: Drawable) {
-        inner = d
+        drawable = d
         d.setBounds(bounds)
         invalidateSelf()
     }
-
-    override fun draw(canvas: Canvas) {
-        inner?.let {
-            it.setBounds(bounds)
-            it.draw(canvas)
-        }
-    }
-
-    override fun getIntrinsicWidth() = inner?.intrinsicWidth ?: -1
-
-    override fun getIntrinsicHeight() = inner?.intrinsicHeight ?: -1
-
-    override fun setAlpha(alpha: Int) {
-        inner?.alpha = alpha
-    }
-
-    override fun setColorFilter(colorFilter: ColorFilter?) {
-        inner?.colorFilter = colorFilter
-    }
-
-    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 /** The long-press menu, the home overview and menu, and the actions a gesture or a menu row can run. */
@@ -238,21 +214,21 @@ class HomeMenus(private val a: MainActivity) {
         }
         when {
             app != null && (payload is App || payload is GroupChild) -> {
-                if (!a.locked) tile("add", a.getString(R.string.menu_add)) { a.addToHome(app) }
-                tile("edit", a.getString(R.string.edit), onLong = { a.pickAppIcon(app) }) { a.editApp(app) }
+                if (!a.locked) tile("add", a.getString(S.s.menu_add)) { a.addToHome(app) }
+                tile("edit", a.getString(S.s.edit), onLong = { a.pickAppIcon(app) }) { a.editApp(app) }
                 val hidden = app.key in a.repo.spaces.hidden
                 if (hidden || shown("hide"))
-                    tile(if (hidden) "show" else "hide", a.getString(if (hidden) R.string.unhide else R.string.hide)) {
+                    tile(if (hidden) "show" else "hide", a.getString(if (hidden) S.s.unhide else S.s.hide)) {
                         toggleHidden(app.key)
                     }
-                tile("tabs", a.getString(R.string.menu_group)) { a.addToGroup(app.key) }
-                if (payload is GroupChild) tile("close", a.getString(R.string.remove)) { a.removeFromGroup(payload) }
+                tile("tabs", a.getString(S.s.menu_group)) { a.addToGroup(app.key) }
+                if (payload is GroupChild) tile("close", a.getString(S.s.remove)) { a.removeFromGroup(payload) }
                 // From the frequent row: keep it out of it. Anywhere else, while it's kept out: the way back.
                 val kept = app.key in a.store.unsuggested()
                 if (kept || a.drawerOrNull?.suggests(app.key) == true)
                     tile(
                         if (kept) "star" else "close",
-                        a.getString(if (kept) R.string.suggest_again else R.string.dont_suggest),
+                        a.getString(if (kept) S.s.suggest_again else S.s.dont_suggest),
                     ) {
                         suggest(app, kept)
                     }
@@ -260,19 +236,18 @@ class HomeMenus(private val a: MainActivity) {
             item != null -> {
                 val locked = a.locked
                 if (!locked && !item.isBlock)
-                    tile("edit", a.getString(R.string.edit), onLong = { a.pickItemIcon(item) }) { a.editItem(item) }
+                    tile("edit", a.getString(S.s.edit), onLong = { a.pickItemIcon(item) }) { a.editItem(item) }
                 // A shortcut or link can leave home for the app drawer, where the drawer's own menu brings it back
                 // (#243).
                 if (!locked && isDrawerShortcut(item))
-                    tile("apps", a.getString(R.string.move_to_drawer)) { a.moveToDrawer(item) }
+                    tile("apps", a.getString(S.s.move_to_drawer)) { a.moveToDrawer(item) }
                 if (!locked && item.folder)
                     a.folderActions(item).forEach { (sym, title, click) -> tile(sym, title, click = click) }
-                if (!locked && item.isBlock)
-                    tile("resize", a.getString(R.string.resize)) { a.widgetFlow.resizeWidget(item) }
+                if (!locked && item.isBlock) tile("resize", a.getString(S.s.resize)) { a.widgetFlow.resizeWidget(item) }
                 // A widget's own settings change what it shows, not where it is, so a locked layout keeps them.
                 val widget = if (item.isWidget) a.awm.getAppWidgetInfo(a.widgetFlow.shownWidget(item)) else null
                 if (widget.isReconfigurable())
-                    tile("settings", a.getString(R.string.settings)) {
+                    tile("settings", a.getString(S.s.settings)) {
                         if (
                             !a.handOffs.launchWidgetSetup(
                                 a,
@@ -282,44 +257,43 @@ class HomeMenus(private val a: MainActivity) {
                                 profile = widget?.profile,
                             )
                         )
-                            a.toast(R.string.cant_open, widget!!.loadLabel(a.packageManager))
+                            a.toast(S.s.cant_open, widget!!.loadLabel(a.packageManager))
                     }
                 if (!locked && item.isWidget && item.children.isNotEmpty() && a.widgetFlow.shownWidget(item) != -1)
-                    tile("widgets", a.getString(R.string.unstack)) { a.widgetFlow.unstack(item) }
+                    tile("widgets", a.getString(S.s.unstack)) { a.widgetFlow.unstack(item) }
                 if (!locked && item.isWidget) {
-                    tile("padding", a.getString(R.string.widget_padding)) { a.padWidget(item) }
+                    tile("padding", a.getString(S.s.widget_padding)) { a.padWidget(item) }
                     // Below Android 12 there's no way to recolour another app's widget.
                     // shortcut: Android 17 refuses a launcher's widget colours ("no resources were overlaid"), so
                     // Color is left off there; open it to 37 once a recoloured widget changes on it.
-                    if (supportsWidgetColors()) tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
+                    if (supportsWidgetColors()) tile("palette", a.getString(S.s.tab_color)) { a.tintWidget(item) }
                 }
                 // Only where it shows: overlap on, and another item sharing its cells.
                 if (!locked && item.isBlock && a.looks.on("widgetOverlap"))
                     drawnUnder(a.items, item)?.let { under ->
-                        tile("layers", a.getString(if (under) R.string.bring_to_front else R.string.send_to_back)) {
+                        tile("layers", a.getString(if (under) S.s.bring_to_front else S.s.send_to_back)) {
                             a.restack(item, front = under)
                         }
                     }
                 if (!locked && item.isClock) {
                     val big = a.views[item]?.tag == true
-                    tile("clock", a.getString(if (big) R.string.glanceStyle_date else R.string.glanceStyle_clock)) {
+                    tile("clock", a.getString(if (big) S.s.glanceStyle_date else S.s.glanceStyle_clock)) {
                         a.looks["glanceStyle"] = if (big) "date" else "clock"
                         a.rebuild()
                     }
                 }
-                if (locked) tile("unlock", a.getString(R.string.unlock)) { a.layoutLock.ask() }
+                if (locked) tile("unlock", a.getString(S.s.unlock)) { a.layoutLock.ask() }
                 else
-                    tile("close", a.getString(R.string.remove)) {
+                    tile("close", a.getString(S.s.remove)) {
                         a.removeItem(item)
                         a.render()
                     }
             }
             payload is Group -> {
-                if (!a.locked)
-                    tile("add", a.getString(R.string.menu_add)) { a.drag.groupItem(payload)?.let(a::addItem) }
+                if (!a.locked) tile("add", a.getString(S.s.menu_add)) { a.drag.groupItem(payload)?.let(a::addItem) }
                 if (payload.type == GroupType.FOLDER && payload.apps.size > 1)
-                    tile("sort", a.getString(R.string.folder_sort)) { a.sortDrawerFolder(payload) }
-                tile("edit", a.getString(R.string.edit)) { a.editGroup(payload) }
+                    tile("sort", a.getString(S.s.folder_sort)) { a.sortDrawerFolder(payload) }
+                tile("edit", a.getString(S.s.edit)) { a.editGroup(payload) }
             }
             payload is FolderChild && !a.locked -> {
                 val child = payload.child
@@ -337,18 +311,18 @@ class HomeMenus(private val a: MainActivity) {
                     }
                     tile(
                         "edit",
-                        a.getString(R.string.edit),
+                        a.getString(S.s.edit),
                         onLong = { a.pickItemIcon(child, replace = replaceChild) },
                     ) {
                         a.editItem(child, swipes = true, replace = replaceChild)
                     }
                 }
-                tile("close", a.getString(R.string.remove)) { a.removeFromFolder(payload) }
+                tile("close", a.getString(S.s.remove)) { a.removeFromFolder(payload) }
             }
-            payload is FolderChild -> tile("unlock", a.getString(R.string.unlock)) { a.layoutLock.ask() }
+            payload is FolderChild -> tile("unlock", a.getString(S.s.unlock)) { a.layoutLock.ask() }
         }
         if (owner != null) {
-            tile("info", a.getString(R.string.app_info)) {
+            tile("info", a.getString(S.s.app_info)) {
                 runCatching {
                     a.launcherApps.startAppDetailsActivity(owner.info.componentName, owner.info.user, null, null)
                 }
@@ -356,17 +330,17 @@ class HomeMenus(private val a: MainActivity) {
             // The optional ones last, so every app's other tiles keep their places.
             if (app != null && place == "home" && shown("hide")) {
                 val hidden = app.key in a.repo.spaces.hidden
-                tile(if (hidden) "show" else "hide", a.getString(if (hidden) R.string.unhide else R.string.hide)) {
+                tile(if (hidden) "show" else "hide", a.getString(if (hidden) S.s.unhide else S.s.hide)) {
                     toggleHidden(app.key)
                 }
             }
             app?.takeIf { shown("store") }
                 ?.let(::storePage)
                 ?.let { page ->
-                    tile("download", a.getString(R.string.tile_store)) { startAny(page) }
+                    tile("download", a.getString(S.s.tile_store)) { startAny(page) }
                 }
             if (app != null && shown("widgets") && a.widgetFlow.hasWidgets(app))
-                tile("widgets", a.getString(R.string.widgets)) {
+                tile("widgets", a.getString(S.s.widgets)) {
                     val open = {
                         a.drawerOrNull?.let { d ->
                             d.closeOnStop = true
@@ -376,16 +350,16 @@ class HomeMenus(private val a: MainActivity) {
                     }
                     if (a.locked) a.layoutLock.ask(open) else open()
                 }
-            if (app != null && shown("saveApk")) tile("archive", a.getString(R.string.save_apk)) { saveApk(app) }
+            if (app != null && shown("saveApk")) tile("archive", a.getString(S.s.save_apk)) { saveApk(app) }
             if (app != null && shown("uninstall") && !isSystemApp(app))
-                tile("delete", a.getString(R.string.uninstall)) { a.uninstall(app) }
+                tile("delete", a.getString(S.s.uninstall)) { a.uninstall(app) }
         } else {
             // A greyed app (#173): its info page is where it is turned back on.
             (item ?: (payload as? FolderChild)?.child)
                 ?.takeIf { !it.folder && !it.isBlock && it.pkg.isNotEmpty() }
                 ?.let { i -> a.repo.appInfo(i)?.let { i to it } }
                 ?.let { (i, info) ->
-                    tile("info", a.getString(R.string.app_info)) {
+                    tile("info", a.getString(S.s.app_info)) {
                         runCatching {
                             a.launcherApps.startAppDetailsActivity(
                                 ComponentName(info.packageName, i.cls.ifEmpty { info.packageName }),
@@ -612,8 +586,8 @@ class HomeMenus(private val a: MainActivity) {
         val kids = (0 until box.childCount).map(box::getChildAt)
         box.removeAllViews()
         val sections =
-            kids.fold(mutableListOf(mutableListOf<View>())) { acc, v ->
-                if (v.tag === HAIRLINE) acc += mutableListOf<View>() else acc.last() += v
+            kids.fold(ArrayList<MutableList<View>>().apply { add(ArrayList()) }) { acc, v ->
+                if (v.tag === HAIRLINE) acc += ArrayList<View>() else acc.last() += v
                 acc
             }
         val gap = (6 * a.dp).toInt()
@@ -709,7 +683,7 @@ class HomeMenus(private val a: MainActivity) {
         val fit = ((menuWidth - 2 * pad) / maxOf(1, widest)).coerceIn(1, maxCols)
         val lines = (tiles.size + fit - 1) / fit
         val cols = (tiles.size + lines - 1) / lines
-        views.chunked(cols).forEach { chunk ->
+        views.chunks(cols).forEach { chunk ->
             addView(
                 LinearLayout(context).apply {
                     setPadding(pad, 0, pad, 0)
@@ -778,9 +752,9 @@ class HomeMenus(private val a: MainActivity) {
      */
     fun apkPicked(payload: String, uri: android.net.Uri?, end: HandOffEnd) {
         val (pkg, serial, name) = payload.split(" ", limit = 3).takeIf { it.size == 3 } ?: return
-        if (end == HandOffEnd.FAILED) return a.toast(R.string.apk_not_saved, name)
+        if (end == HandOffEnd.FAILED) return a.toast(S.s.apk_not_saved, name)
         if (uri == null) return
-        val user = a.repo.userOfOrNull(serial.toLongOrNull() ?: 0L) ?: return a.toast(R.string.apk_not_saved, name)
+        val user = a.repo.userOfOrNull(serial.toLongOrNull() ?: 0L) ?: return a.toast(S.s.apk_not_saved, name)
         val resolver = a.contentResolver
         Thread {
             val ok = runCatching {
@@ -792,7 +766,7 @@ class HomeMenus(private val a: MainActivity) {
             }
                 .isSuccess
             if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) }
-            a.runOnUiThread { a.toast(if (ok) R.string.apk_saved else R.string.apk_not_saved, name) }
+            a.runOnUiThread { a.toast(if (ok) S.s.apk_saved else S.s.apk_not_saved, name) }
         }
             .start()
     }
@@ -800,7 +774,7 @@ class HomeMenus(private val a: MainActivity) {
     private fun suggest(app: App, on: Boolean) {
         a.store.suggest(app.key, on)
         a.drawerOrNull?.refresh()
-        if (!on) a.snackbar(a.getString(R.string.not_suggested, a.repo.label(app))) { suggest(app, true) }
+        if (!on) a.snackbar(a.getString(S.s.not_suggested, a.repo.label(app))) { suggest(app, true) }
     }
 
     private fun isSystemApp(a: App) =
@@ -865,23 +839,23 @@ class HomeMenus(private val a: MainActivity) {
         fillHomeRow(
             row,
             listOf(
-                    Triple("image", a.getString(R.string.wallpaper)) {
+                    Triple("image", a.getString(S.s.wallpaper)) {
                         closeMenu()
                         perform("wallpaper")
                     },
-                    Triple("widgets", a.getString(R.string.widgets)) {
+                    Triple("widgets", a.getString(S.s.widgets)) {
                         closeMenu()
                         a.widgetFlow.pickWidget()
                     },
-                    Triple("carousel", a.getString(R.string.pages)) {
+                    Triple("carousel", a.getString(S.s.pages)) {
                         closeMenu()
                         a.showOverview()
                     },
-                    Triple("settings", a.getString(R.string.settings)) {
+                    Triple("settings", a.getString(S.s.settings)) {
                         closeMenu()
                         a.showSettings()
                     },
-                    Triple("more", a.getString(R.string.home_more)) { homeMore(row) },
+                    Triple("more", a.getString(S.s.home_more)) { homeMore(row) },
                 )
                 .filter { !a.locked || it.first != "widgets" },
         )
@@ -893,17 +867,17 @@ class HomeMenus(private val a: MainActivity) {
     private fun homeMore(row: LinearLayout): Unit =
         fillHomeRow(
             row,
-            buildList {
-                add(Triple("back", a.getString(R.string.back)) { homeButtons(row) })
+            ArrayList<Triple<String, String, () -> Unit>>().apply {
+                add(Triple("back", a.getString(S.s.back)) { homeButtons(row) })
                 if (!a.locked) {
                     add(
-                        Triple("add", a.getString(R.string.menu_add)) {
+                        Triple("add", a.getString(S.s.menu_add)) {
                             closeMenu()
                             addShortcutMenu()
                         },
                     )
                     add(
-                        Triple("clock", a.getString(R.string.clock)) {
+                        Triple("clock", a.getString(S.s.clock)) {
                             closeMenu()
                             addClock()
                         },
@@ -912,7 +886,7 @@ class HomeMenus(private val a: MainActivity) {
                 add(
                     Triple(
                         if (a.locked) "unlock" else "lock",
-                        a.getString(if (a.locked) R.string.unlock else R.string.lock),
+                        a.getString(if (a.locked) S.s.unlock else S.s.lock),
                     ) {
                         closeMenu()
                         perform("locklayout")
@@ -920,7 +894,7 @@ class HomeMenus(private val a: MainActivity) {
                 )
                 // Android's own Settings: it changes nothing on home, so a locked layout shows it too.
                 add(
-                    Triple("settings", a.getString(R.string.system_settings)) {
+                    Triple("settings", a.getString(S.s.system_settings)) {
                         closeMenu()
                         startAny(Intent(android.provider.Settings.ACTION_SETTINGS))
                     },
@@ -981,18 +955,18 @@ class HomeMenus(private val a: MainActivity) {
     ) {
         val entries =
             listOf(
-                    Triple("image", a.getString(R.string.wallpaper)) { perform("wallpaper") },
-                    Triple("widgets", a.getString(R.string.widgets)) { a.widgetFlow.pickWidget() },
-                    Triple("add", a.getString(R.string.menu_add)) { addShortcutMenu() },
-                    Triple("carousel", a.getString(R.string.pages)) { a.showOverview() },
-                    Triple("clock", a.getString(R.string.clock)) { addClock() },
+                    Triple("image", a.getString(S.s.wallpaper)) { perform("wallpaper") },
+                    Triple("widgets", a.getString(S.s.widgets)) { a.widgetFlow.pickWidget() },
+                    Triple("add", a.getString(S.s.menu_add)) { addShortcutMenu() },
+                    Triple("carousel", a.getString(S.s.pages)) { a.showOverview() },
+                    Triple("clock", a.getString(S.s.clock)) { addClock() },
                     Triple(
                         if (a.locked) "unlock" else "lock",
-                        a.getString(if (a.locked) R.string.unlock else R.string.lock),
+                        a.getString(if (a.locked) S.s.unlock else S.s.lock),
                     ) {
                         perform("locklayout")
                     },
-                    Triple("settings", a.getString(R.string.settings)) { a.showSettings() },
+                    Triple("settings", a.getString(S.s.settings)) { a.showSettings() },
                 )
                 .filter { !a.locked || it.first !in listOf("widgets", "add", "clock") }
         showMenu(at, narrow = entries.size <= 4) {
@@ -1008,27 +982,27 @@ class HomeMenus(private val a: MainActivity) {
     private fun addShortcutMenu() {
         val options =
             listOf(
-                    R.string.add_apps,
-                    R.string.launcher_action,
-                    R.string.app_shortcut,
-                    R.string.activity,
-                    R.string.intent_uri_item,
+                    S.s.now_card_apps,
+                    S.s.launcher_action,
+                    S.s.app_shortcut,
+                    S.s.activity,
+                    S.s.intent_uri_item,
                 )
                 .map(a::getString)
                 .toTypedArray()
         a.sheet()
-            .setTitle(R.string.add_to_home)
+            .setTitle(S.s.add_to_home)
             .setItems(options) { _, which ->
                 when (which) {
                     // Several apps at once, ticked in the list a folder's Select apps uses.
-                    0 -> a.appSwitches(a.getString(R.string.add_to_home), emptyList()) { a.addApps(it) }
+                    0 -> a.appSwitches(a.getString(S.s.add_to_home), emptyList()) { a.addApps(it) }
                     1 ->
-                        a.pickAction(a.getString(R.string.launcher_action), shortcut = false) {
+                        a.pickAction(a.getString(S.s.launcher_action), shortcut = false) {
                             a.addItem(Item(0, 0, 0, a.sub, a.sub, action = it))
                         }
                     2 -> {
                         if (!a.launcherApps.hasShortcutHostPermission()) {
-                            a.toast(R.string.shortcut_requires_home)
+                            a.toast(S.s.shortcut_requires_home)
                             return@setItems
                         }
                         val pm = a.packageManager
@@ -1051,7 +1025,7 @@ class HomeMenus(private val a: MainActivity) {
                             (slot as Drawable) to info.loadLabel(pm)
                         }
                         a.pickList(
-                            a.getString(R.string.app_shortcut),
+                            a.getString(S.s.app_shortcut),
                             rows,
                             appIcon = true,
                             summaries = list.map { it.activityInfo.applicationInfo.loadLabel(pm) },
@@ -1061,7 +1035,7 @@ class HomeMenus(private val a: MainActivity) {
                     }
                     // PackageManager sees the personal profile only: a work app would offer no activities (#103).
                     3 ->
-                        a.pickApp(a.getString(R.string.activity), { it.info.user == Process.myUserHandle() }) { app ->
+                        a.pickApp(a.getString(S.s.activity), { it.info.user == Process.myUserHandle() }) { app ->
                             val acts = runCatching {
                                 a.packageManager.getPackageInfo(app.pkg, PackageManager.GET_ACTIVITIES).activities
                             }
@@ -1138,10 +1112,10 @@ class HomeMenus(private val a: MainActivity) {
                                         a.repo.badgeKey(app.pkg, app.serial),
                                     ),
                                 count = { n ->
-                                    if (n == rows.size) a.resources.getQuantityString(R.plurals.screens, n, n)
+                                    if (n == rows.size) a.resources.getQuantityString(S.p.screens, n, n)
                                     else
                                         a.resources.getQuantityString(
-                                            R.plurals.screens_matching,
+                                            S.p.screens_matching,
                                             rows.size,
                                             n,
                                             rows.size,
@@ -1176,8 +1150,7 @@ class HomeMenus(private val a: MainActivity) {
         when {
             action.startsWith("page:") -> a.workspace.snapTo(action.removePrefix("page:").toIntOrNull() ?: 0)
             action.startsWith("app:") ->
-                a.repo.app(action.removePrefix("app:"))?.let { a.launch(it, null) }
-                    ?: a.toast(R.string.app_not_installed)
+                a.repo.app(action.removePrefix("app:"))?.let { a.launch(it, null) } ?: a.toast(S.s.app_not_installed)
             action.startsWith("shortcut:") ->
                 shortcutAction(action)?.let { (p, id, u) ->
                     a.repo.userOfOrNull(u)?.let { user -> a.startShortcut(p, id, user, null) }
@@ -1196,13 +1169,13 @@ class HomeMenus(private val a: MainActivity) {
                             if (a.looks.on("closeAfterLaunch")) a.drawerOrNull?.hide(animate = false)
                             a.leftForApp()
                         }
-                        .onFailure { a.toast(R.string.no_app_handles) }
+                        .onFailure { a.toast(S.s.no_app_handles) }
                 }
             else ->
                 when (action) {
                     "drawer" -> a.drawer.show(false)
                     "private" ->
-                        if (a.repo.spaces.privateUser == null) a.toast(R.string.private_not_set_up)
+                        if (a.repo.spaces.privateUser == null) a.toast(S.s.private_not_set_up)
                         else a.drawer.showPrivate()
                     "now" -> if (a.looks.on("nowPage")) a.showNow()
                     "search" -> a.drawer.show(keyboard = true, searchOnly = a.drawer.searchBarOff)
@@ -1215,7 +1188,7 @@ class HomeMenus(private val a: MainActivity) {
                     "lock" ->
                         if (android.os.Build.VERSION.SDK_INT >= 28)
                             global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-                        else a.toast(R.string.lock_needs_9)
+                        else a.toast(S.s.lock_needs_9)
                     "power" -> global(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
                     "defaultpage" -> a.goDefaultPages()
                     "previews" -> a.showOverview()
@@ -1237,18 +1210,18 @@ class HomeMenus(private val a: MainActivity) {
                             a.startActivity(
                                 Intent.createChooser(
                                     Intent(Intent.ACTION_SET_WALLPAPER),
-                                    a.getString(R.string.wallpaper),
+                                    a.getString(S.s.wallpaper),
                                 ),
                             )
                         }
-                            .onFailure { a.toast(R.string.no_app_handles) }
+                            .onFailure { a.toast(S.s.no_app_handles) }
                     "torch" -> toggleTorch()
                     // Locking is one tap; unlocking asks, as Nova's lock sheet, with the choice to lock again.
                     "locklayout" ->
                         if (a.locked) a.layoutLock.ask()
                         else {
                             a.layoutLock.lock()
-                            a.toast(R.string.layout_locked)
+                            a.toast(S.s.layout_locked)
                         }
                     "work" -> toggleWork()
                     "homesettings" -> startAny(*homeSettingsIntents())
@@ -1261,11 +1234,11 @@ class HomeMenus(private val a: MainActivity) {
      * opened (#73).
      */
     private fun toggleWork() {
-        val (pause, outcome) = a.repo.spaces.toggleWork() ?: return a.toast(R.string.no_work_profile)
+        val (pause, outcome) = a.repo.spaces.toggleWork() ?: return a.toast(S.s.no_work_profile)
         when (outcome) {
-            Outcome.DONE -> a.toast(if (pause) R.string.work_paused else R.string.work_resumed)
-            Outcome.NOT_HOME -> a.toast(R.string.work_needs_home)
-            Outcome.FAILED -> a.toast(R.string.work_refused)
+            Outcome.DONE -> a.toast(if (pause) S.s.work_paused else S.s.work_resumed)
+            Outcome.NOT_HOME -> a.toast(S.s.work_needs_home)
+            Outcome.FAILED -> a.toast(S.s.work_refused)
             Outcome.ASKED -> {} // Android's own unlock prompt is on screen
         }
     }
@@ -1286,12 +1259,12 @@ class HomeMenus(private val a: MainActivity) {
                         .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
                 }
             }
-                .getOrNull() ?: return a.toast(R.string.no_flashlight)
+                .getOrNull() ?: return a.toast(S.s.no_flashlight)
         // A camera app holding the camera makes this fail.
         fun switch() {
             runCatching { cm.setTorchMode(id, !torchOn) }
                 .onSuccess { torchOn = !torchOn }
-                .onFailure { a.toast(R.string.no_flashlight) }
+                .onFailure { a.toast(S.s.no_flashlight) }
         }
         if (torchWatch != null) {
             if (torchReady) switch() else torchPending++
@@ -1318,7 +1291,7 @@ class HomeMenus(private val a: MainActivity) {
                         if (cameraId == id && !torchReady) {
                             torchReady = true
                             torchPending = 0
-                            a.toast(R.string.no_flashlight)
+                            a.toast(S.s.no_flashlight)
                         }
                     }
                 }
@@ -1326,7 +1299,7 @@ class HomeMenus(private val a: MainActivity) {
     }
 
     private fun startAny(vararg intents: Intent) {
-        if (!started(*intents)) a.toast(R.string.no_app_handles)
+        if (!started(*intents)) a.toast(S.s.no_app_handles)
     }
 
     private fun started(vararg intents: Intent) = a.startFirst(*intents)
@@ -1342,7 +1315,7 @@ class HomeMenus(private val a: MainActivity) {
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         if (a.handOffs.launch(a, REQ_VOICE, speech)) return
         if (!started(Intent("android.intent.action.VOICE_ASSIST"), Intent(Intent.ACTION_ASSIST)))
-            a.toast(R.string.no_voice_app)
+            a.toast(S.s.no_voice_app)
     }
 
     /** Hidden StatusBarManager API (needs EXPAND_STATUS_BAR); falls back to the accessibility service. */

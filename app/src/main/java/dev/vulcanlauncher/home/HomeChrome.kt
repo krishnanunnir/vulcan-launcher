@@ -285,30 +285,6 @@ class HomeChrome(private val a: MainActivity) {
         needsNowPrewarm = true
     }
 
-    fun updateDockCover() {
-        if (!a.viewsReady) return
-        val laidOut = a.dockBox.isLaidOut && a.dock.isLaidOut && a.workspace.isLaidOut
-        val dockTop =
-            dockCoverTop(
-                a.looks.on("dockOverlay"),
-                a.landscape,
-                a.dockBox.visibility == View.VISIBLE,
-                laidOut,
-                a.dockBox.top,
-                a.dock.top,
-            ) ?: return
-        for (cell in a.pages) for (i in 0 until cell.childCount) {
-            val child = cell.getChildAt(i)
-            if (child is WidgetFrame || a.viewItems[child]?.let { it.isWidget || it.isWidgetSlot } == true) continue
-            if (dockTop == Int.MAX_VALUE || (cell.isLaidOut && child.isLaidOut)) {
-                child.visibility =
-                    if (isIconCoveredByDock(a.workspace.top + cell.top + child.top + child.height / 2, dockTop))
-                        View.INVISIBLE
-                    else View.VISIBLE
-            }
-        }
-    }
-
     /**
      * Reconciles all home surfaces to their canonical state. [animateOverviewChrome] animates `dockBox` / `indicator`
      * alpha between normal and hold-home overview; [snapAnimations] cancels any in-flight chrome fade and snaps.
@@ -404,9 +380,9 @@ class HomeChrome(private val a: MainActivity) {
         if (a.content.translationY != ty) a.content.translationY = ty
 
         a.depth.set(state.depth, blur = state.depthBlur)
-        updateDockCover()
+        a.coverDock()
         if (becameVisible && a.looks.on("dockOverlay") && !a.landscape && !a.dockBox.isLaidOut) {
-            a.afterLayout(a.dockBox) { updateDockCover() }
+            a.afterLayout(a.dockBox) { a.coverDock() }
         }
         a.syncBar()
     }

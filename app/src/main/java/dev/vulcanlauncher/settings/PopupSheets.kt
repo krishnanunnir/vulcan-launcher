@@ -8,7 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.model.POPUP_ITEMS
@@ -125,7 +125,7 @@ private fun SettingsActivity.showPopupStyleSheet() {
             addView(sheetPreviewStage(preview, wallpaper = true))
             addView(gridHost, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (12 * dp).roundToInt() })
         }
-    compositeSheet(R.string.set_popupStyle, root) {
+    compositeSheet(S.s.set_popupStyle, root) {
         applyChoice(c, chosen)
         changed()
     }
@@ -152,11 +152,11 @@ private fun SettingsActivity.popupActionsGlyph(wDp: Float, hDp: Float, face: Int
 /** Each optional action's name in this setting. */
 private val POPUP_ITEM_NAMES =
     mapOf(
-        "uninstall" to R.string.uninstall,
-        "store" to R.string.popup_item_store,
-        "hide" to R.string.popup_item_hide,
-        "widgets" to R.string.widgets,
-        "saveApk" to R.string.save_apk,
+        "uninstall" to S.s.uninstall,
+        "store" to S.s.popup_item_store,
+        "hide" to S.s.popup_item_hide,
+        "widgets" to S.s.widgets,
+        "saveApk" to S.s.save_apk,
     )
 
 internal fun SettingsActivity.popupItemsRow(): View {
@@ -164,10 +164,10 @@ internal fun SettingsActivity.popupItemsRow(): View {
     val shown = popupItemsOf(looks.str("popupItems"))
     val names =
         POPUP_ITEMS.filter { i -> POPUP_PLACES.any { "$i.$it" in shown } }
-            .map { getString(if (it == "hide") R.string.hide else POPUP_ITEM_NAMES.getValue(it)) }
+            .map { getString(if (it == "hide") S.s.hide else POPUP_ITEM_NAMES.getValue(it)) }
     return thumbRow(
         getString(c.title),
-        names.joinToString(", ").ifEmpty { getString(R.string.popup_items_none) },
+        names.joinToString(", ").ifEmpty { getString(S.s.popup_items_none) },
         popupActionsGlyph(28f, 24f, m3.surfaceHigh, m3.onSurfaceVariant),
     ) {
         showPopupItemsSheet()
@@ -178,7 +178,7 @@ internal fun SettingsActivity.popupItemsRow(): View {
 private fun SettingsActivity.showPopupItemsSheet() {
     val c = choiceOf("popupItems")!!
     val shown = popupItemsOf(looks.str("popupItems")).toMutableSet()
-    val places = POPUP_PLACES.map { if (it == "home") R.string.popup_place_home else R.string.popup_place_drawer }
+    val places = POPUP_PLACES.map { if (it == "home") S.s.popup_place_home else S.s.popup_place_drawer }
     val heads = places.map {
         text(getString(it), 13f, m3.onSurfaceVariant, medium = true).apply {
             gravity = Gravity.CENTER
@@ -222,13 +222,13 @@ private fun SettingsActivity.showPopupItemsSheet() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(
-                text(getString(R.string.popup_items_info), 14f, m3.onSurfaceVariant).apply {
+                text(getString(S.s.popup_items_info), 14f, m3.onSurfaceVariant).apply {
                     setPadding(0, 0, 0, (12 * dp).roundToInt())
                 },
             )
             addView(sheetPanel(listOf(header) + rows))
         }
-    compositeSheet(R.string.set_popupItems, root) {
+    compositeSheet(S.s.set_popupItems, root) {
         applyChoice(c, popupItemsValue(shown))
         changed()
     }

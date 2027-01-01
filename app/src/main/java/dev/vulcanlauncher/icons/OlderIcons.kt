@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import java.io.ByteArrayOutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -69,7 +70,18 @@ private fun resourceTable(apk: String): ByteBuffer? {
     if (mapped != null) return mapped
     return runCatching {
         ZipFile(apk).use { z ->
-            z.getEntry("resources.arsc")?.let { ByteBuffer.wrap(z.getInputStream(it).use { s -> s.readBytes() }) }
+            z.getEntry("resources.arsc")?.let { entry ->
+                z.getInputStream(entry).use { s ->
+                    val out = ByteArrayOutputStream(maxOf(4096, entry.size.toInt().coerceAtLeast(0)))
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val n = s.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                    }
+                    ByteBuffer.wrap(out.toByteArray())
+                }
+            }
         }
     }
         .getOrNull()

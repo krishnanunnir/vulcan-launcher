@@ -14,7 +14,7 @@ import android.widget.TextClock
 import android.widget.TextView
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.ui.text
 import java.util.Date
 
@@ -481,7 +481,7 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                     )
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
-                    .ifEmpty { getString(R.string.now_playing) }
+                    .ifEmpty { getString(S.s.now_playing) }
             val action = c.sessionActivity
             return "♪  $what" to
                 {
@@ -523,7 +523,7 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                     if (c.moveToFirst()) {
                         val id = c.getLong(0)
                         val at =
-                            if (c.getLong(2) <= now) getString(R.string.now_now)
+                            if (c.getLong(2) <= now) getString(S.s.now_now)
                             else android.text.format.DateFormat.getTimeFormat(this).format(Date(c.getLong(2)))
                         return "$at  ${c.getString(1) ?: ""}" to
                             {
@@ -546,8 +546,8 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
         b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 /
             maxOf(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100))
     return when (b.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)) {
-        android.os.BatteryManager.BATTERY_STATUS_CHARGING -> getString(R.string.charging, level) to null
-        android.os.BatteryManager.BATTERY_STATUS_FULL -> getString(R.string.charged) to null
+        android.os.BatteryManager.BATTERY_STATUS_CHARGING -> getString(S.s.charging, level) to null
+        android.os.BatteryManager.BATTERY_STATUS_FULL -> getString(S.s.charged) to null
         else -> null
     }
 }

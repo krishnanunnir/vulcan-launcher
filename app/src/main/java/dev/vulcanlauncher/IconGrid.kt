@@ -1,8 +1,6 @@
 package dev.vulcanlauncher
 
 import android.graphics.drawable.Drawable
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +14,7 @@ import dev.vulcanlauncher.icons.IconPack
 import dev.vulcanlauncher.icons.flatIcon
 import dev.vulcanlauncher.icons.loadIconPack
 import dev.vulcanlauncher.ui.iconButton
+import dev.vulcanlauncher.ui.onTextChanged
 import dev.vulcanlauncher.ui.padForInsets
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
@@ -179,25 +178,17 @@ class IconGridActivity : VulcanActivity() {
             }
         val filter =
             EditText(this).apply {
-                hint = resources.getQuantityString(R.plurals.filter_icons, all.size, all.size)
+                hint = resources.getQuantityString(S.p.filter_icons, all.size, all.size)
                 setSingleLine()
                 textSize = 16f
                 setTextColor(m3.onSurface)
                 setHintTextColor(m3.onSurfaceVariant)
                 background = null
-                addTextChangedListener(
-                    object : TextWatcher {
-                        override fun afterTextChanged(s: Editable?) {
-                            filterText = s?.toString().orEmpty()
-                            shown = all.filter { it.contains(filterText, true) }
-                            adapterImpl.notifyDataSetChanged()
-                        }
-
-                        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-
-                        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                    },
-                )
+                onTextChanged { q ->
+                    filterText = q
+                    shown = all.filter { it.contains(filterText, true) }
+                    adapterImpl.notifyDataSetChanged()
+                }
             }
         if (savedFilter.isNotEmpty()) {
             filter.setText(savedFilter)
@@ -213,7 +204,7 @@ class IconGridActivity : VulcanActivity() {
                         gravity = Gravity.CENTER_VERTICAL
                         background = rounded(m3.surfaceHighest, 28 * dp)
                         setPaddingRelative((4 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-                        addView(iconButton("back", getString(R.string.back), m3.onSurface) { finish() })
+                        addView(iconButton("back", getString(S.s.back), m3.onSurface) { finish() })
                         addView(filter, LinearLayout.LayoutParams(0, -1, 1f))
                     },
                     LinearLayout.LayoutParams(-1, (56 * dp).toInt()).apply {

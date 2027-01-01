@@ -2,11 +2,8 @@ package dev.vulcanlauncher.settings
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -14,7 +11,7 @@ import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.drawer.Drawer
@@ -64,6 +61,7 @@ import dev.vulcanlauncher.model.allTabIcon
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.arranged
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
@@ -96,6 +94,8 @@ import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.onTextChanged
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
@@ -160,9 +160,9 @@ fun VulcanActivity.appSwitches(
                             home.repo.icon(app),
                             home.repo.badgeKey(app.pkg, app.serial),
                         ),
-                        if (home.repo.spaces.isWork(app)) getString(R.string.work_app, home.repo.label(app))
+                        if (home.repo.spaces.isWork(app)) getString(S.s.work_app, home.repo.label(app))
                         else home.repo.label(app),
-                        others[app.key]?.let { getString(R.string.in_groups, it.joinToString()) },
+                        others[app.key]?.let { getString(S.s.in_groups, it.joinToString()) },
                         trailing = box,
                         appIcon = true,
                     ) {
@@ -205,20 +205,12 @@ fun VulcanActivity.appSwitches(
             }
     // A long app list is quicker to search than to scroll. Ticks survive the filter: they're kept by app, not by row.
     val search =
-        searchField(getString(R.string.search_apps)).apply {
-            addTextChangedListener(
-                object : android.text.TextWatcher {
-                    override fun afterTextChanged(e: android.text.Editable?) {
-                        val q = e.toString().trim()
-                        list = if (q.isEmpty()) all else all.filter { matchScore(home.repo.label(it), q) > 0 }
-                        adapter.notifyDataSetChanged()
-                    }
-
-                    override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
-
-                    override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                },
-            )
+        searchField(getString(S.s.search_apps)).apply {
+            onTextChanged { raw ->
+                val q = raw.trim()
+                list = if (q.isEmpty()) all else all.filter { matchScore(home.repo.label(it), q) > 0 }
+                adapter.notifyDataSetChanged()
+            }
         }
     val box =
         LinearLayout(this).apply {
@@ -235,8 +227,8 @@ fun VulcanActivity.appSwitches(
     sheet()
         .setTitle(title)
         .setView(box)
-        .setPositiveButton(R.string.save) { _, _ -> onSave(pickerResult(all.map { it.key }, chosen)) }
-        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(S.s.save) { _, _ -> onSave(pickerResult(all.map { it.key }, chosen)) }
+        .setNegativeButton(S.s.cancel, null)
         .show()
 }
 
@@ -257,9 +249,7 @@ private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
         }
     val base = if (looks.str("folderColor") == "system") m3.surfaceHighest else looks.color("folderColor")
     val tint =
-        resolveFolderIconTint(looks.str("folderIconColor"), base, looks.int("folderAlpha")) {
-            runCatching { Color.parseColor(it) }.getOrNull()
-        }
+        resolveFolderIconTint(looks.str("folderIconColor"), base, looks.int("folderAlpha")) { parseColorOrNull(it) }
     return FolderIcon(
         icons,
         looks.str("folderPreview"),
@@ -284,7 +274,7 @@ fun VulcanActivity.arrangeApps(
     val folders = store.groups().filter { it.type == GroupType.FOLDER }.associateBy { folderOrderKey(it.name) }
     var order = keys.filter { home.repo.app(it) != null || it in folders }
     if (order.isEmpty()) {
-        toast(R.string.arrange_empty)
+        toast(S.s.arrange_empty)
         return
     }
     val style = looks.drawerStyle()
@@ -339,7 +329,7 @@ fun VulcanActivity.arrangeApps(
                 home.repo.iconLater(app, stillNeeded = { open && !isDestroyed }) { d -> iv?.image?.icon = d } ?: blank
         } else {
             label = g!!.name
-            a11yLabel = getString(R.string.a11y_folder_item, label)
+            a11yLabel = getString(S.s.a11y_folder_item, label)
             icon = drawerFolderIcon(g)
         }
         iv =
@@ -362,7 +352,7 @@ fun VulcanActivity.arrangeApps(
                 iv.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 addView(iv, LinearLayout.LayoutParams(0, -2, 1f))
                 if (order.size > 1) {
-                    val handle = iconButton("drag", getString(R.string.drag_to_reorder)) {}
+                    val handle = iconButton("drag", getString(S.s.drag_to_reorder)) {}
                     grid.attachHandle(handle, this)
                     addView(handle)
                 }
@@ -382,7 +372,7 @@ fun VulcanActivity.arrangeApps(
             orientation = LinearLayout.VERTICAL
             addView(
                 text(
-                        getString(if (listMode) R.string.arrange_list_hint else R.string.arrange_grid_hint),
+                        getString(if (listMode) S.s.arrange_list_hint else S.s.arrange_grid_hint),
                         13f,
                         m3.onSurfaceVariant,
                     )
@@ -402,11 +392,11 @@ fun VulcanActivity.arrangeApps(
         sheet()
             .setTitle(title)
             .setView(scroll)
-            .setPositiveButton(R.string.save) { _, _ ->
+            .setPositiveButton(S.s.save) { _, _ ->
                 grid.finishPendingMove()
                 onSave(order)
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(S.s.cancel, null)
             .create()
     d.setOnDismissListener { open = false }
     d.show()
@@ -418,7 +408,7 @@ fun VulcanActivity.arrangeApps(
  * the manual sort, where that order shows.
  */
 fun VulcanActivity.arrangeTab(tab: String, shown: List<String>) {
-    arrangeApps(getString(R.string.arrange_apps), shown) { order ->
+    arrangeApps(getString(S.s.arrange_apps), shown) { order ->
         looks.setDrawerSort(DrawerSort.MANUAL)
         val groups = store.groups()
         val group = groups.firstOrNull { it.name == tab && it.type == GroupType.TAB }
@@ -444,7 +434,7 @@ fun VulcanActivity.arrangeTab(tab: String, shown: List<String>) {
 /** Picks the apps pinned above the drawer's tabs, then their order; none pinned, the row shows the most used apps. */
 fun VulcanActivity.chooseFavourites() {
     val pinned = store.strings("favourites").toList()
-    appSwitches(getString(R.string.favourites), pinned) { chosen ->
+    appSwitches(getString(S.s.favourites), pinned) { chosen ->
         val keep = pinned.filter { it in chosen } + chosen.filter { it !in pinned }
         fun save(keys: List<String>) {
             // Preserve unshown keys (e.g. locked Private Space apps) that arrangeApps filters out.
@@ -453,13 +443,13 @@ fun VulcanActivity.chooseFavourites() {
             home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
         }
         val favCols = drawerGridCols(looks, resources.displayMetrics)
-        if (keep.size > 1) arrangeApps(getString(R.string.favourites), keep, columns = favCols, onSave = ::save)
+        if (keep.size > 1) arrangeApps(getString(S.s.favourites), keep, columns = favCols, onSave = { save(it) })
         else save(keep)
     }
 }
 
 fun VulcanActivity.hideAppsMenu() =
-    appSwitches(getString(R.string.hide_apps), home.repo.spaces.hidden) {
+    appSwitches(getString(S.s.hide_apps), home.repo.spaces.hidden) {
         home.repo.spaces.setHidden(it)
         home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
     }
@@ -497,7 +487,7 @@ fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>?
 private fun VulcanActivity.appNames(keys: List<String>, shown: Int = 3): String {
     val names = keys.mapNotNull { home.repo.app(it) }.map { home.repo.label(it) }
     return if (names.size <= shown) names.joinToString()
-    else getString(R.string.names_and_more, names.take(shown).joinToString(), names.size - shown)
+    else getString(S.s.names_and_more, names.take(shown).joinToString(), names.size - shown)
 }
 
 /**
@@ -606,7 +596,7 @@ fun VulcanActivity.checkRow(title: String, on: Boolean, onChange: (Boolean) -> U
 private fun SettingsActivity.eye(name: String, shown: Boolean, onToggle: () -> Unit) =
     iconButton(
         if (shown) "show" else "hide",
-        getString(if (shown) R.string.tab_hide else R.string.tab_show, name),
+        getString(if (shown) S.s.tab_hide else S.s.tab_show, name),
         if (shown) m3.onSurfaceVariant else m3.outline,
     ) {
         onToggle()
@@ -788,18 +778,18 @@ fun SettingsActivity.tabsLink(): View {
             .map { key ->
                 when (key) {
                     "" -> allTabName()
-                    "work" -> getString(R.string.tab_work)
-                    "recent" -> getString(R.string.tab_recent)
-                    dev.vulcanlauncher.model.PRIVATE_TAB -> getString(R.string.tab_private)
+                    "work" -> getString(S.s.tab_work)
+                    "recent" -> getString(S.s.tab_recent)
+                    dev.vulcanlauncher.model.PRIVATE_TAB -> getString(S.s.tab_private)
                     else -> key
                 }
             }
     val summary =
         if (names.size <= 3) names.joinToString()
-        else getString(R.string.names_and_more, names.take(3).joinToString(), names.size - 3)
+        else getString(S.s.names_and_more, names.take(3).joinToString(), names.size - 3)
     return listItem(
         symbol("tabs", m3.onPrimaryContainer),
-        getString(R.string.group_tabs),
+        getString(S.s.group_tabs),
         summary,
         pageArrow(),
         tonalIcon = true,
@@ -812,9 +802,9 @@ fun SettingsActivity.foldersLink(): View {
     val folders = store.groups().filter { it.type == GroupType.FOLDER }
     return listItem(
         folders.firstOrNull()?.let { groupIcon(it.apps) } ?: symbol("folder", m3.onPrimaryContainer),
-        getString(R.string.group_drawer_folders),
-        if (folders.isEmpty()) getString(R.string.folders_none)
-        else resources.getQuantityString(R.plurals.folders_count, folders.size, folders.size),
+        getString(S.s.group_drawer_folders),
+        if (folders.isEmpty()) getString(S.s.folders_none)
+        else resources.getQuantityString(S.p.folders_count, folders.size, folders.size),
         pageArrow(),
         tonalIcon = folders.isEmpty(),
         appIcon = folders.isNotEmpty(),
@@ -827,11 +817,11 @@ fun SettingsActivity.foldersLink(): View {
 private fun SettingsActivity.tabBarSheet(c: Choice) {
     val infos =
         mapOf(
-            "scroll" to R.string.tab_bar_scroll_info,
-            "wrap" to R.string.tab_bar_wrap_info,
-            "equal" to R.string.tab_bar_equal_info,
-            "underline" to R.string.tab_bar_underline_info,
-            "off" to R.string.tab_bar_off_info,
+            "scroll" to S.s.tab_bar_scroll_info,
+            "wrap" to S.s.tab_bar_wrap_info,
+            "equal" to S.s.tab_bar_equal_info,
+            "underline" to S.s.tab_bar_underline_info,
+            "off" to S.s.tab_bar_off_info,
         )
     var dlg: android.app.AlertDialog? = null
     val items =
@@ -855,7 +845,7 @@ private fun SettingsActivity.tabBarSheet(c: Choice) {
 private fun SettingsActivity.recentLimitSheet() {
     val current = store.recentTabLimit
     var dlg: android.app.AlertDialog? = null
-    val items = RECENT_LIMITS.map { VisualRadioItem(getString(R.string.recent_apps_count, it)) }
+    val items = RECENT_LIMITS.map { VisualRadioItem(getString(S.s.recent_apps_count, it)) }
     val list =
         visualRadioList(items, RECENT_LIMITS.indexOf(current).coerceAtLeast(0)) { i ->
             dlg?.dismiss()
@@ -863,7 +853,7 @@ private fun SettingsActivity.recentLimitSheet() {
             home.drawerOrNull?.let { drawer -> if (drawer.visible) drawer.refresh() else drawer.invalidate() }
             refresh()
         }
-    dlg = compositeSheet(R.string.recent_max_apps_title, list, staged = false)
+    dlg = compositeSheet(S.s.recent_max_apps_title, list, staged = false)
 }
 
 /** A tab bar in miniature: names as short bars, the open one filled (or underlined), over a few rows of apps. */
@@ -980,10 +970,10 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             .map { key ->
                 when (key) {
                     "" -> Triple("", allTabName(), allTabIcon())
-                    "work" -> Triple("work", getString(R.string.tab_work), null)
-                    "recent" -> Triple("recent", getString(R.string.tab_recent), null)
+                    "work" -> Triple("work", getString(S.s.tab_work), null)
+                    "recent" -> Triple("recent", getString(S.s.tab_recent), null)
                     dev.vulcanlauncher.model.PRIVATE_TAB ->
-                        Triple(dev.vulcanlauncher.model.PRIVATE_TAB, getString(R.string.tab_private), null)
+                        Triple(dev.vulcanlauncher.model.PRIVATE_TAB, getString(S.s.tab_private), null)
                     else -> Triple(key, key, tabs.firstOrNull { it.name == key }?.icon)
                 }
             }
@@ -1011,7 +1001,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                         "private" -> null
                         else -> tabs.firstOrNull { it.name == firstKey }?.color
                     }
-                val own = ownHex?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+                val own = parseColorOrNull(ownHex)
                 val fill = own ?: drawerTabFill()
                 shownEntries.forEachIndexed { i, (_, n, iconName) ->
                     val on = i == 0
@@ -1043,7 +1033,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             addView(
                 when {
                     tabBarMode == "off" ->
-                        text(getString(R.string.tab_bar_off_info), 13f, m3.onSurfaceVariant).apply {
+                        text(getString(S.s.tab_bar_off_info), 13f, m3.onSurfaceVariant).apply {
                             gravity = Gravity.CENTER
                             minHeight = (48 * dp).toInt()
                             background = rounded(m3.surface, 12 * dp)
@@ -1073,7 +1063,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val isolateRow =
         sheetToggle(
                 title = getString(isolateChoice.title),
-                summary = getString(if (tabBarMode == "off") R.string.isolate_tabs_bar_hidden else isolateChoice.info),
+                summary = getString(if (tabBarMode == "off") S.s.isolate_tabs_bar_hidden else isolateChoice.info),
                 checked = looks.on("isolateTabs") && tabBarMode != "off",
                 enabled = tabBarMode != "off",
             ) { on ->
@@ -1087,7 +1077,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
         listItem(
                 null,
                 title,
-                if (shown) summary else getString(R.string.tab_hidden),
+                if (shown) summary else getString(S.s.tab_hidden),
                 trailing = eye(title.toString(), shown, onEye),
                 onClick = onClick,
             )
@@ -1097,11 +1087,11 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
         row(
                 allTabName(),
                 getString(
-                    if (looks.on("keepInAll")) R.string.tab_all_includes_grouped else R.string.tab_all_uncategorized,
+                    if (looks.on("keepInAll")) S.s.tab_all_includes_grouped else S.s.tab_all_uncategorized,
                 ),
                 allShown,
                 {
-                    if (allShown && !hasVisibleTab) toast(getString(R.string.tab_all_needs_tab))
+                    if (allShown && !hasVisibleTab) toast(getString(S.s.tab_all_needs_tab))
                     else {
                         store.edit { data.putBoolean(ALL_HIDDEN, allShown) }
                         home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
@@ -1114,7 +1104,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             .apply { tag = "keepInAll" }
     // Work profile: a briefcase after its name marks it as the system's, not a tab of your own.
     val workTitle =
-        android.text.SpannableString(getString(R.string.tab_work) + "  \u200b").apply {
+        android.text.SpannableString(getString(S.s.tab_work) + "  \u200b").apply {
             val s = (16 * dp).roundToInt()
             setSpan(
                 android.text.style.ImageSpan(
@@ -1142,8 +1132,8 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             )
         else null
     val tabRows = tabs.map { g ->
-        val countText = resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size)
-        val tabSummary = if (g.catchAll) "$countText · ${getString(R.string.tab_catch_new_short)}" else countText
+        val countText = resources.getQuantityString(S.p.group_apps, g.apps.size, g.apps.size)
+        val tabSummary = if (g.catchAll) "$countText · ${getString(S.s.tab_catch_new_short)}" else countText
         row(
                 g.name,
                 tabSummary,
@@ -1190,16 +1180,16 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 }
         }
     if (movable.size > 1) movable.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
-    val newTab = listItem(symbol("add", m3.primary), getString(R.string.new_tab)) { newGroup(GroupType.TAB) }
+    val newTab = listItem(symbol("add", m3.primary), getString(S.s.new_tab)) { newGroup(GroupType.TAB) }
     // Explicit toggle for merging Work apps into All apps vs keeping them on their own tab (#321, backed by
     // WORK_HIDDEN).
     val separateWorkRow =
         if (hasWork)
             sheetToggle(
-                title = getString(R.string.drawer_work_tab),
+                title = getString(S.s.drawer_work_tab),
                 summary =
                     getString(
-                        if (workShown) R.string.drawer_work_tab_separate else R.string.drawer_work_tab_merged,
+                        if (workShown) S.s.drawer_work_tab_separate else S.s.drawer_work_tab_merged,
                     ),
                 checked = workShown,
             ) { on ->
@@ -1213,10 +1203,10 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val privateRow =
         if (home.repo.spaces.privateUser != null)
             sheetToggle(
-                title = getString(R.string.private_space),
+                title = getString(S.s.private_space),
                 summary =
                     getString(
-                        if (atBottom) R.string.private_at_bottom_section else R.string.private_at_bottom_tab,
+                        if (atBottom) S.s.private_at_bottom_section else S.s.private_at_bottom_tab,
                     ),
                 checked = atBottom,
             ) { on ->
@@ -1229,8 +1219,8 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     // picks how many apps it holds.
     val recentRow =
         row(
-                getString(R.string.tab_recent),
-                getString(R.string.recent_max_apps, store.recentTabLimit),
+                getString(S.s.tab_recent),
+                getString(S.s.recent_max_apps, store.recentTabLimit),
                 recentShown,
                 {
                     store.edit { data.putBoolean(RECENT_TAB, !recentShown) }
@@ -1243,12 +1233,12 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             .apply { tag = RECENT_TAB }
     panel(
         list,
-        getString(R.string.tabs_in_bar),
+        getString(S.s.tabs_in_bar),
         movable + listOfNotNull(recentRow, separateWorkRow, privateRow) + newTab,
     )
     if (tabs.isNotEmpty())
         list.addView(
-            text(getString(R.string.tabs_hint), 13f, m3.onSurfaceVariant).apply {
+            text(getString(S.s.tabs_hint), 13f, m3.onSurfaceVariant).apply {
                 setPadding((32 * dp).toInt(), (12 * dp).toInt(), (32 * dp).toInt(), 0)
             },
         )
@@ -1262,7 +1252,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     val folders = store.groups().filter { it.type == GroupType.FOLDER }
     val first = looks.drawerOrdering().place == FolderPlace.FIRST
     // A real stretch of the drawer, around its first folder: the same list the drawer shows, never sorted here.
-    data class Cell(val name: String, val icon: Drawable)
+    class Cell(val name: String, val icon: Drawable)
     val cells =
         previewSlice(home.drawer.homeList(), { it is Drawer.Entry.FolderE }, 4, 2).mapNotNull {
             when (it) {
@@ -1285,7 +1275,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            cells.chunked(4).forEach { rowCells ->
+            cells.chunks(4).forEach { rowCells ->
                 addView(
                     LinearLayout(context).apply {
                         (0 until 4).forEach { i ->
@@ -1316,7 +1306,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
         }
     panel(
         list,
-        getString(R.string.sec_preview),
+        getString(S.s.sec_preview),
         listOf(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1324,32 +1314,32 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                 setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
                 if (cells.isNotEmpty()) addView(grid)
                 addView(
-                    text(getString(R.string.folders_in_grid), 14f, m3.onSurfaceVariant).apply {
+                    text(getString(S.s.folders_in_grid), 14f, m3.onSurfaceVariant).apply {
                         setPadding(0, if (cells.isNotEmpty()) (8 * dp).toInt() else 0, 0, (8 * dp).toInt())
                     },
                 )
                 addView(
                     segmented(
-                            listOf(getString(R.string.folders_first), getString(R.string.folders_sorted)),
+                            listOf(getString(S.s.folders_first), getString(S.s.folders_sorted)),
                             if (first) 0 else 1,
                         ) {
                             looks.setFolderPlace(if (it == 0) FolderPlace.FIRST else FolderPlace.WITH_APPS)
                             changed()
                         }
-                        .apply { contentDescription = getString(R.string.folders_in_grid) },
+                        .apply { contentDescription = getString(S.s.folders_in_grid) },
                 )
             },
         ),
     )
 
     val rows = folders.map { g ->
-        val count = resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size)
-        val base = if (g.keepInDrawer) count else getString(R.string.folder_apps_only_folder, count)
-        val tabLabel = g.tab?.let { t -> if (t == "work") getString(R.string.tab_work) else t }
+        val count = resources.getQuantityString(S.p.group_apps, g.apps.size, g.apps.size)
+        val base = if (g.keepInDrawer) count else getString(S.s.folder_apps_only_folder, count)
+        val tabLabel = g.tab?.let { t -> if (t == "work") getString(S.s.tab_work) else t }
         listItem(
                 groupIcon(g.apps),
                 g.name,
-                if (tabLabel != null) getString(R.string.folder_in_tab, base, tabLabel) else base,
+                if (tabLabel != null) getString(S.s.folder_in_tab, base, tabLabel) else base,
                 appIcon = true,
             ) {
                 editGroup(g)
@@ -1382,7 +1372,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     val adds =
         LinearLayout(this).apply {
             addView(
-                add("add", R.string.new_folder) { newGroup(GroupType.FOLDER) },
+                add("add", S.s.new_folder) { newGroup(GroupType.FOLDER) },
                 LinearLayout.LayoutParams(0, -2, 1f),
             )
             addView(
@@ -1391,16 +1381,16 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                     gravity = Gravity.CENTER_VERTICAL
                 },
             )
-            addView(add("sparkle", R.string.suggest_folders) { suggestFolders() }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(add("sparkle", S.s.suggest_folders) { suggestFolders() }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-    panel(list, getString(R.string.your_folders), rows + adds)
+    panel(list, getString(S.s.your_folders), rows + adds)
     list.addView(
         text(
                 getString(
                     when {
-                        folders.isEmpty() -> R.string.folders_empty
-                        canDrag -> R.string.folders_hint
-                        else -> R.string.folders_hint_sorted
+                        folders.isEmpty() -> S.s.folders_empty
+                        canDrag -> S.s.folders_hint
+                        else -> S.s.folders_hint_sorted
                     },
                 ),
                 13f,
@@ -1413,7 +1403,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
 }
 
 fun VulcanActivity.askName(title: String, extra: View? = null, onName: (String) -> Unit) {
-    val input = field("", getString(R.string.name))
+    val input = field("", getString(S.s.name))
     val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1429,8 +1419,8 @@ fun VulcanActivity.askName(title: String, extra: View? = null, onName: (String) 
     sheet()
         .setTitle(title)
         .setView(box)
-        .setPositiveButton(R.string.ok) { _, _ -> input.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onName) }
-        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(S.s.ok) { _, _ -> input.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onName) }
+        .setNegativeButton(S.s.cancel, null)
         .show()
     // Ready to type, as Nova's name dialogs: the field focused and the keyboard up.
     input.requestFocus()
@@ -1443,26 +1433,26 @@ fun VulcanActivity.askName(title: String, extra: View? = null, onName: (String) 
 private fun VulcanActivity.askFolderName(onCreate: (String, Boolean) -> Unit) {
     var keep = false
     val check =
-        checkRow(getString(R.string.folder_keep_in_drawer), false) { keep = it }
+        checkRow(getString(S.s.folder_keep_in_drawer), false) { keep = it }
             .apply {
                 setPaddingRelative(0, 0, 0, 0)
             }
-    askName(getString(R.string.new_folder), extra = check) { name -> onCreate(name, keep) }
+    askName(getString(S.s.new_folder), extra = check) { name -> onCreate(name, keep) }
 }
 
 private fun SettingsActivity.newGroup(type: GroupType) {
     fun create(name: String, keepInDrawer: Boolean) {
         val groups = store.groups()
         if (nameTaken(groups, name)) {
-            toast(getString(R.string.group_exists))
+            toast(getString(S.s.group_exists))
             return
         }
         chooseApps(name, emptyList(), groups, name) { apps, rest ->
             saveGroups(rest + Group(name, type, apps, keepInDrawer = keepInDrawer))
         }
     }
-    if (type == GroupType.FOLDER) askFolderName(::create)
-    else askName(getString(R.string.new_tab)) { create(it, false) }
+    if (type == GroupType.FOLDER) askFolderName { name, keep -> create(name, keep) }
+    else askName(getString(S.s.new_tab)) { create(it, false) }
 }
 
 /**
@@ -1483,10 +1473,10 @@ private fun VulcanActivity.chooseApps(
         val shared = chosen.filter { it !in current && it in others }.toSet()
         if (shared.isEmpty()) return@appSwitches onDone(apps, groups)
         sheet()
-            .setTitle(R.string.move_apps_title)
-            .setMessage(resources.getQuantityString(R.plurals.move_apps_message, shared.size, shared.size))
-            .setPositiveButton(R.string.move_apps_move) { _, _ -> onDone(apps, withoutApps(groups, shared, name)) }
-            .setNegativeButton(R.string.move_apps_keep) { _, _ -> onDone(apps, groups) }
+            .setTitle(S.s.move_apps_title)
+            .setMessage(resources.getQuantityString(S.p.move_apps_message, shared.size, shared.size))
+            .setPositiveButton(S.s.move_apps_move) { _, _ -> onDone(apps, withoutApps(groups, shared, name)) }
+            .setNegativeButton(S.s.move_apps_keep) { _, _ -> onDone(apps, groups) }
             .setOnCancelListener { onDone(apps, groups) }
             .show()
     }
@@ -1508,68 +1498,68 @@ fun VulcanActivity.sortDrawerFolder(g: Group) {
  * null for no icon.
  */
 fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
-    val none = getString(R.string.tab_icon_none)
+    val none = getString(S.s.tab_icon_none)
     val choices: List<Pair<String?, String>> =
         listOf(null to none) +
             TAB_ICONS.map { name ->
                 name to
                     getString(
                         when (name) {
-                            "apps" -> R.string.tab_icon_apps
-                            "star" -> R.string.tab_icon_star
-                            "home" -> R.string.tab_icon_home
-                            "briefcase" -> R.string.tab_icon_briefcase
-                            "folder" -> R.string.tab_icon_folder
-                            "globe" -> R.string.tab_icon_globe
-                            "music" -> R.string.tab_icon_music
-                            "camera" -> R.string.tab_icon_camera
-                            "message" -> R.string.tab_icon_chat
-                            "phone" -> R.string.tab_icon_phone
-                            "mail" -> R.string.tab_icon_mail
-                            "cart" -> R.string.tab_icon_cart
-                            "gamepad" -> R.string.tab_icon_gamepad
-                            "heart" -> R.string.tab_icon_heart
-                            "bolt" -> R.string.tab_icon_bolt
-                            "palette" -> R.string.tab_icon_palette
-                            "book" -> R.string.tab_icon_book
-                            "tool" -> R.string.tab_icon_tool
-                            "settings" -> R.string.tab_icon_settings
-                            "lock" -> R.string.tab_icon_lock
-                            "calendar" -> R.string.tab_icon_calendar
-                            "clock" -> R.string.tab_icon_clock
-                            "search" -> R.string.tab_icon_search
-                            "mic" -> R.string.tab_icon_mic
-                            "person" -> R.string.tab_icon_person
-                            "play" -> R.string.tab_icon_play
-                            "download" -> R.string.tab_icon_download
-                            "link" -> R.string.tab_icon_link
-                            "pin" -> R.string.tab_icon_pin
-                            "tag" -> R.string.tab_icon_tag
-                            "archive" -> R.string.tab_icon_archive
-                            "shield" -> R.string.tab_icon_shield
-                            "refresh" -> R.string.tab_icon_refresh
-                            "history" -> R.string.tab_icon_history
-                            "bookmark" -> R.string.tab_icon_bookmark
-                            "note" -> R.string.tab_icon_note
-                            "image" -> R.string.tab_icon_image
-                            "sun" -> R.string.tab_icon_sun
-                            "moon" -> R.string.tab_icon_moon
-                            "sparkle" -> R.string.tab_icon_sparkle
-                            "widgets" -> R.string.tab_icon_widgets
-                            "layers" -> R.string.tab_icon_layers
-                            "cloud" -> R.string.tab_icon_cloud
-                            "plane" -> R.string.tab_icon_plane
-                            "car" -> R.string.tab_icon_car
-                            "wallet" -> R.string.tab_icon_wallet
-                            "gift" -> R.string.tab_icon_gift
-                            "film" -> R.string.tab_icon_film
-                            "headphones" -> R.string.tab_icon_headphones
-                            "code" -> R.string.tab_icon_code
-                            "flag" -> R.string.tab_icon_flag
-                            "coffee" -> R.string.tab_icon_coffee
-                            "map" -> R.string.tab_icon_map
-                            "paw" -> R.string.tab_icon_paw
-                            else -> R.string.tab_icon_none
+                            "apps" -> S.s.tab_icon_apps
+                            "star" -> S.s.tab_icon_star
+                            "home" -> S.s.tab_icon_home
+                            "briefcase" -> S.s.folder_sample_name
+                            "folder" -> S.s.tab_icon_folder
+                            "globe" -> S.s.tab_icon_globe
+                            "music" -> S.s.tab_icon_music
+                            "camera" -> S.s.sample_app_camera
+                            "message" -> S.s.tab_icon_chat
+                            "phone" -> S.s.tab_icon_phone
+                            "mail" -> S.s.tab_icon_mail
+                            "cart" -> S.s.tab_icon_cart
+                            "gamepad" -> S.s.tab_icon_gamepad
+                            "heart" -> S.s.tab_icon_heart
+                            "bolt" -> S.s.tab_icon_bolt
+                            "palette" -> S.s.tab_icon_palette
+                            "book" -> S.s.tab_icon_book
+                            "tool" -> S.s.tab_icon_tool
+                            "settings" -> S.s.settings
+                            "lock" -> S.s.tab_icon_lock
+                            "calendar" -> S.s.tab_icon_calendar
+                            "clock" -> S.s.clock
+                            "search" -> S.s.tab_icon_search
+                            "mic" -> S.s.tab_icon_mic
+                            "person" -> S.s.tab_icon_person
+                            "play" -> S.s.tab_icon_play
+                            "download" -> S.s.tab_icon_download
+                            "link" -> S.s.tab_icon_link
+                            "pin" -> S.s.tab_icon_pin
+                            "tag" -> S.s.tab_icon_tag
+                            "archive" -> S.s.tab_icon_archive
+                            "shield" -> S.s.tab_icon_shield
+                            "refresh" -> S.s.tab_icon_refresh
+                            "history" -> S.s.tab_icon_history
+                            "bookmark" -> S.s.tab_icon_bookmark
+                            "note" -> S.s.tab_icon_note
+                            "image" -> S.s.tab_icon_image
+                            "sun" -> S.s.tab_icon_sun
+                            "moon" -> S.s.night_dark_label
+                            "sparkle" -> S.s.tab_icon_sparkle
+                            "widgets" -> S.s.tab_icon_widgets
+                            "layers" -> S.s.tab_icon_layers
+                            "cloud" -> S.s.tab_icon_cloud
+                            "plane" -> S.s.tab_icon_plane
+                            "car" -> S.s.tab_icon_car
+                            "wallet" -> S.s.tab_icon_wallet
+                            "gift" -> S.s.tab_icon_gift
+                            "film" -> S.s.tab_icon_film
+                            "headphones" -> S.s.tab_icon_headphones
+                            "code" -> S.s.tab_icon_code
+                            "flag" -> S.s.tab_icon_flag
+                            "coffee" -> S.s.tab_icon_coffee
+                            "map" -> S.s.tab_icon_map
+                            "paw" -> S.s.tab_icon_paw
+                            else -> S.s.tab_icon_none
                         },
                     )
             }
@@ -1585,7 +1575,7 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
         grid.removeAllViews()
         val shown = dev.vulcanlauncher.icons.filterTabIcons(choices, query)
         val cards = mutableListOf<Pair<String?, LinearLayout>>()
-        shown.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+        shown.chunks(columns).forEachIndexed { rowIndex, rowItems ->
             val row =
                 LinearLayout(this).apply {
                     isBaselineAligned = false
@@ -1664,20 +1654,7 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
         scroll.scrollTo(0, 0)
     }
 
-    val searchField =
-        field("", getString(R.string.search_icons)).apply {
-            addTextChangedListener(
-                object : android.text.TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
-                    override fun afterTextChanged(s: android.text.Editable?) {
-                        renderGrid(s?.toString().orEmpty())
-                    }
-                },
-            )
-        }
+    val searchField = field("", getString(S.s.search_icons)).apply { onTextChanged { renderGrid(it) } }
 
     fun customChip(icon: String, label: String, onClick: () -> Unit): View =
         LinearLayout(this).apply {
@@ -1704,14 +1681,14 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                     orientation = LinearLayout.HORIZONTAL
                     if (packs.isNotEmpty()) {
                         addView(
-                            customChip("palette", getString(R.string.set_iconPack)) {
+                            customChip("palette", getString(S.s.set_iconPack)) {
                                 val packRows = packs.map { (pkg, name) ->
                                     runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() to name
                                 }
-                                pickList(getString(R.string.set_iconPack), packRows) { idx ->
+                                pickList(getString(S.s.set_iconPack), packRows) { idx ->
                                     val pkg = packs[idx].first
                                     if (dev.vulcanlauncher.icons.loadIconPack(this@pickTabIcon, pkg) == null) {
-                                        toast(getString(R.string.icon_pack_unreadable))
+                                        toast(getString(S.s.icon_pack_unreadable))
                                     } else {
                                         val token =
                                             dev.vulcanlauncher.IconGridActivity.setPick { code ->
@@ -1738,8 +1715,8 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                         )
                     }
                     addView(
-                        customChip("apps", getString(R.string.icon_from_app)) {
-                            pickApp(getString(R.string.icon_from_app)) { app ->
+                        customChip("apps", getString(S.s.icon_from_app)) {
+                            pickApp(getString(S.s.icon_from_app)) { app ->
                                 dlg.dismiss()
                                 done("app:${app.pkg}/${app.cls}")
                             }
@@ -1748,7 +1725,7 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                     )
                     (this@pickTabIcon as? dev.vulcanlauncher.MainActivity)?.let { main ->
                         addView(
-                            customChip("image", getString(R.string.icon_from_gallery)) {
+                            customChip("image", getString(S.s.icon_from_gallery)) {
                                 dlg.dismiss()
                                 main.pickImage { uri -> done("uri:$uri") }
                             },
@@ -1771,10 +1748,10 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
         }
     dlg =
         sheet()
-            .setTitle(R.string.tab_icon)
+            .setTitle(S.s.tab_icon)
             .setView(box)
-            .setPositiveButton(R.string.done) { _, _ -> done(picked) }
-            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(S.s.done) { _, _ -> done(picked) }
+            .setNegativeButton(S.s.cancel, null)
             .show()
 }
 
@@ -1783,7 +1760,7 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
  * it into the other kind, and Delete beside Done.
  */
 fun VulcanActivity.editGroup(g: Group) {
-    val name = field(g.name, getString(R.string.name))
+    val name = field(g.name, getString(S.s.name))
     var color = g.color
     var icon = g.icon
     var keepInDrawer = g.keepInDrawer
@@ -1808,7 +1785,7 @@ fun VulcanActivity.editGroup(g: Group) {
             when {
                 typed.isEmpty() || typed == cur.name -> cur.name
                 nameTaken(groups, typed) -> {
-                    toast(getString(R.string.group_exists))
+                    toast(getString(S.s.group_exists))
                     cur.name
                 }
                 else -> typed
@@ -1861,7 +1838,7 @@ fun VulcanActivity.editGroup(g: Group) {
             clipToOutline = true
         }
     rows.addView(
-        listItem(symbol("apps"), getString(R.string.choose_apps), appNames(g.apps).ifEmpty { null }) {
+        listItem(symbol("apps"), getString(S.s.choose_apps), appNames(g.apps).ifEmpty { null }) {
             d.dismiss()
             keep()
             chooseApps(now, g.apps, store.groups(), now) { apps, rest ->
@@ -1871,7 +1848,7 @@ fun VulcanActivity.editGroup(g: Group) {
     )
     if (g.type == GroupType.FOLDER && g.apps.size > 1) {
         rows.addView(
-            listItem(symbol("sort"), getString(R.string.folder_sort)) {
+            listItem(symbol("sort"), getString(S.s.folder_sort)) {
                 d.dismiss()
                 keep()
                 current()?.let(::sortDrawerFolder)
@@ -1881,19 +1858,20 @@ fun VulcanActivity.editGroup(g: Group) {
     if (g.type == GroupType.FOLDER) {
         val allGroups = store.groups()
         val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
-        val tabChoices: List<Pair<String?, String>> = buildList {
-            add(null to getString(R.string.folder_tab_default, allTabName()))
-            allGroups.filter { it.type == GroupType.TAB }.forEach { t -> add(t.name to t.name) }
-            if (hasWork) add("work" to getString(R.string.tab_work))
-        }
+        val tabChoices: List<Pair<String?, String>> =
+            ArrayList<Pair<String?, String>>().apply {
+                add(null to getString(S.s.folder_tab_default, allTabName()))
+                allGroups.filter { it.type == GroupType.TAB }.forEach { t -> add(t.name to t.name) }
+                if (hasWork) add("work" to getString(S.s.tab_work))
+            }
         if (tabChoices.size > 1) {
             fun labelOf(t: String?) = tabChoices.firstOrNull { it.first == t }?.second ?: tabChoices.first().second
             lateinit var tabRow: View
             tabRow =
-                listItem(symbol("tabs"), getString(R.string.folder_tab), labelOf(folderTab)) {
+                listItem(symbol("tabs"), getString(S.s.folder_tab), labelOf(folderTab)) {
                     val chosen = tabChoices.indexOfFirst { it.first == folderTab }.coerceAtLeast(0)
                     sheet()
-                        .setTitle(R.string.folder_tab)
+                        .setTitle(S.s.folder_tab)
                         .setSingleChoiceItems(tabChoices.map { it.second }.toTypedArray(), chosen) { dlg, i ->
                             dlg.dismiss()
                             folderTab = tabChoices[i].first
@@ -1910,8 +1888,8 @@ fun VulcanActivity.editGroup(g: Group) {
         rows.addView(
             listItem(
                     symbol("show"),
-                    getString(R.string.folder_keep_in_drawer),
-                    getString(R.string.folder_keep_in_drawer_info),
+                    getString(S.s.folder_keep_in_drawer),
+                    getString(S.s.folder_keep_in_drawer_info),
                     trailing = toggle,
                 ) {
                     keepInDrawer = !keepInDrawer
@@ -1922,7 +1900,7 @@ fun VulcanActivity.editGroup(g: Group) {
     }
     if (g.type == GroupType.TAB)
         rows.addView(
-            listItem(symbol("drag"), getString(R.string.arrange_apps)) {
+            listItem(symbol("drag"), getString(S.s.arrange_apps)) {
                 d.dismiss()
                 keep()
                 val cur = current()
@@ -1946,13 +1924,13 @@ fun VulcanActivity.editGroup(g: Group) {
             dot.background =
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: drawerTabFill())
+                    setColor(parseColorOrNull(color) ?: drawerTabFill())
                     setStroke(dp.toInt(), m3.outlineVariant)
                 }
         }
         show()
         rows.addView(
-            listItem(symbol("palette"), getString(R.string.tab_color), trailing = dot) {
+            listItem(symbol("palette"), getString(S.s.tab_color), trailing = dot) {
                 pickTabColor(g.name, color) {
                     color = it
                     show()
@@ -1972,7 +1950,7 @@ fun VulcanActivity.editGroup(g: Group) {
         }
         showIcon()
         rows.addView(
-            listItem(symbol("star"), getString(R.string.tab_icon), trailing = iconPreview) {
+            listItem(symbol("star"), getString(S.s.tab_icon), trailing = iconPreview) {
                 pickTabIcon(icon) {
                     icon = it
                     showIcon()
@@ -1984,8 +1962,8 @@ fun VulcanActivity.editGroup(g: Group) {
         rows.addView(
             listItem(
                     symbol("download"),
-                    getString(R.string.tab_catch_new),
-                    getString(R.string.tab_catch_new_info),
+                    getString(S.s.tab_catch_new),
+                    getString(S.s.tab_catch_new_info),
                     trailing = catchToggle,
                 ) {
                     catchAll = !catchAll
@@ -1998,7 +1976,7 @@ fun VulcanActivity.editGroup(g: Group) {
     rows.addView(
         listItem(
             symbol(if (other == GroupType.TAB) "tabs" else "folder"),
-            getString(if (other == GroupType.TAB) R.string.convert_to_tab else R.string.convert_to_folder),
+            getString(if (other == GroupType.TAB) S.s.convert_to_tab else S.s.convert_to_folder),
         ) {
             keep()
             current()?.let { cur ->
@@ -2030,7 +2008,7 @@ fun VulcanActivity.editGroup(g: Group) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, (16 * dp).toInt(), 0, 0)
             addView(
-                text(getString(R.string.delete), 14f, m3.error, medium = true).apply {
+                text(getString(S.s.delete), 14f, m3.error, medium = true).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     minHeight = (44 * dp).toInt()
                     setPadding((12 * dp).toInt(), 0, (16 * dp).toInt(), 0)
@@ -2052,7 +2030,7 @@ fun VulcanActivity.editGroup(g: Group) {
             )
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             addView(
-                text(getString(R.string.done), 14f, m3.onPrimary, medium = true).apply {
+                text(getString(S.s.done), 14f, m3.onPrimary, medium = true).apply {
                     gravity = Gravity.CENTER
                     minHeight = (44 * dp).toInt()
                     setPadding((24 * dp).toInt(), 0, (24 * dp).toInt(), 0)
@@ -2073,7 +2051,7 @@ fun VulcanActivity.editGroup(g: Group) {
  * Keep in all, and Hide this tab when another user tab is shown. Shared between the drawer and Settings › Tabs.
  */
 fun VulcanActivity.editAllTab() {
-    val name = field(allTabName(), getString(R.string.name))
+    val name = field(allTabName(), getString(S.s.name))
     var color = allTabColor()
     var icon = allTabIcon()
     lateinit var d: android.app.AlertDialog
@@ -2108,21 +2086,21 @@ fun VulcanActivity.editAllTab() {
         dot.background =
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: drawerTabFill())
+                setColor(parseColorOrNull(color) ?: drawerTabFill())
                 setStroke(dp.toInt(), m3.outlineVariant)
             }
     }
     show()
     val otherTab =
         store.groups().firstOrNull { it.type == GroupType.TAB && !it.hidden }?.name
-            ?: getString(R.string.tab_work).takeIf {
+            ?: getString(S.s.tab_work).takeIf {
                 home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
             }
-            ?: getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null }
+            ?: getString(S.s.tab_private).takeIf { home.repo.spaces.privateUser != null }
     rows.addView(
-        listItem(symbol("palette"), getString(R.string.tab_color), trailing = dot) {
+        listItem(symbol("palette"), getString(S.s.tab_color), trailing = dot) {
             pickTabColor(
-                name.text.toString().trim().ifEmpty { getString(R.string.tab_all) },
+                name.text.toString().trim().ifEmpty { getString(S.s.tab_all) },
                 color,
                 otherTab,
             ) {
@@ -2144,7 +2122,7 @@ fun VulcanActivity.editAllTab() {
     }
     showIcon()
     rows.addView(
-        listItem(symbol("star"), getString(R.string.tab_icon), trailing = iconPreview) {
+        listItem(symbol("star"), getString(S.s.tab_icon), trailing = iconPreview) {
             pickTabIcon(icon) {
                 icon = it
                 showIcon()
@@ -2152,7 +2130,7 @@ fun VulcanActivity.editAllTab() {
         },
     )
     rows.addView(
-        checkRow(getString(R.string.set_keepInAll), looks.on("keepInAll")) {
+        checkRow(getString(S.s.set_keepInAll), looks.on("keepInAll")) {
             looks[LOOKS.first { c -> c.key == "keepInAll" }] = if (it) "on" else "off"
             home.drawerOrNull?.invalidate()
             (this as? SettingsActivity)?.changed()
@@ -2162,7 +2140,7 @@ fun VulcanActivity.editAllTab() {
     val hasVisibleTab = store.groups().any { it.type == GroupType.TAB && !it.hidden }
     if (!allHidden && hasVisibleTab)
         rows.addView(
-            listItem(symbol("hide"), getString(R.string.tab_all_hide), getString(R.string.tab_all_hide_info)) {
+            listItem(symbol("hide"), getString(S.s.tab_all_hide), getString(S.s.tab_all_hide_info)) {
                 store.edit { data.putBoolean(ALL_HIDDEN, true) }
                 d.dismiss()
             },
@@ -2173,7 +2151,7 @@ fun VulcanActivity.editAllTab() {
             gravity = Gravity.END
             setPadding(0, (16 * dp).toInt(), 0, 0)
             addView(
-                text(getString(R.string.done), 14f, m3.onPrimary, medium = true).apply {
+                text(getString(S.s.done), 14f, m3.onPrimary, medium = true).apply {
                     gravity = Gravity.CENTER
                     minHeight = (44 * dp).toInt()
                     setPadding((24 * dp).toInt(), 0, (24 * dp).toInt(), 0)
@@ -2190,7 +2168,7 @@ fun VulcanActivity.editAllTab() {
         val typed = name.text.toString().trim()
         store.edit {
             data.also {
-                it.putData(ALL_NAME, typed.takeIf { t -> t.isNotEmpty() && t != getString(R.string.tab_all) })
+                it.putData(ALL_NAME, typed.takeIf { t -> t.isNotEmpty() && t != getString(S.s.tab_all) })
                 it.putData(ALL_COLOR, color)
                 it.putData(ALL_ICON, icon)
             }
@@ -2245,7 +2223,7 @@ fun VulcanActivity.deleteGroup(g: Group) {
             addView(
                 text(
                     resources.getQuantityString(
-                        if (g.type == GroupType.TAB) R.plurals.delete_tab_message else R.plurals.delete_folder_message,
+                        if (g.type == GroupType.TAB) S.p.delete_tab_message else S.p.delete_folder_message,
                         g.apps.size,
                         g.apps.size,
                     ),
@@ -2263,10 +2241,10 @@ fun VulcanActivity.deleteGroup(g: Group) {
     val d =
         dialog()
             .setIcon(symbol("delete", m3.error))
-            .setTitle(getString(R.string.delete_group_title, g.name))
+            .setTitle(getString(S.s.delete_group_title, g.name))
             .setView(body)
-            .setPositiveButton(R.string.delete) { _, _ -> go() }
-            .setNegativeButton(R.string.cancel) { _, _ -> back() }
+            .setPositiveButton(S.s.delete) { _, _ -> go() }
+            .setNegativeButton(S.s.cancel) { _, _ -> back() }
             .setOnCancelListener { back() }
             .show()
     d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.setTextColor(m3.error)
@@ -2296,15 +2274,15 @@ fun VulcanActivity.addToGroup(key: String) {
             } + extra,
         )
     sheet()
-        .setTitle(R.string.add_to_group)
+        .setTitle(S.s.add_to_group)
         .setMultiChoiceItems(groups.map { it.name }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
-        .setPositiveButton(R.string.ok) { _, _ -> save() }
-        .setNegativeButton(R.string.cancel, null)
-        .setNeutralButton(R.string.new_folder) { _, _ ->
+        .setPositiveButton(S.s.ok) { _, _ -> save() }
+        .setNegativeButton(S.s.cancel, null)
+        .setNeutralButton(S.s.new_folder) { _, _ ->
             askFolderName { name, keepInDrawer ->
                 // Groups are found by name: a second one of the same name would be edited and deleted along with the
                 // first.
-                if (nameTaken(groups, name)) toast(R.string.group_exists)
+                if (nameTaken(groups, name)) toast(S.s.group_exists)
                 else save(listOf(Group(name, GroupType.FOLDER, listOf(key), keepInDrawer = keepInDrawer)))
             }
         }
@@ -2326,7 +2304,7 @@ private fun SettingsActivity.suggestFolders() {
             .entries
             .sortedByDescending { (_, keys) -> keys.count { it !in foldered } }
     if (ideas.isEmpty()) {
-        toast(getString(R.string.no_new_categories))
+        toast(getString(S.s.no_new_categories))
         return
     }
     val on = ideas.map { it.key }.toMutableSet()
@@ -2334,7 +2312,7 @@ private fun SettingsActivity.suggestFolders() {
     lateinit var d: android.app.AlertDialog
     fun cta() =
         d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.apply {
-            text = if (on.isEmpty()) getString(R.string.create) else getString(R.string.create_n, on.size)
+            text = if (on.isEmpty()) getString(S.s.create) else getString(S.s.create_n, on.size)
             isEnabled = on.isNotEmpty()
         }
     val box =
@@ -2342,7 +2320,7 @@ private fun SettingsActivity.suggestFolders() {
             orientation = LinearLayout.VERTICAL
             setPadding((8 * dp).toInt(), 0, (8 * dp).toInt(), 0)
             addView(
-                text(getString(R.string.suggest_info), 14f, m3.onSurfaceVariant).apply {
+                text(getString(S.s.suggest_info), 14f, m3.onSurfaceVariant).apply {
                     setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), (8 * dp).toInt())
                 },
             )
@@ -2391,7 +2369,7 @@ private fun SettingsActivity.suggestFolders() {
             }
             if (ideas.any { (n, _) -> groups.none { it.name == n && it.type == GroupType.FOLDER } })
                 addView(
-                    checkRow(getString(R.string.folder_keep_in_drawer), false) { keepInDrawer = it }
+                    checkRow(getString(S.s.folder_keep_in_drawer), false) { keepInDrawer = it }
                         .apply {
                             setPaddingRelative((8 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), 0)
                         },
@@ -2399,15 +2377,15 @@ private fun SettingsActivity.suggestFolders() {
         }
     d =
         sheet()
-            .setTitle(R.string.suggest_title)
+            .setTitle(S.s.suggest_title)
             .setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton(R.string.create) { _, _ ->
+            .setPositiveButton(S.s.create) { _, _ ->
                 val (out, count, added) = smartGroups(store.groups(), byName.filterKeys { it in on }, keepInDrawer)
-                if (count > 0) toast(resources.getQuantityString(R.plurals.created_folders, count, count))
-                else if (added > 0) toast(resources.getQuantityString(R.plurals.added_to_folders, added, added))
+                if (count > 0) toast(resources.getQuantityString(S.p.created_folders, count, count))
+                else if (added > 0) toast(resources.getQuantityString(S.p.added_to_folders, added, added))
                 saveGroups(out)
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(S.s.cancel, null)
             .show()
     cta()
 }
@@ -2446,10 +2424,10 @@ private fun SettingsActivity.smartCategories(): Map<String, List<String>> {
             .toMap() // the first role listed wins
     val names =
         mapOf(
-            CAT_FINANCE to R.string.cat_finance,
-            CAT_SHOPPING to R.string.cat_shopping,
-            CAT_HEALTH to R.string.cat_health,
-            CAT_TOOLS to R.string.cat_tools,
+            CAT_FINANCE to S.s.cat_finance,
+            CAT_SHOPPING to S.s.cat_shopping,
+            CAT_HEALTH to S.s.cat_health,
+            CAT_TOOLS to S.s.cat_tools,
         )
     // Hidden and Private Space apps stay out of suggested folders, as they do out of All apps.
     val hidden = home.repo.spaces.hidden

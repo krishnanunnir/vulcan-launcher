@@ -18,7 +18,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.vulcanlauncher.BadgeService
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.icons.badgeOutline
@@ -26,6 +26,7 @@ import dev.vulcanlauncher.icons.outlinePath
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
@@ -95,8 +96,8 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
 
     fun shortStyleLabel(key: String) =
         when (key) {
-            "numeric" -> getString(R.string.badges_numeric_short)
-            "dynamic" -> getString(R.string.badges_dynamic_short)
+            "numeric" -> getString(S.s.badges_numeric_short)
+            "dynamic" -> getString(S.s.badges_dynamic_short)
             else -> choiceName(styleChoice, styleChoice.values.indexOf(key).coerceAtLeast(0))
         }
 
@@ -237,7 +238,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 },
             )
             val gap = (6 * dp).roundToInt()
-            values.chunked(2).forEachIndexed { rowIdx, pair ->
+            values.chunks(2).forEachIndexed { rowIdx, pair ->
                 val row =
                     LinearLayout(context).apply {
                         // Corner labels ("Top left", "Top right") are physical screen corners: keep left on the left in
@@ -295,9 +296,9 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
         // 1. Live 3-icon wallpaper preview
         val samples =
             listOf(
-                Triple(getString(R.string.badge_sample_messages), 0xFF4E8F3A.toInt(), 1 to 4),
-                Triple(getString(R.string.badge_sample_mail), 0xFF3B82F6.toInt(), 2 to 12),
-                Triple(getString(R.string.badge_sample_calendar), 0xFFE8721C.toInt(), 3 to 1),
+                Triple(getString(S.s.badge_sample_messages), 0xFF4E8F3A.toInt(), 1 to 4),
+                Triple(getString(S.s.badge_sample_mail), 0xFF3B82F6.toInt(), 2 to 12),
+                Triple(getString(S.s.badge_sample_calendar), 0xFFE8721C.toInt(), 3 to 1),
             )
         val iconSide = scaledPreviewHeight(fraction = 0.065f, minDp = 42f, maxDp = 48f)
         val previewContent =
@@ -358,7 +359,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 val caption =
                     when (mode) {
                         BadgeMode.OFF -> null
-                        BadgeMode.DYNAMIC -> getString(R.string.badges_preview_dynamic)
+                        BadgeMode.DYNAMIC -> getString(S.s.badges_preview_dynamic)
                         else ->
                             listOf(
                                     shortStyleLabel(styleKey),
@@ -398,7 +399,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
         bannerHolder.visibility = if (needsPerm) View.VISIBLE else View.GONE
         if (needsPerm) {
             val allowBtn =
-                text(getString(R.string.perm_allow), 13f, onColor(tabFill()), medium = true).apply {
+                text(getString(S.s.perm_allow), 13f, onColor(tabFill()), medium = true).apply {
                     gravity = Gravity.CENTER
                     minimumHeight = (48 * dp).roundToInt()
                     minWidth = (48 * dp).roundToInt()
@@ -412,7 +413,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                     setOnClickListener {
                         tick()
                         runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                            .onFailure { toast(R.string.no_app_handles) }
+                            .onFailure { toast(S.s.no_app_handles) }
                     }
                 }
             val banner =
@@ -428,8 +429,8 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                     addView(
                         LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
-                            addView(text(getString(R.string.badges_perm_title), 14f, m3.onSurface, medium = true))
-                            addView(text(getString(R.string.badges_perm_info), 12.5f, m3.onSurfaceVariant))
+                            addView(text(getString(S.s.badges_perm_title), 14f, m3.onSurface, medium = true))
+                            addView(text(getString(S.s.badges_perm_info), 12.5f, m3.onSurfaceVariant))
                         },
                         LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (10 * dp).roundToInt() },
                     )
@@ -491,7 +492,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
         appearHolder.removeAllViews()
         if (!enabled) {
             appearHolder.addView(
-                text(getString(R.string.badges_pick_style), 13f, m3.onSurfaceVariant).apply {
+                text(getString(S.s.badges_pick_style), 13f, m3.onSurfaceVariant).apply {
                     gravity = Gravity.CENTER
                     val h = (24 * dp).roundToInt()
                     setPaddingRelative(h, (14 * dp).roundToInt(), h, (8 * dp).roundToInt())
@@ -589,7 +590,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                     colorChoice,
                     colorKey,
                     enabled = enabled,
-                    disabledSummary = getString(R.string.badges_off_unused),
+                    disabledSummary = getString(S.s.badges_off_unused),
                 ) { picked ->
                     applyChoice(colorChoice, picked)
                     renderAll()

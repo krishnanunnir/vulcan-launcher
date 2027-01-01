@@ -25,7 +25,7 @@ import android.widget.TextClock
 import android.widget.TextView
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.IconStyle
@@ -34,6 +34,7 @@ import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.badgeMode
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.settings.Reorder
@@ -45,6 +46,7 @@ import dev.vulcanlauncher.ui.colorKey
 import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.onHold
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -190,14 +192,15 @@ fun MainActivity.addNowCard() {
     val hiddenNotes =
         store.data.getString(NOW_NOTES_HIDDEN, null) == "on" &&
             (store.notes().isNotEmpty() || store.bookmarks().isNotEmpty())
-    val choices = buildList {
-        add("apps" to R.string.now_card_apps)
-        add("widget" to R.string.now_card_widget)
-        if (search) add("search" to R.string.sec_search_bar)
-        if (hiddenNotes) add("notes" to R.string.now_notes_bookmarks)
-    }
+    val choices =
+        ArrayList<Pair<String, Int>>().apply {
+            add("apps" to S.s.now_card_apps)
+            add("widget" to S.s.now_card_widget)
+            if (search) add("search" to S.s.set_searchBar)
+            if (hiddenNotes) add("notes" to S.s.now_notes_bookmarks)
+        }
     sheet()
-        .setTitle(R.string.now_add_card)
+        .setTitle(S.s.now_add_card)
         .setItems(choices.map { getString(it.second) }.toTypedArray()) { _, which ->
             when (choices[which].first) {
                 "widget" -> {
@@ -219,7 +222,7 @@ fun MainActivity.addNowCard() {
                 }
             }
             // As Nova's new drawer tab: name it, then tick its apps in the same list (icons, search) drawer groups use.
-            askName(getString(R.string.now_card_apps)) { name ->
+            askName(getString(S.s.now_card_apps)) { name ->
                 appSwitches(name, emptyList()) { keys ->
                     val picked =
                         keys.mapNotNull(repo.apps::get).map {
@@ -482,12 +485,11 @@ private fun MainActivity.buildNow(): NowPanel {
     fun media(): View? {
         val picked = pickNowMedia()
         when (picked) {
-            NowMedia.Off,
-            NowMedia.None -> return null
+            null -> return null
             NowMedia.NoAccess ->
                 return card(
-                    getString(R.string.now_media),
-                    action(getString(R.string.now_notification_access)) {
+                    getString(S.s.now_media),
+                    action(getString(S.s.now_notification_access)) {
                         runCatching {
                             startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         }
@@ -531,7 +533,7 @@ private fun MainActivity.buildNow(): NowPanel {
         var on = c.playbackState?.state == PlaybackState.STATE_PLAYING
         fun updatePlayIcon() {
             playBtn.setImageDrawable(symbol(if (on) "pause" else "play", m3.onPrimary))
-            playBtn.contentDescription = getString(if (on) R.string.media_pause else R.string.media_play)
+            playBtn.contentDescription = getString(if (on) S.s.media_pause else S.s.media_play)
         }
         val body =
             LinearLayout(this).apply {
@@ -554,7 +556,7 @@ private fun MainActivity.buildNow(): NowPanel {
                         orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                         gravity = if (compact) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
                         titleView =
-                            text(title ?: getString(R.string.now_playing), if (compact) 15f else 16f).apply {
+                            text(title ?: getString(S.s.now_playing), if (compact) 15f else 16f).apply {
                                 maxLines = 1
                                 ellipsize = android.text.TextUtils.TruncateAt.END
                             }
@@ -572,7 +574,7 @@ private fun MainActivity.buildNow(): NowPanel {
                 )
                 if (!compact)
                     addView(
-                        iconButton("prev", getString(R.string.media_previous), m3.onSurfaceVariant) {
+                        iconButton("prev", getString(S.s.media_previous), m3.onSurfaceVariant) {
                             c.transportControls.skipToPrevious()
                         },
                     )
@@ -592,7 +594,7 @@ private fun MainActivity.buildNow(): NowPanel {
                 addView(playBtn, LinearLayout.LayoutParams(button, button))
                 if (!compact)
                     addView(
-                        iconButton("next", getString(R.string.media_next), m3.onSurfaceVariant) {
+                        iconButton("next", getString(S.s.media_next), m3.onSurfaceVariant) {
                             c.transportControls.skipToNext()
                         },
                     )
@@ -602,7 +604,7 @@ private fun MainActivity.buildNow(): NowPanel {
                         override fun onMetadataChanged(metadata: android.media.MediaMetadata?) {
                             val nextTitle = mediaTitle(metadata)
                             val nextArtist = mediaArtist(metadata)
-                            titleView.text = nextTitle ?: getString(R.string.now_playing)
+                            titleView.text = nextTitle ?: getString(S.s.now_playing)
                             artistView.text = nextArtist
                             val bmp = mediaArt(metadata)
                             artView.setImageBitmap(bmp)
@@ -633,49 +635,52 @@ private fun MainActivity.buildNow(): NowPanel {
         }
             .getOrDefault(c.packageName)
         // Nova's Search and Share buttons, kept in the hold menu so the card keeps its three controls.
-        val menu = buildList {
-            add(
-                entry("resize", getString(if (compact) R.string.now_media_full else R.string.now_media_compact)) {
-                    store.edit {
-                        data.apply { if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on") }
-                    }
-                    reopenNow()
-                },
-            )
-            if (title != null) {
-                add(entry("search", getString(R.string.search)) { webSearch(song.joinToString(" ")) })
+        val menu =
+            ArrayList<Triple<String, String, () -> Unit>>().apply {
                 add(
-                    entry("share", getString(R.string.share)) {
-                        val send =
-                            Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, song.joinToString(" – "))
-                        runCatching { startActivity(Intent.createChooser(send, null)) }
+                    entry("resize", getString(if (compact) S.s.now_media_full else S.s.now_media_compact)) {
+                        store.edit {
+                            data.apply {
+                                if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on")
+                            }
+                        }
+                        reopenNow()
+                    },
+                )
+                if (title != null) {
+                    add(entry("search", getString(S.s.search)) { webSearch(song.joinToString(" ")) })
+                    add(
+                        entry("share", getString(S.s.share)) {
+                            val send =
+                                Intent(Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(Intent.EXTRA_TEXT, song.joinToString(" – "))
+                            runCatching { startActivity(Intent.createChooser(send, null)) }
+                        },
+                    )
+                }
+                add(
+                    entry("hide", getString(S.s.now_media_hide, app)) {
+                        store.edit { data.putString(NOW_MEDIA_HIDDEN, (hidden + c.packageName).joinToString(",")) }
+                        reopenNow()
                     },
                 )
             }
-            add(
-                entry("hide", getString(R.string.now_media_hide, app)) {
-                    store.edit { data.putString(NOW_MEDIA_HIDDEN, (hidden + c.packageName).joinToString(",")) }
-                    reopenNow()
-                },
-            )
-        }
-        return card(if (compact) null else getString(R.string.now_media), body, menu)
+        return card(if (compact) null else getString(S.s.now_media), body, menu)
     }
 
     fun calendar(): View? {
         if (!looks.on("nowCalendar")) return null
         if (!granted(Manifest.permission.READ_CALENDAR))
             return card(
-                getString(R.string.now_upcoming),
-                ask(Manifest.permission.READ_CALENDAR, getString(R.string.now_allow_calendar)),
+                getString(S.s.now_upcoming),
+                ask(Manifest.permission.READ_CALENDAR, getString(S.s.now_allow_calendar)),
             )
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val cardView = card(getString(R.string.now_upcoming), body).apply { visibility = View.GONE }
+        val cardView = card(getString(S.s.now_upcoming), body).apply { visibility = View.GONE }
         val alive = lifetime.token()
         val app = applicationContext
-        val allDayFmt = getString(R.string.now_all_day, "%s")
+        val allDayFmt = getString(S.s.now_all_day, "%s")
         nowWorker.execute {
             val now = System.currentTimeMillis()
             val uri =
@@ -779,12 +784,12 @@ private fun MainActivity.buildNow(): NowPanel {
         if (!looks.on("nowContacts")) return null
         if (!granted(Manifest.permission.READ_CONTACTS))
             return card(
-                getString(R.string.now_favourites),
-                ask(Manifest.permission.READ_CONTACTS, getString(R.string.now_allow_contacts)),
+                getString(S.s.now_favourites),
+                ask(Manifest.permission.READ_CONTACTS, getString(S.s.now_allow_contacts)),
             )
         val row = LinearLayout(this)
         val cardView =
-            card(getString(R.string.now_favourites), HorizontalScrollView(this).apply { addView(row) }).apply {
+            card(getString(S.s.now_favourites), HorizontalScrollView(this).apply { addView(row) }).apply {
                 visibility = View.GONE
             }
         val alive = lifetime.token()
@@ -881,7 +886,7 @@ private fun MainActivity.buildNow(): NowPanel {
                             ?.setPrimaryClip(android.content.ClipData.newPlainText(note.title, copyText))
                         // Android 13+ confirms a copy itself.
                         if (android.os.Build.VERSION.SDK_INT < 33)
-                            toast(R.string.clipboard_copied, note.title.ifBlank { copyText.take(24) })
+                            toast(S.s.clipboard_copied, note.title.ifBlank { copyText.take(24) })
                     }
                 },
             )
@@ -922,14 +927,14 @@ private fun MainActivity.buildNow(): NowPanel {
                                 Intent(Intent.ACTION_VIEW, Uri.parse(bm.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
                         }
-                            .onFailure { toast(R.string.no_app_handles) }
+                            .onFailure { toast(S.s.no_app_handles) }
                     }
                 },
             )
         }
         body.addView(
-            action(getString(R.string.now_add_note)) {
-                    askName(getString(R.string.now_add_note)) { bodyText ->
+            action(getString(S.s.now_add_note)) {
+                    askName(getString(S.s.now_add_note)) { bodyText ->
                         val trimmed = bodyText.trim()
                         if (trimmed.isNotEmpty()) {
                             val next =
@@ -950,12 +955,12 @@ private fun MainActivity.buildNow(): NowPanel {
         )
         val menu =
             listOf(
-                entry("hide", getString(R.string.now_notes_hide)) {
+                entry("hide", getString(S.s.now_notes_hide)) {
                     store.edit { data.putString(NOW_NOTES_HIDDEN, "on") }
                     reopenNow()
                 },
             )
-        return card(getString(R.string.now_notes_bookmarks), body, menu)
+        return card(getString(S.s.now_notes_bookmarks), body, menu)
     }
 
     fun apps(): View? {
@@ -973,29 +978,30 @@ private fun MainActivity.buildNow(): NowPanel {
             reopenNow()
         }
         // As Nova's pinned row: pinned apps lead, in the order you give them; frequent ones fill the rest.
-        fun appMenu(app: dev.vulcanlauncher.model.App) = buildList {
-            val at = pins.indexOf(app.key)
-            if (at < 0) {
-                if (pins.size < NOW_APPS_MAX) add(entry("pin", getString(R.string.now_pin)) { pin(pins + app.key) })
-            } else {
-                // The row runs right to left in a right-to-left language: there, left is later in the list.
-                val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
-                if (at + left in pins.indices)
-                    add(entry("left", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
-                if (at - left in pins.indices)
-                    add(entry("right", getString(R.string.move_right)) { pin(movedBy(pins, app.key, -left)) })
-                add(entry("pin", getString(R.string.now_unpin)) { pin(pins - app.key) })
+        fun appMenu(app: dev.vulcanlauncher.model.App) =
+            ArrayList<Triple<String, String, () -> Unit>>().apply {
+                val at = pins.indexOf(app.key)
+                if (at < 0) {
+                    if (pins.size < NOW_APPS_MAX) add(entry("pin", getString(S.s.now_pin)) { pin(pins + app.key) })
+                } else {
+                    // The row runs right to left in a right-to-left language: there, left is later in the list.
+                    val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
+                    if (at + left in pins.indices)
+                        add(entry("left", getString(S.s.move_left)) { pin(movedBy(pins, app.key, left)) })
+                    if (at - left in pins.indices)
+                        add(entry("right", getString(S.s.move_right)) { pin(movedBy(pins, app.key, -left)) })
+                    add(entry("pin", getString(S.s.now_unpin)) { pin(pins - app.key) })
+                }
+                add(
+                    entry("info", getString(S.s.app_info)) {
+                        runCatching {
+                            launcherApps.startAppDetailsActivity(app.info.componentName, app.info.user, null, null)
+                        }
+                    },
+                )
             }
-            add(
-                entry("info", getString(R.string.app_info)) {
-                    runCatching {
-                        launcherApps.startAppDetailsActivity(app.info.componentName, app.info.user, null, null)
-                    }
-                },
-            )
-        }
         return card(
-            getString(R.string.now_frequent),
+            getString(S.s.now_frequent),
             LinearLayout(this).apply {
                 val st =
                     style("").let {
@@ -1037,7 +1043,7 @@ private fun MainActivity.buildNow(): NowPanel {
     fun custom(c: Item): View? {
         // Picked from the card's menu, so no second question: as Nova's, and as a home widget's Remove.
         val remove =
-            entry("close", getString(R.string.remove)) {
+            entry("close", getString(S.s.remove)) {
                 saveNowCards(nowCards().filter { nowCardId(it) != nowCardId(c) })
                 if (c.isWidget) widgetFlow.dropWidget(c.widgetId)
                 reopenNow()
@@ -1068,17 +1074,18 @@ private fun MainActivity.buildNow(): NowPanel {
             val targetRows = if (Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
             frame.layoutParams = LinearLayout.LayoutParams(-1, nowCardHeightPx(c.h, info.minHeight, targetRows, dp))
             val reconfigurable = info.isReconfigurable()
-            val cardMenu = buildList {
-                add(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) })
-                if (reconfigurable)
-                    add(
-                        entry("settings", getString(R.string.settings)) {
-                            if (!handOffs.launchWidgetSetup(this@buildNow, host, c.widgetId, REQ_RECONFIG))
-                                toast(R.string.cant_open, info.loadLabel(packageManager))
-                        },
-                    )
-                add(remove)
-            }
+            val cardMenu =
+                ArrayList<Triple<String, String, () -> Unit>>().apply {
+                    add(entry("resize", getString(S.s.resize)) { resizeNowCard(c, info, frame) })
+                    if (reconfigurable)
+                        add(
+                            entry("settings", getString(S.s.settings)) {
+                                if (!handOffs.launchWidgetSetup(this@buildNow, host, c.widgetId, REQ_RECONFIG))
+                                    toast(S.s.cant_open, info.loadLabel(packageManager))
+                            },
+                        )
+                    add(remove)
+                }
             return card(
                 runCatching { info.loadLabel(packageManager)?.toString() }
                     .getOrNull()
@@ -1106,7 +1113,7 @@ private fun MainActivity.buildNow(): NowPanel {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 // Six to a row, as the frequent apps card; a short last row keeps the same spacing.
-                shownApps.chunked(6).forEach { row ->
+                shownApps.chunks(6).forEach { row ->
                     addView(
                         LinearLayout(context).apply {
                             row.forEach { (child, li) ->
@@ -1140,7 +1147,7 @@ private fun MainActivity.buildNow(): NowPanel {
     }
     shown.forEach { list.addView(it.second) }
     list.addView(
-        action(getString(R.string.now_add_card)) { addNowCard() }.apply { gravity = Gravity.CENTER_HORIZONTAL },
+        action(getString(S.s.now_add_card)) { addNowCard() }.apply { gravity = Gravity.CENTER_HORIZONTAL },
     )
     // Hold a card (its title or any part that isn't a button) and drag it to a new place; the order is kept.
     val reorder =
@@ -1202,10 +1209,7 @@ private fun MainActivity.buildNow(): NowPanel {
     }
 
     val builtMediaKey = activeNowMediaKey()
-    val nowBg =
-        resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) {
-            runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
-        }
+    val nowBg = resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) { parseColorOrNull(it) }
     return panel.apply {
         mediaKey = builtMediaKey
         this.widgetBindings.addAll(widgetBindings)
@@ -1263,19 +1267,15 @@ private fun MainActivity.buildNow(): NowPanel {
 }
 
 private sealed interface NowMedia {
-    data object Off : NowMedia
-
-    data object NoAccess : NowMedia
-
-    data object None : NowMedia
+    object NoAccess : NowMedia
 
     class Active(val controller: android.media.session.MediaController, val title: String?, val artist: String) :
         NowMedia
 }
 
 /** Single selection rule for the Now page's media card and [activeNowMediaKey] (#245). */
-private fun MainActivity.pickNowMedia(): NowMedia {
-    if (!looks.on("nowMedia")) return NowMedia.Off
+private fun MainActivity.pickNowMedia(): NowMedia? {
+    if (!looks.on("nowMedia")) return null
     val sessions = runCatching {
         getSystemService(MediaSessionManager::class.java)
             .getActiveSessions(ComponentName(this, BadgeService::class.java))
@@ -1288,22 +1288,21 @@ private fun MainActivity.pickNowMedia(): NowMedia {
     val c =
         active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: active.firstOrNull()
-            ?: return NowMedia.None
+            ?: return null
     val md = c.metadata
     val title = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
     val artist =
         (md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
                 ?: md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() })
             .orEmpty()
-    if (title == null && artist.isEmpty()) return NowMedia.None
+    if (title == null && artist.isEmpty()) return null
     return NowMedia.Active(c, title, artist)
 }
 
 /** Identifies the currently active media session shown on Now, or null when none / access denied. */
 private fun MainActivity.activeNowMediaKey(): String? =
     when (val m = pickNowMedia()) {
-        NowMedia.Off,
-        NowMedia.None -> null
+        null -> null
         NowMedia.NoAccess -> "no-access"
         is NowMedia.Active -> "${m.controller.packageName}:${m.controller.sessionToken}"
     }
@@ -1371,11 +1370,11 @@ private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidge
         val last = nowCardSteps(max.toFloat(), min, max)
         val sizes = (List(12) { (first + it * 48 / NOW_CARD_STEP).coerceAtMost(last) } + now).distinct().sorted()
         val names = sizes.map { steps ->
-            val s = getString(R.string.now_card_height, steps * NOW_CARD_STEP)
-            if (steps == now) getString(R.string.resize_current, s) else s
+            val s = getString(S.s.now_card_height, steps * NOW_CARD_STEP)
+            if (steps == now) getString(S.s.resize_current, s) else s
         }
         sheet()
-            .setTitle(R.string.resize)
+            .setTitle(S.s.resize)
             .setItems(names.toTypedArray()) { _, i ->
                 save(sizes[i])
                 reopenNow()
@@ -1390,7 +1389,7 @@ private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidge
     card.addView(
         FrameLayout(this).apply {
             tag = RESIZE_HANDLE
-            contentDescription = getString(R.string.resize)
+            contentDescription = getString(S.s.resize)
             addView(
                 View(context).apply { background = rounded(m3.onSurfaceVariant, 2 * dp) },
                 FrameLayout.LayoutParams((32 * dp).toInt(), (4 * dp).toInt(), Gravity.CENTER),

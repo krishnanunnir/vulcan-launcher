@@ -9,10 +9,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.dockPaddingOf
 
-internal data class HomePages(val box: LinearLayout, val arrow: View?, val searchBar: View?)
+internal class HomePages(val box: LinearLayout, val arrow: View?, val searchBar: View?)
 
 internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomePages {
     var arrowStrip: View? = null
@@ -96,7 +96,7 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                                 text = "︿"
                                 gravity = Gravity.CENTER
                                 setTextColor(looks.color("labelColor"))
-                                contentDescription = getString(R.string.action_drawer)
+                                contentDescription = getString(S.s.action_drawer)
                                 setOnClickListener { homeMenus.perform("drawer") }
                                 setOnLongClickListener {
                                     // Hold the dock arrow to open a search bar alone (#345).

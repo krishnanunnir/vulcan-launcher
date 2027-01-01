@@ -104,8 +104,7 @@ internal class PersonaCheck(private val inst: Instrumentation) {
                     inst.runOnMainSync {
                         fun close(v: View) {
                             if (
-                                v.contentDescription == settings.getString(R.string.persona_close) &&
-                                    v.hasOnClickListeners()
+                                v.contentDescription == settings.getString(S.s.persona_close) && v.hasOnClickListeners()
                             )
                                 v.performClick()
                             else if (v is ViewGroup) for (i in 0 until v.childCount) close(v.getChildAt(i))
@@ -124,7 +123,7 @@ internal class PersonaCheck(private val inst: Instrumentation) {
             inst.addMonitor(monitor)
             inst.runOnMainSync {
                 fun share(v: View): Boolean {
-                    if (v is Button && v.text == settings.getString(R.string.persona_share)) return v.performClick()
+                    if (v is Button && v.text == settings.getString(S.s.persona_share)) return v.performClick()
                     if (v is ViewGroup) for (i in 0 until v.childCount) if (share(v.getChildAt(i))) return true
                     return false
                 }

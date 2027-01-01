@@ -559,10 +559,42 @@ sealed class Command {
 }
 
 private val TIMER_RE = Regex("^timer\\s+(.+)$")
-private val TIMER_PART_RE = Regex("(\\d+)\\s*(hours?|hrs|hr|h|minutes?|mins|min|m|seconds?|secs|sec|s)?\\s*")
+private val DURATION_PART_PAT =
+    java.util.regex.Pattern.compile("(\\d+)\\s*(hours?|hrs?|h|minutes?|mins?|min|m|seconds?|secs?|sec|s)?\\s*")
 private val ALARM_RE = Regex("^alarm\\s+(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$")
 private val PHONE_RE = Regex("^\\+?[0-9 ()\\-]+$")
 private val WEB_LINK_RE = Regex("^(https?://)?([a-z0-9-]+\\.)+([a-z]{2,24})(:\\d+)?(/\\S*)?$", RegexOption.IGNORE_CASE)
+
+private fun parseDurationSeconds(raw: String, allowUnitless: Boolean): Int? {
+    val m = DURATION_PART_PAT.matcher(raw)
+    var pos = 0
+    var secs = 0L
+    var count = 0
+    while (m.find()) {
+        if (m.start() != pos) return null
+        pos = m.end()
+        val n = m.group(1)?.toLongOrNull()?.takeIf { it <= 86_399 } ?: return null
+        val unit = m.group(2).orEmpty()
+        if (unit.isEmpty() && !allowUnitless) return null
+        secs +=
+            when (unit.firstOrNull()) {
+                'h' -> n * 3600
+                's' -> n
+                else -> n * 60
+            }
+        count++
+    }
+    return if (count > 0 && pos == raw.length && secs in 1..86_399) secs.toInt() else null
+}
+
+private fun alarmAt(hour: Int, minute: Int, meridiem: Char?): Command.Alarm? {
+    var h = hour
+    if (meridiem != null) {
+        if (h !in 1..12) return null
+        h = h % 12 + if (meridiem == 'p') 12 else 0
+    }
+    return if (h in 0..23 && minute in 0..59) Command.Alarm(h, minute) else null
+}
 
 /**
  * "timer 5m", "timer 1h 30m", "timer 90 sec"; "alarm 7", "alarm 7:30 pm", "alarm 19.30". Null for anything else.
@@ -572,37 +604,20 @@ fun command(q: String): Command? {
     val s = q.trim().lowercase(Locale.ROOT)
     if (s.startsWith("timer")) {
         TIMER_RE.find(s)?.let { m ->
-            val parts = TIMER_PART_RE.findAll(m.groupValues[1]).toList()
-            if (parts.isEmpty() || parts.joinToString("") { it.value } != m.groupValues[1]) return null
-            val secs = parts.sumOf { p ->
-                // No part can pass a day, which also keeps a pasted phone number from overflowing.
-                val n = p.groupValues[1].toLongOrNull()?.takeIf { it <= 86_399 } ?: return null
-                when (p.groupValues[2].firstOrNull()) {
-                    'h' -> n * 3600
-                    's' -> n
-                    else -> n * 60
-                } // a bare number is minutes
-            }
-            return if (secs in 1..86_399) Command.Timer(secs.toInt()) else null
+            return parseDurationSeconds(m.groupValues[1], allowUnitless = true)?.let(Command::Timer)
         }
         return null
     }
     if (s.startsWith("alarm")) {
         ALARM_RE.find(s)?.let { m ->
-            var h = m.groupValues[1].toInt()
+            val h = m.groupValues[1].toInt()
             val min = m.groupValues[2].ifEmpty { "0" }.toInt()
-            val half = m.groupValues[3].firstOrNull()
-            if (half != null) {
-                if (h !in 1..12) return null
-                h = h % 12 + if (half == 'p') 12 else 0
-            }
-            return if (h in 0..23 && min in 0..59) Command.Alarm(h, min) else null
+            return alarmAt(h, min, m.groupValues[3].firstOrNull())
         }
     }
     return null
 }
 
-private val BARE_DURATION_PART_RE = Regex("(\\d+)\\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\\s*")
 private val BARE_TIME_COLON_RE = Regex("^(\\d{1,2}):(\\d{2})\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$")
 private val BARE_TIME_MERIDIEM_RE = Regex("^(\\d{1,2})\\s*(am|pm|a\\.m\\.|p\\.m\\.)$")
 
@@ -614,150 +629,126 @@ fun bareCommand(q: String): Command? {
     val s = q.trim().lowercase(Locale.ROOT)
     if (s.length < 2 || !s[0].isDigit()) return null
     BARE_TIME_COLON_RE.find(s)?.let { m ->
-        var h = m.groupValues[1].toIntOrNull() ?: return null
+        val h = m.groupValues[1].toIntOrNull() ?: return null
         val min = m.groupValues[2].toIntOrNull() ?: return null
-        val half = m.groupValues[3].firstOrNull()
-        if (half != null) {
-            if (h !in 1..12) return null
-            h = h % 12 + if (half == 'p') 12 else 0
-        }
-        return if (h in 0..23 && min in 0..59) Command.Alarm(h, min) else null
+        return alarmAt(h, min, m.groupValues[3].firstOrNull())
     }
     BARE_TIME_MERIDIEM_RE.find(s)?.let { m ->
-        var h = m.groupValues[1].toIntOrNull() ?: return null
-        if (h !in 1..12) return null
-        val half = m.groupValues[2].first()
-        h = h % 12 + if (half == 'p') 12 else 0
-        return Command.Alarm(h, 0)
+        val h = m.groupValues[1].toIntOrNull() ?: return null
+        return alarmAt(h, 0, m.groupValues[2].first())
     }
-    val parts = BARE_DURATION_PART_RE.findAll(s).toList()
-    if (parts.isNotEmpty() && parts.joinToString("") { it.value } == s) {
-        val secs = parts.sumOf { p ->
-            val n = p.groupValues[1].toLongOrNull()?.takeIf { it <= 86_399 } ?: return null
-            when (p.groupValues[2].first()) {
-                'h' -> n * 3600
-                's' -> n
-                else -> n * 60
-            }
-        }
-        return if (secs in 1..86_399) Command.Timer(secs.toInt()) else null
-    }
-    return null
+    return parseDurationSeconds(s, allowUnitless = false)?.let(Command::Timer)
 }
 
 /** One unit [convert] knows: its kind, and what one of it is in the kind's base unit. */
 private class Unit(val kind: String, val size: Double)
 
-private val UNITS: Map<String, Unit> = buildMap {
-    fun add(kind: String, size: Double, vararg names: String) = names.forEach { put(it, Unit(kind, size)) }
-    // Length (base: metre)
-    add("length", 0.001, "mm", "millimetre", "millimetres", "millimeter", "millimeters")
-    add("length", 0.01, "cm", "centimetre", "centimetres", "centimeter", "centimeters")
-    add("length", 1.0, "m", "metre", "metres", "meter", "meters")
-    add("length", 1000.0, "km", "kilometre", "kilometres", "kilometer", "kilometers")
-    add("length", 0.0254, "in", "inch", "inches")
-    add("length", 0.3048, "ft", "foot", "feet")
-    add("length", 0.9144, "yd", "yard", "yards")
-    add("length", 1609.344, "mi", "mile", "miles")
-    add("length", 1852.0, "nmi")
-    // Mass (base: gram)
-    add("mass", 0.001, "mg", "milligram", "milligrams")
-    add("mass", 1.0, "g", "gram", "grams")
-    add("mass", 1000.0, "kg", "kgs", "kilo", "kilos", "kilogram", "kilograms")
-    add("mass", 1_000_000.0, "t", "tonne", "tonnes")
-    // A plain "ton" means the US short ton to most who type it; "tonne" is the metric one.
-    add("mass", 907_184.74, "ton", "tons")
-    add("mass", 28.349523125, "oz", "ounce", "ounces")
-    add("mass", 453.59237, "lb", "lbs", "pound", "pounds")
-    add("mass", 6350.29318, "st", "stone", "stones")
-    // Volume (base: litre)
-    add("volume", 0.001, "ml", "millilitre", "millilitres", "milliliter", "milliliters")
-    add("volume", 0.01, "cl")
-    add("volume", 0.1, "dl")
-    add("volume", 1.0, "l", "litre", "litres", "liter", "liters")
-    add("volume", 0.00492892159375, "tsp", "teaspoon", "teaspoons")
-    add("volume", 0.01478676478125, "tbsp", "tablespoon", "tablespoons")
-    add("volume", 0.0295735295625, "floz")
-    add("volume", 0.2365882365, "cup", "cups")
-    add("volume", 0.473176473, "pt", "pint", "pints")
-    add("volume", 0.946352946, "qt", "quart", "quarts")
-    add("volume", 3.785411784, "gal", "gallon", "gallons")
-    // Speed (base: m/s)
-    add("speed", 1 / 3.6, "kmh", "km/h", "kph")
-    add("speed", 0.44704, "mph")
-    add("speed", 1.0, "m/s")
-    add("speed", 0.3048, "fps", "ft/s")
-    add("speed", 0.5144444444444445, "kn", "knot", "knots")
-    // Temperature (special: 0 Celsius, 1 Fahrenheit, 2 Kelvin)
-    add("temp", 0.0, "c", "°c", "celsius")
-    add("temp", 1.0, "f", "°f", "fahrenheit")
-    add("temp", 2.0, "k", "kelvin")
-    // Area (base: m²)
-    add("area", 1e-6, "mm2", "mm²")
-    add("area", 1e-4, "cm2", "cm²")
-    add("area", 1.0, "m2", "m²", "sqm")
-    add("area", 1_000_000.0, "km2", "km²", "sqkm")
-    add("area", 10_000.0, "ha", "hectare", "hectares")
-    add("area", 4046.8564224, "acre", "acres")
-    add("area", 0.00064516, "in2", "in²", "sqin")
-    add("area", 0.09290304, "ft2", "ft²", "sqft")
-    add("area", 0.83612736, "yd2", "yd²", "sqyd")
-    add("area", 2_589_988.110336, "mi2", "mi²", "sqmi")
-    // Time (base: second)
-    add("time", 0.001, "ms", "millisecond", "milliseconds")
-    add("time", 1.0, "s", "sec", "secs", "second", "seconds")
-    add("time", 60.0, "min", "mins", "minute", "minutes")
-    add("time", 3600.0, "h", "hr", "hrs", "hour", "hours")
-    add("time", 86_400.0, "d", "day", "days")
-    add("time", 604_800.0, "wk", "week", "weeks")
-    add("time", 2_629_746.0, "mo", "month", "months")
-    add("time", 31_556_952.0, "yr", "year", "years")
-    // Data (base: byte; SI decimal + IEC binary)
-    add("data", 0.125, "bit", "bits")
-    add("data", 125.0, "kbit", "kb/s")
-    add("data", 125_000.0, "mbit", "mbps")
-    add("data", 125_000_000.0, "gbit", "gbps")
-    add("data", 1.0, "b", "byte", "bytes")
-    add("data", 1000.0, "kb", "kilobyte", "kilobytes")
-    add("data", 1_000_000.0, "mb", "megabyte", "megabytes")
-    add("data", 1_000_000_000.0, "gb", "gigabyte", "gigabytes")
-    add("data", 1_000_000_000_000.0, "tb", "terabyte", "terabytes")
-    add("data", 1024.0, "kib")
-    add("data", 1_048_576.0, "mib")
-    add("data", 1_073_741_824.0, "gib")
-    add("data", 1_099_511_627_776.0, "tib")
-    // Energy (base: joule)
-    add("energy", 1.0, "j", "joule", "joules")
-    add("energy", 1000.0, "kj", "kilojoule", "kilojoules")
-    add("energy", 4.184, "cal", "calorie", "calories")
-    add("energy", 4184.0, "kcal", "kilocalorie", "kilocalories")
-    add("energy", 3600.0, "wh")
-    add("energy", 3_600_000.0, "kwh")
-    add("energy", 1055.05585262, "btu")
-    // Power (base: watt)
-    add("power", 1.0, "w", "watt", "watts")
-    add("power", 1000.0, "kw", "kilowatt", "kilowatts")
-    add("power", 1_000_000.0, "mw", "megawatt", "megawatts")
-    add("power", 745.6998715822702, "hp", "horsepower")
-    // Pressure (base: pascal)
-    add("pressure", 1.0, "pa", "pascal")
-    add("pressure", 1000.0, "kpa")
-    add("pressure", 100_000.0, "bar")
-    add("pressure", 100.0, "mbar")
-    add("pressure", 6894.757293168, "psi")
-    add("pressure", 101_325.0, "atm")
-    add("pressure", 133.322387415, "mmhg")
-    // Angle (base: degree)
-    add("angle", 1.0, "deg", "degree", "degrees", "°")
-    add("angle", 180.0 / PI, "rad", "radian", "radians")
-    add("angle", 0.9, "grad", "gradian")
-    add("angle", 360.0, "turn", "turns")
-    // Frequency (base: hertz)
-    add("frequency", 1.0, "hz", "hertz")
-    add("frequency", 1000.0, "khz")
-    add("frequency", 1_000_000.0, "mhz")
-    add("frequency", 1_000_000_000.0, "ghz")
-}
+private const val UNIT_TABLE =
+    "length 0.001 mm millimetre millimetres millimeter millimeters\n" +
+        "length 0.01 cm centimetre centimetres centimeter centimeters\n" +
+        "length 1.0 m metre metres meter meters\n" +
+        "length 1000.0 km kilometre kilometres kilometer kilometers\n" +
+        "length 0.0254 in inch inches\n" +
+        "length 0.3048 ft foot feet\n" +
+        "length 0.9144 yd yard yards\n" +
+        "length 1609.344 mi mile miles\n" +
+        "length 1852.0 nmi\n" +
+        "mass 0.001 mg milligram milligrams\n" +
+        "mass 1.0 g gram grams\n" +
+        "mass 1000.0 kg kgs kilo kilos kilogram kilograms\n" +
+        "mass 1000000.0 t tonne tonnes\n" +
+        "mass 907184.74 ton tons\n" +
+        "mass 28.349523125 oz ounce ounces\n" +
+        "mass 453.59237 lb lbs pound pounds\n" +
+        "mass 6350.29318 st stone stones\n" +
+        "volume 0.001 ml millilitre millilitres milliliter milliliters\n" +
+        "volume 0.01 cl\n" +
+        "volume 0.1 dl\n" +
+        "volume 1.0 l litre litres liter liters\n" +
+        "volume 0.00492892159375 tsp teaspoon teaspoons\n" +
+        "volume 0.01478676478125 tbsp tablespoon tablespoons\n" +
+        "volume 0.0295735295625 floz\n" +
+        "volume 0.2365882365 cup cups\n" +
+        "volume 0.473176473 pt pint pints\n" +
+        "volume 0.946352946 qt quart quarts\n" +
+        "volume 3.785411784 gal gallon gallons\n" +
+        "speed 0.2777777777777778 kmh km/h kph\n" +
+        "speed 0.44704 mph\n" +
+        "speed 1.0 m/s\n" +
+        "speed 0.3048 fps ft/s\n" +
+        "speed 0.5144444444444445 kn knot knots\n" +
+        "temp 0.0 c °c celsius\n" +
+        "temp 1.0 f °f fahrenheit\n" +
+        "temp 2.0 k kelvin\n" +
+        "area 1e-6 mm2 mm²\n" +
+        "area 1e-4 cm2 cm²\n" +
+        "area 1.0 m2 m² sqm\n" +
+        "area 1000000.0 km2 km² sqkm\n" +
+        "area 10000.0 ha hectare hectares\n" +
+        "area 4046.8564224 acre acres\n" +
+        "area 0.00064516 in2 in² sqin\n" +
+        "area 0.09290304 ft2 ft² sqft\n" +
+        "area 0.83612736 yd2 yd² sqyd\n" +
+        "area 2589988.110336 mi2 mi² sqmi\n" +
+        "time 0.001 ms millisecond milliseconds\n" +
+        "time 1.0 s sec secs second seconds\n" +
+        "time 60.0 min mins minute minutes\n" +
+        "time 3600.0 h hr hrs hour hours\n" +
+        "time 86400.0 d day days\n" +
+        "time 604800.0 wk week weeks\n" +
+        "time 2629746.0 mo month months\n" +
+        "time 31556952.0 yr year years\n" +
+        "data 0.125 bit bits\n" +
+        "data 125.0 kbit kb/s\n" +
+        "data 125000.0 mbit mbps\n" +
+        "data 125000000.0 gbit gbps\n" +
+        "data 1.0 b byte bytes\n" +
+        "data 1000.0 kb kilobyte kilobytes\n" +
+        "data 1000000.0 mb megabyte megabytes\n" +
+        "data 1000000000.0 gb gigabyte gigabytes\n" +
+        "data 1000000000000.0 tb terabyte terabytes\n" +
+        "data 1024.0 kib\n" +
+        "data 1048576.0 mib\n" +
+        "data 1073741824.0 gib\n" +
+        "data 1099511627776.0 tib\n" +
+        "energy 1.0 j joule joules\n" +
+        "energy 1000.0 kj kilojoule kilojoules\n" +
+        "energy 4.184 cal calorie calories\n" +
+        "energy 4184.0 kcal kilocalorie kilocalories\n" +
+        "energy 3600.0 wh\n" +
+        "energy 3600000.0 kwh\n" +
+        "energy 1055.05585262 btu\n" +
+        "power 1.0 w watt watts\n" +
+        "power 1000.0 kw kilowatt kilowatts\n" +
+        "power 1000000.0 mw megawatt megawatts\n" +
+        "power 745.6998715822702 hp horsepower\n" +
+        "pressure 1.0 pa pascal\n" +
+        "pressure 1000.0 kpa\n" +
+        "pressure 100000.0 bar\n" +
+        "pressure 100.0 mbar\n" +
+        "pressure 6894.757293168 psi\n" +
+        "pressure 101325.0 atm\n" +
+        "pressure 133.322387415 mmhg\n" +
+        "angle 1.0 deg degree degrees °\n" +
+        "angle 57.29577951308232 rad radian radians\n" +
+        "angle 0.9 grad gradian\n" +
+        "angle 360.0 turn turns\n" +
+        "frequency 1.0 hz hertz\n" +
+        "frequency 1000.0 khz\n" +
+        "frequency 1000000.0 mhz\n" +
+        "frequency 1000000000.0 ghz"
+
+private fun parseUnits(): Map<String, Unit> =
+    LinkedHashMap<String, Unit>(256).apply {
+        for (line in UNIT_TABLE.split('\n')) {
+            val p = line.split(' ')
+            val u = Unit(p[0], p[1].toDouble())
+            for (i in 2 until p.size) put(p[i], u)
+        }
+    }
+
+private val UNITS: Map<String, Unit> by lazy(LazyThreadSafetyMode.NONE) { parseUnits() }
+
 private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)*)\\s*([a-z°²0-9/]+)\\s+(?:in|to|as|->)\\s+([a-z°²0-9/]+)$")
 
 /**
@@ -833,7 +824,7 @@ fun webLink(q: String): String? {
 // ---- Offline Date & Time Calculator, World Clock, and Color Visualizer ----
 
 /** Result of an offline date or time calculation (e.g. `in 3 months`, `March 5 to March 20`, `9am to 5pm`). */
-data class DateCalcResult(val headline: String, val detail: String, val copyValue: String)
+class DateCalcResult(val headline: String, val detail: String, val copyValue: String)
 
 private val RELATIVE_IN_RE =
     Regex("^in\\s+(\\d+)\\s+(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|wks?|w|months?|mos?|years?|yrs?|y)$")
@@ -1032,126 +1023,84 @@ fun dateCalc(q: String, now: ZonedDateTime = ZonedDateTime.now()): DateCalcResul
 
 // ---- Offline World Clock (curated city/zone catalog backed by Android's built-in tzdata) ----
 
-data class WorldClockResult(val city: String, val timeText: String, val detail: String, val zoneId: String)
+class WorldClockResult(val city: String, val timeText: String, val detail: String, val zoneId: String)
 
-private val WORLD_ZONES: List<Triple<String, String, List<String>>> =
-    listOf(
-        Triple("UTC", "UTC", listOf("utc", "gmt", "zulu")),
-        Triple(
-            "New York",
-            "America/New_York",
-            listOf(
-                "new york",
-                "nyc",
-                "manhattan",
-                "est",
-                "edt",
-                "boston",
-                "miami",
-                "atlanta",
-                "washington",
-                "dc",
-                "philadelphia",
-            ),
-        ),
-        Triple("Chicago", "America/Chicago", listOf("chicago", "dallas", "houston", "austin", "cst", "cdt")),
-        Triple("Denver", "America/Denver", listOf("denver", "salt lake", "mst", "mdt")),
-        Triple("Phoenix", "America/Phoenix", listOf("phoenix")),
-        Triple(
-            "Los Angeles",
-            "America/Los_Angeles",
-            listOf(
-                "los angeles",
-                "la",
-                "san francisco",
-                "sf",
-                "seattle",
-                "san diego",
-                "las vegas",
-                "portland",
-                "pst",
-                "pdt",
-            ),
-        ),
-        Triple("Anchorage", "America/Anchorage", listOf("anchorage", "alaska")),
-        Triple("Honolulu", "Pacific/Honolulu", listOf("honolulu", "hawaii")),
-        Triple("Toronto", "America/Toronto", listOf("toronto", "montreal", "ottawa")),
-        Triple("Vancouver", "America/Vancouver", listOf("vancouver")),
-        Triple("Mexico City", "America/Mexico_City", listOf("mexico city", "cdmx")),
-        Triple("São Paulo", "America/Sao_Paulo", listOf("sao paulo", "rio", "brazil", "brt")),
-        Triple("Buenos Aires", "America/Argentina/Buenos_Aires", listOf("buenos aires", "argentina")),
-        Triple("Santiago", "America/Santiago", listOf("santiago", "chile")),
-        Triple("Bogotá", "America/Bogota", listOf("bogota", "colombia")),
-        Triple("Lima", "America/Lima", listOf("lima", "peru")),
-        Triple("London", "Europe/London", listOf("london", "uk", "britain", "manchester", "edinburgh", "bst")),
-        Triple("Dublin", "Europe/Dublin", listOf("dublin", "ireland")),
-        Triple("Lisbon", "Europe/Lisbon", listOf("lisbon", "portugal")),
-        Triple("Madrid", "Europe/Madrid", listOf("madrid", "barcelona", "spain")),
-        Triple("Paris", "Europe/Paris", listOf("paris", "france", "lyon", "cet", "cest")),
-        Triple("Berlin", "Europe/Berlin", listOf("berlin", "munich", "frankfurt", "hamburg", "germany")),
-        Triple("Amsterdam", "Europe/Amsterdam", listOf("amsterdam", "netherlands")),
-        Triple("Brussels", "Europe/Brussels", listOf("brussels", "belgium")),
-        Triple("Zurich", "Europe/Zurich", listOf("zurich", "geneva", "switzerland")),
-        Triple("Rome", "Europe/Rome", listOf("rome", "milan", "italy")),
-        Triple("Vienna", "Europe/Vienna", listOf("vienna", "austria")),
-        Triple("Prague", "Europe/Prague", listOf("prague", "czech")),
-        Triple("Warsaw", "Europe/Warsaw", listOf("warsaw", "poland")),
-        Triple("Stockholm", "Europe/Stockholm", listOf("stockholm", "sweden")),
-        Triple("Oslo", "Europe/Oslo", listOf("oslo", "norway")),
-        Triple("Copenhagen", "Europe/Copenhagen", listOf("copenhagen", "denmark")),
-        Triple("Helsinki", "Europe/Helsinki", listOf("helsinki", "finland")),
-        Triple("Athens", "Europe/Athens", listOf("athens", "greece")),
-        Triple("Istanbul", "Europe/Istanbul", listOf("istanbul", "turkey", "ankara")),
-        Triple("Kyiv", "Europe/Kyiv", listOf("kyiv", "kiev", "ukraine")),
-        Triple("Moscow", "Europe/Moscow", listOf("moscow", "msk", "russia")),
-        Triple("Cairo", "Africa/Cairo", listOf("cairo", "egypt")),
-        Triple("Lagos", "Africa/Lagos", listOf("lagos", "nigeria")),
-        Triple("Nairobi", "Africa/Nairobi", listOf("nairobi", "kenya")),
-        Triple("Johannesburg", "Africa/Johannesburg", listOf("johannesburg", "cape town", "south africa")),
-        Triple("Casablanca", "Africa/Casablanca", listOf("casablanca", "morocco")),
-        Triple("Riyadh", "Asia/Riyadh", listOf("riyadh", "saudi")),
-        Triple("Dubai", "Asia/Dubai", listOf("dubai", "abu dhabi", "uae", "gst")),
-        Triple("Doha", "Asia/Qatar", listOf("doha", "qatar")),
-        Triple("Tehran", "Asia/Tehran", listOf("tehran", "iran")),
-        Triple("Karachi", "Asia/Karachi", listOf("karachi", "lahore", "islamabad", "pakistan")),
-        Triple(
-            "Bengaluru",
-            "Asia/Kolkata",
-            listOf(
-                "bengaluru",
-                "bangalore",
-                "mumbai",
-                "delhi",
-                "new delhi",
-                "chennai",
-                "hyderabad",
-                "kolkata",
-                "kochi",
-                "pune",
-                "india",
-                "ist",
-            ),
-        ),
-        Triple("Colombo", "Asia/Colombo", listOf("colombo", "sri lanka")),
-        Triple("Kathmandu", "Asia/Kathmandu", listOf("kathmandu", "nepal")),
-        Triple("Dhaka", "Asia/Dhaka", listOf("dhaka", "bangladesh")),
-        Triple("Bangkok", "Asia/Bangkok", listOf("bangkok", "thailand")),
-        Triple("Ho Chi Minh City", "Asia/Ho_Chi_Minh", listOf("ho chi minh", "saigon", "hanoi", "vietnam")),
-        Triple("Jakarta", "Asia/Jakarta", listOf("jakarta", "indonesia")),
-        Triple("Singapore", "Asia/Singapore", listOf("singapore", "sg", "sgt")),
-        Triple("Kuala Lumpur", "Asia/Kuala_Lumpur", listOf("kuala lumpur", "kl", "malaysia")),
-        Triple("Manila", "Asia/Manila", listOf("manila", "philippines")),
-        Triple("Hong Kong", "Asia/Hong_Kong", listOf("hong kong", "hk", "hkt")),
-        Triple("Taipei", "Asia/Taipei", listOf("taipei", "taiwan")),
-        Triple("Shanghai", "Asia/Shanghai", listOf("shanghai", "beijing", "shenzhen", "china")),
-        Triple("Seoul", "Asia/Seoul", listOf("seoul", "korea", "kst")),
-        Triple("Tokyo", "Asia/Tokyo", listOf("tokyo", "osaka", "kyoto", "japan", "jst")),
-        Triple("Perth", "Australia/Perth", listOf("perth")),
-        Triple("Adelaide", "Australia/Adelaide", listOf("adelaide")),
-        Triple("Brisbane", "Australia/Brisbane", listOf("brisbane")),
-        Triple("Sydney", "Australia/Sydney", listOf("sydney", "melbourne", "canberra", "aest", "aedt")),
-        Triple("Auckland", "Pacific/Auckland", listOf("auckland", "wellington", "new zealand", "nzst")),
-    )
+private const val WORLD_ZONE_TABLE =
+    "UTC|UTC|utc,gmt,zulu\n" +
+        "New York|America/New_York|new york,nyc,manhattan,est,edt,boston,miami,atlanta,washington,dc,philadelphia\n" +
+        "Chicago|America/Chicago|chicago,dallas,houston,austin,cst,cdt\n" +
+        "Denver|America/Denver|denver,salt lake,mst,mdt\n" +
+        "Phoenix|America/Phoenix|phoenix\n" +
+        "Los Angeles|America/Los_Angeles|los angeles,la,san francisco,sf,seattle,san diego,las vegas,portland,pst,pdt\n" +
+        "Anchorage|America/Anchorage|anchorage,alaska\n" +
+        "Honolulu|Pacific/Honolulu|honolulu,hawaii\n" +
+        "Toronto|America/Toronto|toronto,montreal,ottawa\n" +
+        "Vancouver|America/Vancouver|vancouver\n" +
+        "Mexico City|America/Mexico_City|mexico city,cdmx\n" +
+        "São Paulo|America/Sao_Paulo|sao paulo,rio,brazil,brt\n" +
+        "Buenos Aires|America/Argentina/Buenos_Aires|buenos aires,argentina\n" +
+        "Santiago|America/Santiago|santiago,chile\n" +
+        "Bogotá|America/Bogota|bogota,colombia\n" +
+        "Lima|America/Lima|lima,peru\n" +
+        "London|Europe/London|london,uk,britain,manchester,edinburgh,bst\n" +
+        "Dublin|Europe/Dublin|dublin,ireland\n" +
+        "Lisbon|Europe/Lisbon|lisbon,portugal\n" +
+        "Madrid|Europe/Madrid|madrid,barcelona,spain\n" +
+        "Paris|Europe/Paris|paris,france,lyon,cet,cest\n" +
+        "Berlin|Europe/Berlin|berlin,munich,frankfurt,hamburg,germany\n" +
+        "Amsterdam|Europe/Amsterdam|amsterdam,netherlands\n" +
+        "Brussels|Europe/Brussels|brussels,belgium\n" +
+        "Zurich|Europe/Zurich|zurich,geneva,switzerland\n" +
+        "Rome|Europe/Rome|rome,milan,italy\n" +
+        "Vienna|Europe/Vienna|vienna,austria\n" +
+        "Prague|Europe/Prague|prague,czech\n" +
+        "Warsaw|Europe/Warsaw|warsaw,poland\n" +
+        "Stockholm|Europe/Stockholm|stockholm,sweden\n" +
+        "Oslo|Europe/Oslo|oslo,norway\n" +
+        "Copenhagen|Europe/Copenhagen|copenhagen,denmark\n" +
+        "Helsinki|Europe/Helsinki|helsinki,finland\n" +
+        "Athens|Europe/Athens|athens,greece\n" +
+        "Istanbul|Europe/Istanbul|istanbul,turkey,ankara\n" +
+        "Kyiv|Europe/Kyiv|kyiv,kiev,ukraine\n" +
+        "Moscow|Europe/Moscow|moscow,msk,russia\n" +
+        "Cairo|Africa/Cairo|cairo,egypt\n" +
+        "Lagos|Africa/Lagos|lagos,nigeria\n" +
+        "Nairobi|Africa/Nairobi|nairobi,kenya\n" +
+        "Johannesburg|Africa/Johannesburg|johannesburg,cape town,south africa\n" +
+        "Casablanca|Africa/Casablanca|casablanca,morocco\n" +
+        "Riyadh|Asia/Riyadh|riyadh,saudi\n" +
+        "Dubai|Asia/Dubai|dubai,abu dhabi,uae,gst\n" +
+        "Doha|Asia/Qatar|doha,qatar\n" +
+        "Tehran|Asia/Tehran|tehran,iran\n" +
+        "Karachi|Asia/Karachi|karachi,lahore,islamabad,pakistan\n" +
+        "Bengaluru|Asia/Kolkata|bengaluru,bangalore,mumbai,delhi,new delhi,chennai,hyderabad,kolkata,kochi,pune,india,ist\n" +
+        "Colombo|Asia/Colombo|colombo,sri lanka\n" +
+        "Kathmandu|Asia/Kathmandu|kathmandu,nepal\n" +
+        "Dhaka|Asia/Dhaka|dhaka,bangladesh\n" +
+        "Bangkok|Asia/Bangkok|bangkok,thailand\n" +
+        "Ho Chi Minh City|Asia/Ho_Chi_Minh|ho chi minh,saigon,hanoi,vietnam\n" +
+        "Jakarta|Asia/Jakarta|jakarta,indonesia\n" +
+        "Singapore|Asia/Singapore|singapore,sg,sgt\n" +
+        "Kuala Lumpur|Asia/Kuala_Lumpur|kuala lumpur,kl,malaysia\n" +
+        "Manila|Asia/Manila|manila,philippines\n" +
+        "Hong Kong|Asia/Hong_Kong|hong kong,hk,hkt\n" +
+        "Taipei|Asia/Taipei|taipei,taiwan\n" +
+        "Shanghai|Asia/Shanghai|shanghai,beijing,shenzhen,china\n" +
+        "Seoul|Asia/Seoul|seoul,korea,kst\n" +
+        "Tokyo|Asia/Tokyo|tokyo,osaka,kyoto,japan,jst\n" +
+        "Perth|Australia/Perth|perth\n" +
+        "Adelaide|Australia/Adelaide|adelaide\n" +
+        "Brisbane|Australia/Brisbane|brisbane\n" +
+        "Sydney|Australia/Sydney|sydney,melbourne,canberra,aest,aedt\n" +
+        "Auckland|Pacific/Auckland|auckland,wellington,new zealand,nzst"
+
+private val WORLD_ZONES: List<Triple<String, String, List<String>>> by
+    lazy(LazyThreadSafetyMode.NONE) {
+        WORLD_ZONE_TABLE.split('\n').map { line ->
+            val p = line.split('|')
+            Triple(p[0], p[1], p[2].split(','))
+        }
+    }
 
 private val TIME_IN_RE = Regex("^(?:time\\s+in|clock|time)\\s+(.+)$")
 private val CITY_TIME_RE = Regex("^(.+?)\\s+time$")
@@ -1170,12 +1119,9 @@ fun worldClock(
     if (trimmed.isEmpty()) return null
     val lower = trimmed.lowercase(Locale.ROOT)
     val cityQuery =
-        when {
-            TIME_IN_RE.matches(lower) -> TIME_IN_RE.find(lower)!!.groupValues[1].trim()
-            CITY_TIME_RE.matches(lower) -> CITY_TIME_RE.find(lower)!!.groupValues[1].trim()
-            force -> lower
-            else -> return null
-        }
+        TIME_IN_RE.matchEntire(lower)?.groupValues?.get(1)?.trim()
+            ?: CITY_TIME_RE.matchEntire(lower)?.groupValues?.get(1)?.trim()
+            ?: if (force) lower else return null
     val norm = searchForm(cityQuery)
     if (norm.length < 2) return null
     val matched =
@@ -1228,7 +1174,7 @@ fun worldClock(
 
 // ---- Offline Color Visualizer ----
 
-data class ColorPreview(val argb: Int, val hex: String, val rgbText: String, val hslText: String)
+class ColorPreview(val argb: Int, val hex: String, val rgbText: String, val hslText: String)
 
 private val HEX_COLOR_RE = Regex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 private val RGB_COLOR_RE =

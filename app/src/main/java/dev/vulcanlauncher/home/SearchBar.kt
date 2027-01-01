@@ -11,7 +11,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.icons.accessibleActions
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.actionName
@@ -121,7 +121,7 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
                 )
             }
             addView(
-                text(getString(R.string.search), 15f, ink2).apply {
+                text(getString(S.s.search), 15f, ink2).apply {
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     if (shadowed) setShadowLayer(2.5f * dp, 0f, dp, shadowColor)
@@ -281,17 +281,17 @@ internal fun MainActivity.searchBarMenu() {
     val hasWidget = searchId > 0
     val reconfigurable = info.isReconfigurable()
     val items =
-        buildList<Pair<String, () -> Unit>> {
+        ArrayList<Pair<String, () -> Unit>>().apply {
             if (reconfigurable)
                 add(
-                    getString(R.string.settings) to
+                    getString(S.s.settings) to
                         {
                             if (!handOffs.launchWidgetSetup(this@searchBarMenu, host, searchId, REQ_RECONFIG))
-                                toast(R.string.cant_open, info!!.loadLabel(packageManager))
+                                toast(S.s.cant_open, info!!.loadLabel(packageManager))
                         },
                 )
             add(
-                getString(R.string.search_bar_replace) to
+                getString(S.s.search_bar_replace) to
                     {
                         if (locked) layoutLock.ask { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) }
                         else widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR)
@@ -299,16 +299,16 @@ internal fun MainActivity.searchBarMenu() {
             )
             if (hasWidget)
                 add(
-                    getString(R.string.search_bar_restore) to
+                    getString(S.s.search_bar_restore) to
                         {
                             if (locked) layoutLock.ask { widgetFlow.setSearchBarWidget(-1) }
                             else widgetFlow.setSearchBarWidget(-1)
                         },
                 )
-            add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })
+            add(getString(S.s.search_bar_home_menu) to { homeMenus.homeMenu() })
         }
     sheet()
-        .setTitle(R.string.set_searchBar)
+        .setTitle(S.s.set_searchBar)
         .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
         .show()
 }
@@ -318,7 +318,7 @@ internal fun MainActivity.searchBarMenu() {
  * that marks the home page under its thumbnail.
  */
 internal fun MainActivity.pagesHint(): CharSequence {
-    val raw = getString(R.string.pages_hint)
+    val raw = getString(S.s.pages_hint)
     val cut = raw.lastIndexOf(" · ")
     val text =
         if (cut < 0) raw

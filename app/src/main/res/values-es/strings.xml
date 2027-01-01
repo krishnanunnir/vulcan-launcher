@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="action_service_description">Permite a Vulcan bloquear la pantalla y abrir las aplicaciones recientes, los ajustes rápidos y el menú de encendido con un gesto. No lee el contenido de la pantalla.</string>
-    <string name="set_cols">Columnas</string>
-    <string name="set_rows">Filas</string>
     <string name="set_pages">Páginas</string>
     <string name="set_defaultPage">Página predeterminada</string>
     <string name="set_subgrid">Posición en subcuadrícula</string>
@@ -31,7 +29,6 @@
     <string name="indicator_plain">Puntos simples</string>
     <string name="indicator_signal">Punto señal</string>
     <string name="indicator_none">Ninguno</string>
-    <string name="indicator_dots">Puntos</string>
     <string name="indicator_line">Línea</string>
     <string name="set_indicatorAlign">Alineación</string>
     <string name="indicatorAlign_center">Centro</string>
@@ -49,7 +46,6 @@
     <string name="set_searchIcons">Iconos de la barra de búsqueda</string>
     <string name="search_logo">Logotipo</string>
     <string name="search_logo_search">Lupa</string>
-    <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Botones</string>
     <string name="search_buttons_info">Hasta dos, al final, en el orden en que los toques</string>
     <string name="search_tab_place">Posición y forma</string>
@@ -73,7 +69,6 @@
     <string name="set_hideClock_info">En la pantalla de inicio. Requiere un permiso que se concede una sola vez desde un ordenador</string>
     <string name="set_statusBar">Barra de notificaciones</string>
     <string name="statusBar_show">Mostrar</string>
-    <string name="statusBar_hide">Ocultar</string>
     <string name="statusBar_solid">Sólida</string>
     <string name="statusBar_shadow">Sombra</string>
     <string name="set_darkStatusIcons">Iconos de la barra de estado</string>
@@ -86,11 +81,8 @@
     <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Horizontal</string>
     <string name="orientation_auto_info">Gira con el teléfono cuando la rotación automática de Android está activada</string>
-    <string name="set_dock">Dock</string>
     <string name="set_dockCols">Iconos del dock</string>
     <string name="set_dockPages">Páginas del dock</string>
-    <string name="set_dockIconSize">Tamaño de los iconos</string>
-    <string name="set_dockLabels">Etiquetas</string>
     <string name="set_dockBg">Fondo</string>
     <string name="dockBg_housing">Carcasa</string>
     <string name="dockBg_glass">Cristal</string>
@@ -99,7 +91,6 @@
     <string name="dockBg_rounded">Redondeado</string>
     <string name="dockBg_card">Tarjeta</string>
     <string name="set_dockColor">Color del fondo</string>
-    <string name="set_dockAlpha">Opacidad del fondo</string>
     <string name="set_dockBehindNav">Dibujar detrás de la barra de navegación</string>
     <string name="set_swipeIndicator">Flecha para deslizar hacia arriba sobre el dock</string>
     <string name="set_dockShadow">Sombra del fondo</string>
@@ -126,8 +117,6 @@
     <string name="drawerAnim_fade">Fundido</string>
     <string name="set_drawerInfinite">Desplazamiento infinito</string>
     <string name="set_drawerInfinite_info">De la última pestaña o página, vuelta a la primera</string>
-    <string name="set_drawerIconSize">Tamaño de los iconos</string>
-    <string name="set_drawerLabels">Etiquetas</string>
     <string name="set_drawerTheme">Tema de los paneles (cajón, menús, ajustes)</string>
     <string name="drawerTheme_auto">Según el modo nocturno</string>
     <string name="drawerTheme_dark">Oscuro</string>
@@ -151,7 +140,6 @@
     <string name="set_webSearch_info">Abre el navegador</string>
     <string name="set_searchEngine">Buscar en la web con</string>
     <string name="set_contactSearch">Buscar contactos</string>
-    <string name="set_contactSearch_info">Pide permiso para acceder a los contactos</string>
     <string name="set_searchShortcuts">Accesos directos de aplicaciones</string>
     <string name="set_searchShortcuts_info">Como Nueva pestaña o Redactar</string>
     <string name="set_searchSettings">Ajustes de Android</string>
@@ -175,8 +163,6 @@
     <string name="set_folderSwipe">Deslizar para abrir</string>
     <string name="set_folderSwipe_info">Al tocar se abre el primer elemento</string>
     <string name="set_folderNames">Mostrar nombre de la carpeta</string>
-    <string name="set_folderCols">Columnas</string>
-    <string name="set_folderRows">Filas</string>
     <string name="folderGrid_auto">Automático</string>
     <string name="set_shape">Forma de los iconos</string>
     <string name="set_reshape">Dar forma a iconos antiguos</string>
@@ -237,12 +223,9 @@
     <string name="badgePos_topright">Arriba a la derecha</string>
     <string name="badgePos_bottomleft">Abajo a la izquierda</string>
     <string name="badgePos_bottomright">Abajo a la derecha</string>
-    <string name="set_badgeSize">Tamaño</string>
     <string name="badgeSize_small">Pequeño</string>
     <string name="badgeSize_medium">Mediano</string>
     <string name="badgeSize_large">Grande</string>
-    <string name="set_badgeColor">Color</string>
-    <string name="set_nowPage">Página Ahora</string>
     <string name="set_nowPage_info">Desactivada: la acción Página Ahora no hace nada</string>
     <string name="set_nowClock">Fecha y hora</string>
     <string name="set_nowMedia">Controles multimedia</string>
@@ -273,7 +256,6 @@
     <string name="effect_cube">Cubo</string>
     <string name="effect_flip">Volteo</string>
     <string name="effect_flipvertical">Volteo vertical</string>
-    <string name="effect_glass">Cristal</string>
     <string name="effect_accordion">Acordeón</string>
     <string name="effect_cardstack">Pila de cartas</string>
     <string name="effect_inout">Dentro y fuera</string>
@@ -317,7 +299,6 @@
     <string name="night_system">Según el sistema</string>
     <string name="night_schedule">Programado</string>
     <string name="night_sun">Del atardecer al amanecer (ubicación)</string>
-    <string name="preview_grid">Cuadrícula</string>
     <string name="preview_grid3">Cuadrícula 3×3</string>
     <string name="preview_stack">Pila</string>
     <string name="preview_line">Línea</string>
@@ -362,7 +343,6 @@
     <string name="percent">%1$d %%</string>
     <string name="action_none">Nada</string>
     <string name="action_drawer">Cajón de aplicaciones</string>
-    <string name="action_now">Página Ahora</string>
     <string name="action_notifications">Desplegar las notificaciones</string>
     <string name="action_quicksettings">Desplegar los ajustes rápidos</string>
     <string name="action_togglebar">Mostrar u ocultar la barra de notificaciones</string>
@@ -412,7 +392,6 @@
     <string name="group_drawer">Cajón de aplicaciones</string>
     <string name="group_folders">Carpetas</string>
     <string name="group_look">Aspecto</string>
-    <string name="group_night">Modo nocturno</string>
     <string name="group_badges">Insignias de notificación</string>
     <string name="group_gestures">Gestos y botones</string>
     <string name="group_now">Página Ahora</string>
@@ -434,24 +413,12 @@
     <string name="cat_now">Tarjetas de la página Ahora</string>
     <string name="group_search">Búsqueda</string>
     <string name="cat_search">Aspecto de la barra de búsqueda, resultados web y de contactos</string>
-    <string name="panel_style">Estilo</string>
     <string name="sec_layout">Diseño</string>
-    <string name="sec_labels">Etiquetas</string>
-    <string name="sec_search">Búsqueda</string>
-    <string name="sec_scroll">Desplazamiento</string>
-    <string name="sec_widgets">Widgets y reloj</string>
     <string name="sec_status">Barra de estado</string>
-    <string name="sec_new_apps">Aplicaciones nuevas</string>
     <string name="sec_advanced">Avanzado</string>
-    <string name="sec_background">Fondo</string>
-    <string name="sec_colors">Colores</string>
-    <string name="sec_apps">Aplicaciones</string>
     <string name="sec_folder_icon">Icono de la carpeta</string>
     <string name="sec_window">Ventana de la carpeta</string>
-    <string name="sec_search_bar">Barra de búsqueda</string>
-    <string name="sec_results">Resultados</string>
     <string name="sec_icons">Iconos</string>
-    <string name="sec_animation">Animación</string>
     <string name="sec_popups">Menús y ventanas emergentes</string>
     <string name="sec_buttons">Acciones de los botones</string>
     <string name="sec_gestures">Gestos</string>
@@ -549,11 +516,9 @@
     <string name="tab_icon_apps">Apps</string>
     <string name="tab_icon_star">Estrella</string>
     <string name="tab_icon_home">Inicio</string>
-    <string name="tab_icon_briefcase">Trabajo</string>
     <string name="tab_icon_folder">Carpeta</string>
     <string name="tab_icon_globe">Globo</string>
     <string name="tab_icon_music">Música</string>
-    <string name="tab_icon_camera">Cámara</string>
     <string name="tab_icon_chat">Chat</string>
     <string name="tab_icon_phone">Teléfono</string>
     <string name="tab_icon_mail">Correo</string>
@@ -564,7 +529,6 @@
     <string name="tab_icon_palette">Arte</string>
     <string name="tab_icon_book">Libros</string>
     <string name="tab_icon_tool">Herramientas</string>
-    <string name="tab_icon_settings">Ajustes</string>
     <string name="tab_icon_lock">Privado</string>
     <string name="choose_apps">Elegir aplicaciones</string>
     <string name="convert_to_tab">Convertir en pestaña</string>
@@ -604,7 +568,6 @@
     <string name="resize">Cambiar tamaño</string>
     <string name="unstack">Desapilar</string>
     <string name="widgets">Widgets</string>
-    <string name="shortcuts">Accesos directos</string>
     <string name="wallpaper">Fondo</string>
     <string name="pages">Páginas</string>
     <string name="unlock">Desbloquear</string>
@@ -627,7 +590,6 @@
     <string name="added_to_drawer">Añadido al cajón de apps</string>
     <string name="move_to_drawer">Mover al cajón de apps</string>
     <string name="moved_to_drawer">Movido al cajón de apps</string>
-    <string name="add_apps">Aplicaciones</string>
     <plurals name="apps_added">
         <item quantity="one">%d aplicación añadida</item>
         <item quantity="many">%d aplicaciones añadidas</item>
@@ -690,7 +652,6 @@
     <string name="charging">Cargando · %1$d %%</string>
     <string name="charged">Cargado</string>
     <string name="search">Buscar</string>
-    <string name="voice_search">Búsqueda por voz</string>
     <string name="pages_hint">Toca para abrir · mantén pulsado y arrastra para mover o quitar</string>
     <string name="page_set_default">Establecer como página predeterminada</string>
     <string name="page_remove">Quitar página</string>
@@ -738,15 +699,7 @@
     <string name="search_timer">Temporizador de %1$s</string>
     <string name="search_alarm">Alarma %1$s</string>
     <string name="search_call">Llamar a %1$s</string>
-    <string name="search_message">Enviar mensaje a %1$s</string>
-    <string name="search_open">Abrir %1$s</string>
     <string name="search_tab">Pestaña %1$s</string>
-    <string name="search_vulcan_setting">%1$s (ajuste)</string>
-    <string name="search_event">%1$s, %2$s</string>
-    <string name="search_store">Buscar «%2$s» en %1$s</string>
-    <string name="search_store_any">tienda de aplicaciones</string>
-    <string name="search_maps_any">aplicación de mapas</string>
-    <string name="search_video_any">aplicación de vídeo</string>
     <string name="copied">Copiado</string>
     <string name="no_clock_app">Ninguna aplicación de reloj puede hacerlo</string>
     <string name="page_wifi">Ajustes de Wi-Fi</string>
@@ -768,7 +721,6 @@
     <string name="page_about">Información del teléfono</string>
     <string name="hidden_hide">No mostrar las aplicaciones ocultas</string>
     <string name="hidden_show">Mostrar las aplicaciones ocultas</string>
-    <string name="launcher_settings">Ajustes del launcher</string>
     <string name="letter_index">Índice alfabético</string>
     <string name="a11y_menu">Menú</string>
     <plurals name="a11y_notifications">
@@ -811,7 +763,6 @@
         <item quantity="many">%1$d colores cambiados</item>
     </plurals>
     <string name="role_accent">Acento</string>
-    <string name="role_surface">Fondo</string>
     <string name="role_text">Texto</string>
     <string name="role_text2">Texto secundario</string>
     <string name="role_raised">Tarjetas y menús</string>
@@ -830,7 +781,6 @@
     <string name="hsv_brightness">Brillo</string>
     <string name="step_less">Menos %1$s</string>
     <string name="step_more">Más %1$s</string>
-    <string name="reset_colors">Restablecer todos los colores</string>
     <string name="low_contrast">Difícil de leer</string>
     <string name="low_contrast_info">Con este color, algunos textos tendrían un contraste de %1$s:1, por debajo del %2$s:1 que necesitan para leerse con facilidad.</string>
     <string name="save_anyway">Guardar igualmente</string>
@@ -853,7 +803,6 @@
     <string name="set_indicatorColor">Color del indicador</string>
     <string name="indicatorColor_labels">Igual que las etiquetas</string>
     <string name="night_surface_hint">Para que el cajón o la página Ahora sigan claros por la noche, dales un color de noche en Colores personalizados.</string>
-    <string name="set_drawerSearch">Barra de búsqueda</string>
     <string name="drawerSearch_style">Según el estilo del cajón</string>
     <string name="labelSize_home">Igual que en la pantalla de inicio</string>
     <string name="size_own">Tamaño propio</string>
@@ -864,7 +813,6 @@
     <string name="action_first_in_folder">Primer elemento de la carpeta</string>
     <string name="widget_padding">Margen interno</string>
     <string name="widget_pad_same">Igual que los demás widgets (%1$s)</string>
-    <string name="menu_color">Color</string>
     <string name="widget_color">Color del widget</string>
     <string name="widget_color_phone">Colores del teléfono</string>
     <string name="widget_color_sample">Los widgets que usan los colores de Android toman estos</string>
@@ -886,13 +834,11 @@
     <string name="restore_auto_confirm">¿Sustituir el diseño y los ajustes por la copia de seguridad automática del %1$s?</string>
     <string name="restore">Restaurar</string>
     <string name="share_style_link">Compartir como URL</string>
-    <string name="share_style_message">El enlace incluye los ajustes compatibles que has cambiado respecto a los predeterminados. No incluye tus aplicaciones, widgets ni elementos de la pantalla de inicio.</string>
     <string name="share_style_copy">Copiar enlace</string>
     <string name="share_style_send">Compartir</string>
     <string name="apply_style_link">Importar desde URL</string>
     <string name="apply_style_hint">Pega el enlace del estilo</string>
     <string name="apply_style_paste">Pegar</string>
-    <string name="apply_style_review">Revisar</string>
     <string name="apply_style_invalid">Pega un enlace de estilo válido de Vulcan Designer.</string>
     <string name="apply_style_empty_clipboard">No hay ningún enlace en el portapapeles.</string>
     <string name="apply_style_no_changes">Este enlace no tiene ajustes que cambiar</string>
@@ -944,18 +890,15 @@
     <string name="welcome_restore">Restaurar una copia de seguridad de Vulcan</string>
     <string name="welcome_fresh">Empezar de cero</string>
     <string name="quick_start">Inicio rápido</string>
-    <string name="quick_start_info">Vuelve a elegir los colores, el modo claro u oscuro y el cajón</string>
     <string name="quick_start_title">Hazlo tuyo</string>
     <string name="quick_start_body">Puedes cambiar todo más tarde en Ajustes.</string>
     <string name="quick_colors">Colores</string>
-    <string name="quick_vulcan">Vulcan</string>
     <string name="quick_wallpaper">Fondo de pantalla</string>
     <string name="quick_black">Negro</string>
     <string name="quick_mode">Claro u oscuro</string>
     <string name="quick_light">Claro</string>
     <string name="quick_dark">Oscuro</string>
     <string name="quick_system">Según el teléfono</string>
-    <string name="quick_grid">Cuadrícula</string>
     <string name="quick_pages">Páginas</string>
     <string name="widget_slot_add">Toca para añadir</string>
     <string name="widget_slot_missing">Aplicación no instalada</string>
@@ -988,9 +931,7 @@
     <string name="review_stays_behind">Se queda fuera</string>
     <string name="review_row_home">Pantalla de inicio</string>
     <string name="review_where">%1$s, donde estaban</string>
-    <string name="review_row_dock">Dock</string>
     <string name="review_widgets_later">%1$d, cuando Android lo permita</string>
-    <string name="review_row_grid">Cuadrícula</string>
     <string name="review_row_drawer">Cajón de apps</string>
     <string name="review_only_in">Solo funciona en %1$s</string>
     <string name="review_not_installed">No está en este teléfono</string>
@@ -1139,12 +1080,10 @@
     </plurals>
     <string name="sample_app_camera">Cámara</string>
     <string name="sample_app_recorder">Grabadora</string>
-    <string name="sample_app_phone">Teléfono</string>
     <string name="sample_app_chat">Chat</string>
     <string name="sample_app_web">Web</string>
     <string name="sample_app_maps">Mapas</string>
     <string name="sample_app_music">Música</string>
-    <string name="sample_app_clock">Reloj</string>
     <string name="sample_clock_date">lun, 7 dic</string>
     <string name="sheet_drawer_style">Estilo y opacidad del cajón</string>
     <string name="sheet_drawer_search">Búsqueda del cajón</string>
@@ -1153,8 +1092,6 @@
     <string name="drawer_arrange_manual_hint">Arrastra las aplicaciones al orden que prefieras</string>
     <string name="drawer_label_same_as_home">Igual que en inicio</string>
     <string name="same_as_home_dp">Igual que en inicio · %1$d dp</string>
-    <string name="drawer_search_off_unused">No se usa con la barra de búsqueda desactivada</string>
-    <string name="pages_default_summary">Página %1$d de %2$d</string>
     <string name="set_wallpaperScroll_info">Desplazar los fondos anchos al pasar de una página de inicio a otra</string>
     <string name="set_rememberPosition_info">Volver a abrir el cajón en la última pestaña y posición</string>
     <string name="set_closeAfterLaunch_info">Volver a la pantalla de inicio al abrir una aplicación</string>
@@ -1165,7 +1102,6 @@
     <string name="color_follows_theme">Del tema</string>
     <string name="sec_folder_appearance">Aspecto</string>
     <string name="sec_folder_interaction">Interacción</string>
-    <string name="sheet_tab_background">Fondo</string>
     <string name="folder_sample_name">Trabajo</string>
     <string name="folderbg_icon_short">Forma de los iconos</string>
     <string name="folder_clipped_short">Recortada</string>
@@ -1202,7 +1138,6 @@
         <item quantity="many">Se desplaza después de %1$d filas</item>
         <item quantity="other">Se desplaza después de %1$d filas</item>
     </plurals>
-    <string name="sheet_folder_labels">Etiquetas</string>
     <string name="folder_sample_notes">Notas</string>
     <string name="badges_numeric_short">Numéricas</string>
     <string name="badges_dynamic_short">Dinámicas</string>
@@ -1249,7 +1184,6 @@
     <string name="reshape_unthemed_short">Sin tema</string>
     <string name="shape_summary_reshape">Dar forma: %1$s</string>
     <string name="shape_summary_normalized">Normalizados</string>
-    <string name="shape_summary_shadow">Sombra</string>
     <string name="shape_summary_legacy">Iconos 7.1</string>
     <string name="night_day_label">Día</string>
     <string name="night_dark_label">Noche</string>
@@ -1290,9 +1224,7 @@
     <string name="action_picker_clear">Borrar</string>
     <string name="action_picker_none_assigned">Ninguna acción asignada</string>
     <string name="action_picker_assigned">Asignada: %1$s</string>
-    <string name="action_tab_launcher">Launcher</string>
     <string name="action_tab_system">Sistema</string>
-    <string name="action_tab_apps">Aplicaciones</string>
     <string name="action_open_app_info">Abrir cualquier aplicación instalada</string>
     <string name="action_shortcut_info">Llamada directa, Nueva pestaña, Redactar, etc.</string>
     <string name="action_jump_page_info">Ir directamente a una página de inicio concreta</string>
@@ -1395,7 +1327,6 @@
     <string name="backup_folder_node_phone">Este teléfono</string>
     <string name="backup_folder_none">Sin carpeta</string>
     <string name="backup_folder_stage_tap">Toca para elegir</string>
-    <string name="backup_folder_stage_pending">Listo</string>
     <string name="backup_folder_stage_err">No se pudo escribir</string>
     <string name="backup_folder_stage_note">JSON sin cifrar · Para apps de sincronización</string>
     <string name="backup_status_synced">Sincronizada</string>
@@ -1484,19 +1415,14 @@
     <string name="search_clear">Borrar búsqueda</string>
     <string name="search_filter">Filtrar resultados</string>
     <string name="search_scope_all">Todos los resultados</string>
-    <string name="search_scope_apps">Aplicaciones</string>
     <string name="search_scope_contacts">Contactos</string>
-    <string name="search_scope_settings">Ajustes</string>
     <string name="search_scope_calendar">Calendario</string>
     <string name="search_scope_bookmarks">Marcadores</string>
     <string name="search_scope_notes">Notas</string>
     <string name="search_scope_shortcuts">Accesos directos</string>
     <string name="search_scope_clock">Reloj mundial</string>
     <string name="search_cat_engine">Buscar con</string>
-    <string name="search_cat_shortcuts">Accesos directos</string>
-    <string name="search_cat_contacts">Contactos</string>
     <string name="search_cat_calendar">Calendario</string>
-    <string name="search_cat_bookmarks">Marcadores</string>
     <string name="search_cat_notes">Notas</string>
     <string name="search_cat_folders">Carpetas y pestañas</string>
     <string name="search_cat_settings">Ajustes del dispositivo</string>
@@ -1504,8 +1430,6 @@
     <string name="search_badge_calc">Calculadora</string>
     <string name="search_badge_convert">Conversión de unidades</string>
     <string name="search_badge_date">Fecha y hora</string>
-    <string name="search_badge_clock">Reloj mundial</string>
-    <string name="search_badge_color">Color</string>
     <string name="search_badge_phone">Número de teléfono</string>
     <string name="search_badge_link">Enlace web</string>
     <string name="search_badge_timer">Temporizador</string>
@@ -1524,7 +1448,6 @@
     <string name="search_action_meet">Meet</string>
     <string name="search_action_open">Abrir</string>
     <string name="search_action_save_bookmark">Guardar marcador</string>
-    <string name="search_action_save_note">Guardar nota</string>
     <string name="search_action_start_timer">Iniciar temporizador</string>
     <string name="search_action_set_alarm">Poner alarma</string>
     <string name="search_open_browser">Abrir en el navegador</string>
@@ -1566,12 +1489,10 @@
     <string name="sec_search_section_aliases">Alias de secciones y herramientas</string>
     <string name="sec_search_behavior">Ranking e historial</string>
     <string name="sec_search_nicknames">Apodos y activadores instantáneos</string>
-    <string name="sec_search_bookmarks">Marcadores</string>
     <string name="sec_search_notes">Notas rápidas</string>
     <string name="search_add_engine">Añadir motor de búsqueda personalizado</string>
     <string name="search_edit_engine">Editar motor de búsqueda personalizado</string>
     <string name="search_engine_name_hint">Nombre del motor (p. ej. MDN, GitHub)</string>
-    <string name="search_engine_url_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="search_engine_aliases_hint">Alias (separados por comas, p. ej. gh, code)</string>
     <string name="search_engine_browser">Abrir con el navegador</string>
     <string name="search_engine_browser_default">Predeterminado del sistema</string>
@@ -1632,19 +1553,15 @@
     <string name="page_usage_access">Acceso a datos de uso</string>
     <string name="page_overlay">Mostrar sobre otras aplicaciones</string>
     <string name="page_unknown_apps">Instalar aplicaciones desconocidas</string>
-    <string name="page_android_settings">Ajustes de Android</string>
     <string name="clipboard_label">Portapapeles</string>
     <string name="clipboard_open_url">Abrir %1$s</string>
     <string name="clipboard_call_number">Llamar a %1$s</string>
-    <string name="clipboard_action_save">Guardar</string>
-    <string name="clipboard_action_sms">SMS</string>
     <string name="clipboard_action_inspect">Inspeccionar</string>
     <string name="clipboard_dismiss">Descartar sugerencia del portapapeles</string>
     <string name="clipboard_copied">%1$s copiado</string>
     <string name="now_notes_bookmarks">Notas y marcadores</string>
     <string name="now_notes_hide">Ocultar Notas y marcadores</string>
     <string name="now_add_note">Añadir nota</string>
-    <string name="search_cat_commands">Comandos</string>
     <string name="search_commands_page">Comandos</string>
     <string name="search_commands_page_info">Abre enlaces y pantallas de apps desde la búsqueda</string>
     <string name="search_commands_info" formatted="false">Un comando abre un enlace o una pantalla de una app. Escribe su palabra en la búsqueda y luego lo que buscas: «mail ana@example.com». En un enlace, %s representa lo que escribes.</string>
@@ -1688,7 +1605,6 @@
     <string name="nightIconPack_same">Igual que de día</string>
     <string name="nightIconPack_short">Noche: %1$s</string>
     <string name="tab_icon_calendar">Calendario</string>
-    <string name="tab_icon_clock">Reloj</string>
     <string name="tab_icon_search">Buscar</string>
     <string name="tab_icon_mic">Voz</string>
     <string name="tab_icon_person">Personas</string>
@@ -1705,7 +1621,6 @@
     <string name="tab_icon_note">Notas</string>
     <string name="tab_icon_image">Fotos</string>
     <string name="tab_icon_sun">Día</string>
-    <string name="tab_icon_moon">Noche</string>
     <string name="tab_icon_sparkle">IA</string>
     <string name="tab_icon_widgets">Widgets</string>
     <string name="tab_icon_layers">Capas</string>

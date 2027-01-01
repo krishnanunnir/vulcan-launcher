@@ -7,7 +7,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import kotlin.math.min
 
 private const val PAPER = 0xFFE9E7E2.toInt()
@@ -24,7 +24,7 @@ internal class PersonaCard(context: Context, private val persona: Persona) : Vie
     init {
         contentDescription =
             context.getString(
-                R.string.persona_card_description,
+                S.s.persona_card_description,
                 persona.name,
                 context.getString(persona.title),
                 context.getString(persona.tagline),
@@ -41,7 +41,7 @@ internal class PersonaCard(context: Context, private val persona: Persona) : Vie
         paint.color = PAPER
         paint.style = Paint.Style.FILL
         c.drawRoundRect(0f, 0f, 360f, 450f, 22f, 22f, paint)
-        text(c, context.getString(R.string.persona_card_brand), 24f, 34f, 13f, SECONDARY)
+        text(c, context.getString(S.s.persona_card_brand), 24f, 34f, 13f, SECONDARY)
         text(c, context.getString(persona.title), 24f, 83f, 34f)
         text(c, persona.name, 24f, 112f, 17f, SECONDARY)
         paint.color = WELL
@@ -60,7 +60,7 @@ internal class PersonaCard(context: Context, private val persona: Persona) : Vie
         paint.strokeWidth = .8f
         paint.strokeCap = Paint.Cap.ROUND
         c.drawLine(24f, 425f, 336f, 425f, paint)
-        text(c, context.getString(R.string.persona_card_footer), 24f, 440f, 10f, SECONDARY)
+        text(c, context.getString(S.s.persona_card_footer), 24f, 440f, 10f, SECONDARY)
         c.restore()
     }
 

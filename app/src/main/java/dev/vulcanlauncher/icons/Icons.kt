@@ -23,7 +23,7 @@ import android.graphics.drawable.InsetDrawable
 import android.media.ExifInterface
 import android.net.Uri
 import android.provider.Settings
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.NightMode
@@ -64,22 +64,22 @@ val SHAPES =
         "octagon",
     )
 val SHAPE_NAMES =
-    listOf(
-        R.string.shape_system,
-        R.string.shape_circle,
-        R.string.shape_square,
-        R.string.shape_rounded,
-        R.string.shape_squircle,
-        R.string.shape_teardrop,
-        R.string.shape_pebble,
-        R.string.shape_flower,
-        R.string.shape_vessel,
-        R.string.shape_tapered,
-        R.string.shape_crop,
-        R.string.shape_pentagon,
-        R.string.shape_hexagon,
-        R.string.shape_heptagon,
-        R.string.shape_octagon,
+    intArrayOf(
+        S.s.shape_system,
+        S.s.shape_circle,
+        S.s.shape_square,
+        S.s.shape_rounded,
+        S.s.shape_squircle,
+        S.s.shape_teardrop,
+        S.s.shape_pebble,
+        S.s.shape_flower,
+        S.s.shape_vessel,
+        S.s.shape_tapered,
+        S.s.shape_crop,
+        S.s.shape_pentagon,
+        S.s.shape_hexagon,
+        S.s.shape_heptagon,
+        S.s.shape_octagon,
     )
 
 private val shapeOutlines = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Float, Float>>>()
@@ -243,7 +243,7 @@ private fun visibleExtentPx(px: IntArray, n: Int): Float? {
  * stretched out over whatever the shape shows past it ([extendEdge]), on [color]; [peel] clears a system plate off it
  * first.
  */
-data class LegacyFill(val color: Int, val extent: Float, val peel: Boolean = false)
+class LegacyFill(val color: Int, val extent: Float, val peel: Boolean = false)
 
 /** The circle as an [n]×[n] mask: [legacyFill]'s default shape, the one that crops an icon the most. */
 fun circleMask(n: Int) =
@@ -901,12 +901,6 @@ class IconPack(
     val scale: Float,
     private val loader: ((String) -> Drawable?)? = null,
 ) {
-    val mask: String?
-        get() = masks.firstOrNull()
-
-    val upon: String?
-        get() = upons.firstOrNull()
-
     /** Fallback from package name → first mapped drawable, so apps that rename their launcher activity stay themed. */
     val packageFallback: Map<String, String> by lazy {
         HashMap<String, String>().also { out ->
@@ -962,13 +956,7 @@ class Appfilter(
     val masks: MutableList<String> = ArrayList(),
     val upons: MutableList<String> = ArrayList(),
     var scale: Float = 1f,
-) {
-    val mask: String?
-        get() = masks.firstOrNull()
-
-    val upon: String?
-        get() = upons.firstOrNull()
-}
+)
 
 /**
  * Reads appfilter.xml from [p] into [into], the one decoder for it: a pack is someone else's file. An entry without a
@@ -1379,8 +1367,15 @@ private val CONFIG_THEME_TOKEN = Regex("""\b(?:as\.\d+|themeSeq=\d+|themeChanged
  * `themeChanged=N`). Used for live in-memory change detection only — never persisted in the disk cache stamp, because
  * these counters reset to 0 after a phone reboot.
  */
-internal fun configThemeToken(configDump: String): String =
-    CONFIG_THEME_TOKEN.findAll(configDump).map { it.value }.joinToString("|")
+internal fun configThemeToken(configDump: String): String {
+    val m = CONFIG_THEME_TOKEN.toPattern().matcher(configDump)
+    val sb = StringBuilder()
+    while (m.find()) {
+        if (sb.isNotEmpty()) sb.append('|')
+        sb.append(m.group())
+    }
+    return sb.toString()
+}
 
 /** Active Samsung app-icon theme package (`current_sec_appicon_theme_package`), or empty when unset. */
 fun samsungAppIconThemePackage(context: Context): String = runCatching {
@@ -2126,7 +2121,7 @@ class Icons(private val context: Context, private val looks: Looks, private val 
         icon.draw(Canvas(bmp))
         val px = IntArray(n * n).also { bmp.getPixels(it, 0, n, 0, 0, n, n) }
         bmp.recycle()
-        val (color, extent, peel) =
+        val lf =
             legacyFill(px, n, shapeMask)
                 ?: run {
                     // The layer is 108 units with the shape's 72 in its middle: the icon's visible part takes
@@ -2135,6 +2130,9 @@ class Icons(private val context: Context, private val looks: Looks, private val 
                     val inset = ((1 - 2 * PLATE_FILL / (3 * visible)) / 2).coerceIn(0f, 0.4f)
                     return AdaptiveIconDrawable(ColorDrawable(plateTint(px, n)), InsetDrawable(icon, inset)) to null
                 }
+        val color = lf.color
+        val extent = lf.extent
+        val peel = lf.peel
         // The icon's visible part is scaled to just past the shape's edge (1.04), so its own rounded corners are
         // clipped away and its edge colour fills the rest.
         val fill = ((1 - 2 * 1.04f / (3 * extent)) / 2).coerceIn(-0.25f, 0.4f)

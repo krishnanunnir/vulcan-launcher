@@ -11,7 +11,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.drawer.drawerGrid
@@ -25,6 +25,7 @@ import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.landGridOf
+import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -57,23 +58,25 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
     val styleIdxNow = styleChoice.values.indexOf(currentStyle.key).coerceAtLeast(0)
     val themeIdxNow = themeChoice.values.indexOf(currentTheme).coerceAtLeast(0)
 
-    val summary = buildList {
-        add(choiceName(styleChoice, styleIdxNow))
-        if (!currentStyle.hasFixedOpacity()) {
-            add("$currentAlpha%")
-        }
-        if (!isAmoled && currentTheme != "auto") {
-            add(choiceName(themeChoice, themeIdxNow))
-        }
-    }
-        .joinToString(" · ")
+    val summary =
+        ArrayList<String>()
+            .apply {
+                add(choiceName(styleChoice, styleIdxNow))
+                if (!currentStyle.hasFixedOpacity()) {
+                    add("$currentAlpha%")
+                }
+                if (!isAmoled && currentTheme != "auto") {
+                    add(choiceName(themeChoice, themeIdxNow))
+                }
+            }
+            .joinToString(" · ")
 
     val thumb =
         canvasDrawable(44f, 34f) { c, w, h ->
             drawDrawerMiniThumb(c, w, h, currentStyle, currentAlpha, resolvedPanelDark(currentTheme, isAmoled))
         }
 
-    return thumbRow(getString(R.string.sheet_drawer_style), summary, thumb) {
+    return thumbRow(getString(S.s.sheet_drawer_style), summary, thumb) {
         var style = currentStyle
         var alphaIdx = alphaChoice.values.indexOf(looks[alphaChoice]).coerceAtLeast(0)
         var themeIdx = themeIdxNow
@@ -101,7 +104,7 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
                     max = alphaChoice.values.lastIndex,
                     progress = alphaIdx,
                     enabled = !fixedOpacity,
-                    disabledSummary = getString(R.string.drawer_opacity_fixed),
+                    disabledSummary = getString(S.s.drawer_opacity_fixed),
                 ) { i, valView ->
                     alphaIdx = i
                     valView.text = choiceName(alphaChoice, i)
@@ -115,7 +118,7 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
                         options = themeOptions,
                         chosen = themeChoice.values.indexOf("dark").coerceAtLeast(0),
                         enabled = false,
-                        footer = text(getString(R.string.panels_amoled), 13f, m3.onSurfaceVariant),
+                        footer = text(getString(S.s.panels_amoled), 13f, m3.onSurfaceVariant),
                     ) {}
                 } else {
                     wrappingChipsRow(
@@ -158,7 +161,7 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
                     // The cards have no line of their own: the chosen one's goes under them.
                     if (style == DrawerStyle.PAGES)
                         addView(
-                            text(getString(R.string.drawerStyle_pages_info), 13f, m3.onSurfaceVariant),
+                            text(getString(S.s.drawerStyle_pages_info), 13f, m3.onSurfaceVariant),
                             LinearLayout.LayoutParams(-1, -2).apply {
                                 topMargin = (8 * dp).roundToInt()
                                 marginStart = (16 * dp).roundToInt()
@@ -187,7 +190,7 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
                 )
             }
 
-        compositeSheet(R.string.sheet_drawer_style, body, staged = true) {
+        compositeSheet(S.s.sheet_drawer_style, body, staged = true) {
             applyChoice(styleChoice, style.key)
             applyChoice(alphaChoice, alphaChoice.values[alphaIdx])
             if (!isAmoled) {
@@ -220,34 +223,38 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
     val currentLabelColorVal = looks[labelColorChoice]
     val homeLabelSp = looks.int("labelSize")
 
-    val summary = buildList {
-        if (!icons) {
-            add("\u2066$currentCols × $currentRows\u2069")
-            currentLand?.let { (c, r) -> add("${getString(R.string.drawer_grid_landscape)} \u2066$c × $r\u2069") }
-            return@buildList
-        }
-        add("$currentIconSize dp")
-        if (!currentLabels) {
-            add("${getString(R.string.set_drawerLabels)}: ${getString(R.string.off)}")
-        } else {
-            if (currentLabelSizeVal != "home") {
-                val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
-                add(if (idx >= 0) choiceName(labelSizeChoice, idx) else "$currentLabelSizeVal sp")
+    val summary =
+        ArrayList<String>()
+            .apply {
+                if (!icons) {
+                    add("\u2066$currentCols × $currentRows\u2069")
+                    currentLand?.let { (c, r) ->
+                        add("${getString(S.s.drawer_grid_landscape)} \u2066$c × $r\u2069")
+                    }
+                    return@apply
+                }
+                add("$currentIconSize dp")
+                if (!currentLabels) {
+                    add("${getString(S.s.set_labels)}: ${getString(S.s.off)}")
+                } else {
+                    if (currentLabelSizeVal != "home") {
+                        val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
+                        add(if (idx >= 0) choiceName(labelSizeChoice, idx) else "$currentLabelSizeVal sp")
+                    }
+                    if (currentLabelColorVal != "system") {
+                        val idx = labelColorChoice.values.indexOf(currentLabelColorVal)
+                        add(if (idx >= 0) choiceName(labelColorChoice, idx) else currentLabelColorVal)
+                    }
+                }
             }
-            if (currentLabelColorVal != "system") {
-                val idx = labelColorChoice.values.indexOf(currentLabelColorVal)
-                add(if (idx >= 0) choiceName(labelColorChoice, idx) else currentLabelColorVal)
-            }
-        }
-    }
-        .joinToString(" · ")
+            .joinToString(" · ")
 
     val thumb =
         canvasDrawable(44f, 34f) { c, w, h ->
             if (icons) drawDrawerIconThumb(c, w, h, currentIconSize, currentLabels)
             else drawDrawerGridThumb(c, w, h, currentCols, currentRows, currentLabels)
         }
-    val title = if (icons) R.string.sheet_icons_labels else R.string.sheet_tab_grid
+    val title = if (icons) S.s.sheet_icons_labels else S.s.sheet_tab_grid
 
     return thumbRow(getString(title), summary, thumb) {
         var colsIdx = colsChoice.values.indexOf(looks[colsChoice]).coerceAtLeast(0)
@@ -266,13 +273,12 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
 
         fun resolveDrawerLabelInk(key: String): Int {
             val systemInk = if (glass) withAlpha(m3.onSurface, 0xD9) else m3.onSurface
-            if (key == "system") return systemInk
-            return runCatching { android.graphics.Color.parseColor(key) }.getOrDefault(systemInk)
+            return parseColorOr(key, systemInk)
         }
 
         fun labelSizeReadout(i: Int): String {
             val v = labelSizeChoice.values[i]
-            return if (v == "home") getString(R.string.drawer_label_same_as_home) else choiceName(labelSizeChoice, i)
+            return if (v == "home") getString(S.s.drawer_label_same_as_home) else choiceName(labelSizeChoice, i)
         }
 
         fun spec(): DrawerGridSpec {
@@ -338,18 +344,19 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
             val cellW = (if (tab == 1) areaH else areaW) / cols
             val cellH = (if (tab == 1) areaW else areaH) / rows
             shown = shownIconDp(style, cellW, cellH)
-            sizeHint.showFit(shown, s.iconDp) { getString(R.string.icon_size_fits, shown, cols, rows) }
+            sizeHint.showFit(shown, s.iconDp) { getString(S.s.icon_size_fits, shown, cols, rows) }
         }
         fitDrawer()
 
         val preview =
             DrawerGridPreviewView(this) {
                 // The icons as large as the drawer shows them, on the grid of the tab that's open.
-                spec()
-                    .let { if (shown > 0) it.copy(iconDp = minOf(shown, it.iconDp)) else it }
-                    .let { s ->
-                        if (tab == 0) s
-                        else (if (landAuto) autoLand() else land).let { s.copy(cols = it.first, rows = it.second) }
+                val s = spec()
+                val iconDp = if (shown > 0) minOf(shown, s.iconDp) else s.iconDp
+                if (tab == 0) DrawerGridSpec(s.cols, s.rows, iconDp, s.labels, s.labelSp, s.labelColor)
+                else
+                    (if (landAuto) autoLand() else land).let { (c, r) ->
+                        DrawerGridSpec(c, r, iconDp, s.labels, s.labelSp, s.labelColor)
                     }
             }
 
@@ -368,7 +375,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                     labelColorChoice,
                     labelColorVal,
                     enabled = labelsVisible(),
-                    disabledSummary = getString(R.string.labels_off_unused),
+                    disabledSummary = getString(S.s.labels_off_unused),
                 ) { picked ->
                     labelColorVal = picked
                     rebuildLabelColorRow()
@@ -388,9 +395,9 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                     initial = labelSizeIdx,
                     ownStart = labelSizeChoice.values.indexOf(homeLabelSp.toString()).coerceAtLeast(1),
                     homeText = "$homeLabelSp sp",
-                    readout = ::labelSizeReadout,
+                    readout = { labelSizeReadout(it) },
                     enabled = labelsVisible(),
-                    disabledSummary = getString(R.string.labels_off_unused),
+                    disabledSummary = getString(S.s.labels_off_unused),
                 ) { i ->
                     labelSizeIdx = i
                     redraw()
@@ -477,12 +484,12 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 sheetPanel(
                     listOf(
                         sheetToggle(
-                            title = getString(R.string.drawer_grid_land_auto),
+                            title = getString(S.s.drawer_grid_land_auto),
                             summary =
-                                getString(R.string.drawer_grid_land_auto_info, auto.first, auto.second) +
+                                getString(S.s.drawer_grid_land_auto_info, auto.first, auto.second) +
                                     // Home is held upright: say why this tab changes nothing yet.
                                     (if (effectiveOrientation() == "portrait")
-                                        "\n" + getString(R.string.drawer_grid_land_portrait)
+                                        "\n" + getString(S.s.drawer_grid_land_portrait)
                                     else ""),
                             checked = landAuto,
                         ) { on ->
@@ -490,8 +497,8 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                             rebuildLand()
                             redraw()
                         },
-                        gridSlider(R.string.set_drawerCols, DRAWER_LAND_COLS, land.first) { land = it to land.second },
-                        gridSlider(R.string.set_drawerRows, DRAWER_LAND_ROWS, land.second) { land = land.first to it },
+                        gridSlider(S.s.set_drawerCols, DRAWER_LAND_COLS, land.first) { land = it to land.second },
+                        gridSlider(S.s.set_drawerRows, DRAWER_LAND_ROWS, land.second) { land = land.first to it },
                     ),
                 ),
                 FrameLayout.LayoutParams(-1, -2),
@@ -506,7 +513,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
             tabsHolder.removeAllViews()
             tabsHolder.addView(
                 sheetTabs(
-                    listOf(getString(R.string.drawer_grid_portrait), getString(R.string.drawer_grid_landscape)),
+                    listOf(getString(S.s.drawer_grid_portrait), getString(S.s.drawer_grid_landscape)),
                     tab,
                 ) {
                     tab = it
@@ -572,12 +579,14 @@ fun SettingsActivity.drawerSearchRow(): View {
 
     val searchIdxNow = searchChoice.values.indexOf(currentSearch).coerceAtLeast(0)
 
-    val summary = buildList {
-        add(choiceName(searchChoice, searchIdxNow))
-        if (currentPull) add(getString(pullChoice.title))
-        if (currentKeyboard && currentSearch != "off") add(getString(keyboardChoice.title))
-    }
-        .joinToString(" · ")
+    val summary =
+        ArrayList<String>()
+            .apply {
+                add(choiceName(searchChoice, searchIdxNow))
+                if (currentPull) add(getString(pullChoice.title))
+                if (currentKeyboard && currentSearch != "off") add(getString(keyboardChoice.title))
+            }
+            .joinToString(" · ")
 
     val resolvedPos = resolveDrawerSearchPosition(currentSearch, currentStyle)
     val thumb =
@@ -585,7 +594,7 @@ fun SettingsActivity.drawerSearchRow(): View {
             drawDrawerSearchSchematic(c, w, h, resolvedPos, small = true)
         }
 
-    return thumbRow(getString(R.string.sheet_drawer_search), summary, thumb) {
+    return thumbRow(getString(S.s.sheet_drawer_search), summary, thumb) {
         var searchIdx = searchIdxNow
         var pullOn = currentPull
         var keyboardOn = currentKeyboard
@@ -607,7 +616,7 @@ fun SettingsActivity.drawerSearchRow(): View {
             val keyboardToggle =
                 sheetToggle(
                     title = getString(keyboardChoice.title),
-                    summary = if (searchOff) getString(R.string.drawer_search_off_unused) else null,
+                    summary = if (searchOff) getString(S.s.search_bar_off_unused) else null,
                     checked = keyboardOn,
                     enabled = !searchOff,
                 ) { on ->
@@ -652,7 +661,7 @@ fun SettingsActivity.drawerSearchRow(): View {
                 )
             }
 
-        compositeSheet(R.string.sheet_drawer_search, body, staged = true) {
+        compositeSheet(S.s.sheet_drawer_search, body, staged = true) {
             applyChoice(searchChoice, searchChoice.values[searchIdx])
             applyChoice(pullChoice, if (pullOn) "on" else "off")
             applyChoice(keyboardChoice, if (keyboardOn) "on" else "off")
@@ -690,8 +699,8 @@ fun SettingsActivity.drawerSortRow(): View {
                 addView(
                     LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
-                        addView(text(getString(R.string.arrange_apps), 14.5f, m3.onSurface, medium = true))
-                        addView(text(getString(R.string.drawer_arrange_manual_hint), 13f, m3.onSurfaceVariant))
+                        addView(text(getString(S.s.arrange_apps), 14.5f, m3.onSurface, medium = true))
+                        addView(text(getString(S.s.drawer_arrange_manual_hint), 13f, m3.onSurfaceVariant))
                     },
                     LinearLayout.LayoutParams(0, -2, 1f),
                 )
@@ -747,7 +756,7 @@ fun SettingsActivity.drawerFastScrollRow(): View {
         title = getString(c.title),
         summary =
             when {
-                inPages -> getString(R.string.drawer_fast_scroll_pages)
+                inPages -> getString(S.s.drawer_fast_scroll_pages)
                 c.info != 0 -> getString(c.info)
                 else -> null
             },
@@ -1434,7 +1443,7 @@ private class DrawerStylePreviewView(
     }
 }
 
-private data class DrawerGridSpec(
+private class DrawerGridSpec(
     val cols: Int,
     val rows: Int,
     val iconDp: Int,
@@ -1462,7 +1471,13 @@ private class DrawerGridPreviewView(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val (cols, rows, iconDp, labels, labelSp, labelColor) = spec()
+        val sp = spec()
+        val cols = sp.cols
+        val rows = sp.rows
+        val iconDp = sp.iconDp
+        val labels = sp.labels
+        val labelSp = sp.labelSp
+        val labelColor = sp.labelColor
         val m3 = a.m3
         val frameW = minOf(width.toFloat() - 8 * dp, 200 * dp)
         val frameH = height.toFloat() - 4 * dp
@@ -1584,9 +1599,9 @@ fun SettingsActivity.drawerTabsPositionRow(): View {
     fun info(key: String) =
         getString(
             when (key) {
-                "off" -> R.string.fillFromBottom_off_info
-                "controls" -> R.string.fillFromBottom_controls_info
-                else -> R.string.fillFromBottom_on_info
+                "off" -> S.s.fillFromBottom_off_info
+                "controls" -> S.s.fillFromBottom_controls_info
+                else -> S.s.fillFromBottom_on_info
             },
         )
     return thumbRow(getString(c.title), valueName(c), drawerLayoutGraphic(cur, 34f, 30f)) {

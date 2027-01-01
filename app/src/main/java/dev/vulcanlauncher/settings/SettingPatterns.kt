@@ -21,15 +21,17 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
@@ -145,18 +147,22 @@ fun SettingsActivity.stepperRow(
     min: Int,
     max: Int,
     enabled: Boolean = true,
+    label: String = value.toString(),
+    minLabelWidthDp: Float = 28f,
+    labelSp: Float = 14f,
+    marginDp: Float = 6f,
     onStep: (Int) -> Unit,
 ): View {
     val valView =
-        text(value.toString(), 14f, if (enabled) m3.onSurface else m3.onSurfaceVariant, medium = true).apply {
+        text(label, labelSp, if (enabled) m3.onSurface else m3.onSurfaceVariant, medium = true).apply {
             gravity = Gravity.CENTER
-            minWidth = (28 * dp).roundToInt()
-            contentDescription = "$title: $value"
+            minWidth = (minLabelWidthDp * dp).roundToInt()
+            contentDescription = "$title: $label"
         }
-    fun btn(glyph: String, label: String, canTap: Boolean, delta: Int) =
+    fun btn(glyph: String, btnLabel: String, canTap: Boolean, delta: Int) =
         text(glyph, 16f, if (canTap) m3.onSurface else m3.outline, medium = true).apply {
             gravity = Gravity.CENTER
-            contentDescription = label
+            contentDescription = btnLabel
             minWidth = (48 * dp).roundToInt()
             minHeight = (48 * dp).roundToInt()
             background =
@@ -175,14 +181,14 @@ fun SettingsActivity.stepperRow(
             background = if (m3.housing) well(12 * dp) else rounded(m3.well, 12 * dp)
             val p = (3 * dp).roundToInt()
             setPadding(p, p, p, p)
-            addView(btn("−", getString(R.string.stepper_decrease, title), enabled && value > min, -1))
+            addView(btn("−", getString(S.s.stepper_decrease, title), enabled && value > min, -1))
             addView(
                 valView,
                 LinearLayout.LayoutParams(-2, -2).apply {
-                    setMargins((6 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
+                    setMargins((marginDp * dp).roundToInt(), 0, (marginDp * dp).roundToInt(), 0)
                 },
             )
-            addView(btn("+", getString(R.string.stepper_increase, title), enabled && value < max, 1))
+            addView(btn("+", getString(S.s.stepper_increase, title), enabled && value < max, 1))
         }
     return listItem(null, title, summary, trailing = pill, onClick = null)
 }
@@ -259,7 +265,7 @@ fun SettingsActivity.segmentedControl(
 
 /** An icon size slider's value: "Same as home · 64 dp" for "home", else its size. */
 fun SettingsActivity.sizeName(c: Choice, i: Int): String =
-    if (c.values[i] == "home") getString(R.string.same_as_home_dp, looks.int("iconSize")) else choiceName(c, i)
+    if (c.values[i] == "home") getString(S.s.same_as_home_dp, looks.int("iconSize")) else choiceName(c, i)
 
 /** Pattern #04 wrapped as a panel row with title, 2–3 item segmented bar, and optional helper [summary] below. */
 fun SettingsActivity.segmentedRow(
@@ -510,7 +516,7 @@ fun SettingsActivity.horizontalChipsRow(
         )
     }
 
-data class VisualCardItem(val label: String, val drawable: Drawable)
+class VisualCardItem(val label: String, val drawable: Drawable)
 
 /**
  * Pattern #06: Selectable visual schematic cards in a balanced [columns]-wide grid. Selected card gets a switch-green
@@ -526,7 +532,7 @@ fun SettingsActivity.visualCardGrid(
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         val gap = (8 * dp).roundToInt()
-        items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+        items.chunks(columns).forEachIndexed { rowIndex, rowItems ->
             val row =
                 LinearLayout(context).apply {
                     isBaselineAligned = false
@@ -598,7 +604,7 @@ fun SettingsActivity.visualCardGrid(
         }
     }
 
-data class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable? = null)
+class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable? = null)
 
 /**
  * Pattern #14: Normal single-column radio option list where every choice carries a drawn graphic on the right. Ideal
@@ -858,9 +864,9 @@ fun SettingsActivity.sameAsHomeSlider(
     val modes = listOfNotNull(offIdx.takeIf { it >= 0 }, homeIdx, -1)
     val names =
         listOfNotNull(
-            if (offIdx >= 0) getString(R.string.off) else null,
-            getString(R.string.labelSize_home),
-            getString(R.string.size_own),
+            if (offIdx >= 0) getString(S.s.off) else null,
+            getString(S.s.labelSize_home),
+            getString(S.s.size_own),
         )
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     fun build() {
@@ -887,7 +893,7 @@ fun SettingsActivity.sameAsHomeSlider(
                     own.lastIndex,
                     own.indexOf(idx).coerceAtLeast(0),
                     note = note,
-                    label = getString(R.string.size_own),
+                    label = getString(S.s.size_own),
                 ) { i, valView ->
                     idx = own[i]
                     lastOwn = idx
@@ -960,7 +966,7 @@ fun SettingsActivity.colorLinkRow(
                     "searchColor" -> m3.surface
                     else -> m3.primary
                 }
-            else -> runCatching { Color.parseColor(currentValue) }.getOrDefault(m3.raised)
+            else -> parseColorOr(currentValue, m3.raised)
         }
     val dot =
         View(this).apply {
@@ -975,10 +981,10 @@ fun SettingsActivity.colorLinkRow(
     val summary =
         when {
             !enabled && disabledSummary != null -> disabledSummary
-            currentValue == "window" -> getString(R.string.folderIconColor_window)
-            currentValue == "system" && c.key == "indicatorColor" -> getString(R.string.indicatorColor_labels)
+            currentValue == "window" -> getString(S.s.folderIconColor_window)
+            currentValue == "system" && c.key == "indicatorColor" -> getString(S.s.indicatorColor_labels)
             currentValue == "system" ->
-                if (m3.housing) getString(R.string.color_follows_theme) else getString(R.string.color_system)
+                if (m3.housing) getString(S.s.color_follows_theme) else getString(S.s.color_system)
             else -> {
                 val idx = c.values.indexOf(currentValue)
                 if (idx >= 0) choiceName(c, idx) else currentValue
@@ -1083,10 +1089,10 @@ fun SettingsActivity.compositeSheet(
         }
     val builder = sheet().setTitle(title).setView(scroller)
     if (staged) {
-        builder.setNegativeButton(R.string.cancel, null)
-        builder.setPositiveButton(R.string.ok) { _, _ -> onApply?.invoke() }
+        builder.setNegativeButton(S.s.cancel, null)
+        builder.setPositiveButton(S.s.ok) { _, _ -> onApply?.invoke() }
     } else {
-        builder.setPositiveButton(R.string.done, null)
+        builder.setPositiveButton(S.s.done, null)
     }
     return builder.show()
 }

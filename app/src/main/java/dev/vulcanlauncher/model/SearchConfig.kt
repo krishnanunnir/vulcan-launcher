@@ -24,7 +24,7 @@ enum class SearchScope(val key: String) {
 }
 
 /** One search engine or app-handoff target shown in the compact bar or invoked by an alias. Zero INTERNET needed. */
-data class SearchEngineDef(
+class SearchEngineDef(
     val id: String,
     val name: String,
     val urlTemplate: String,
@@ -46,192 +46,44 @@ data class CustomSearchEngine(
     val browserPkg: String = "",
 )
 
+private const val BUILTIN_SEARCH_TABLE =
+    "google|Google|https://www.google.com/search?q=%s|g,ggl|globe|G|\n" +
+        "duckduckgo|DuckDuckGo|https://duckduckgo.com/?q=%s|ddg|globe|D|\n" +
+        "brave|Brave Search|https://search.brave.com/search?q=%s|br|globe|B|\n" +
+        "startpage|Startpage|https://www.startpage.com/do/search?q=%s|spg|globe|S|\n" +
+        "ecosia|Ecosia|https://www.ecosia.org/search?q=%s|eco|globe|E|\n" +
+        "bing|Bing|https://www.bing.com/search?q=%s|bg|globe|Bi|\n" +
+        "kagi|Kagi|https://kagi.com/search?q=%s|kg|globe|K|\n" +
+        "youtube|YouTube|https://www.youtube.com/results?search_query=%s|yt|play|YT|com.google.android.youtube,app.revanced.android.youtube,com.github.libretube,org.schabi.newpipe\n" +
+        "maps|Maps|geo:0,0?q=%s|m,map|pin|M|\n" +
+        "wikipedia|Wikipedia|https://en.wikipedia.org/wiki/Special:Search?search=%s|w,wiki|bookmark|W|\n" +
+        "reddit|Reddit|https://www.reddit.com/search/?q=%s|r,rd|globe|R|\n" +
+        "play|App Store|market://search?q=%s|play,store|download|St|\n" +
+        "fdroid|F-Droid|https://search.f-droid.org/?q=%s|fd|download|FD|org.fdroid.fdroid,org.fdroid.basic\n" +
+        "spotify|Spotify|https://open.spotify.com/search/%s|sp|play|Sp|com.spotify.music\n" +
+        "translate|Translate|https://translate.google.com/?sl=auto&tl=en&text=%s|tr|globe|Tr|\n" +
+        "amazon|Amazon|https://www.amazon.com/s?k=%s|amz|globe|Az|\n" +
+        "chatgpt|ChatGPT|https://chatgpt.com/?q=%s|gpt|sparkle|AI|\n" +
+        "claude|Claude|https://claude.ai/new?q=%s|cl|sparkle|Cl|\n" +
+        "perplexity|Perplexity|https://www.perplexity.ai/search?q=%s|px|sparkle|Px|"
+
 /**
  * Built-in offline-intent search engines and app targets. Every search opens via Android Intent in a browser or app.
  */
 val BUILTIN_SEARCH_ENGINES: List<SearchEngineDef> =
-    listOf(
+    BUILTIN_SEARCH_TABLE.split('\n').map { line ->
+        val p = line.split('|')
         SearchEngineDef(
-            id = "google",
-            name = "Google",
-            urlTemplate = "https://www.google.com/search?q=%s",
-            defaultAliases = listOf("g", "ggl"),
-            symbol = "globe",
-            badge = "G",
+            id = p[0],
+            name = p[1],
+            urlTemplate = p[2],
+            defaultAliases = p[3].split(','),
+            symbol = p[4],
+            badge = p[5],
             defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "duckduckgo",
-            name = "DuckDuckGo",
-            urlTemplate = "https://duckduckgo.com/?q=%s",
-            defaultAliases = listOf("ddg"),
-            symbol = "globe",
-            badge = "D",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "brave",
-            name = "Brave Search",
-            urlTemplate = "https://search.brave.com/search?q=%s",
-            defaultAliases = listOf("br"),
-            symbol = "globe",
-            badge = "B",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "startpage",
-            name = "Startpage",
-            urlTemplate = "https://www.startpage.com/do/search?q=%s",
-            defaultAliases = listOf("spg"),
-            symbol = "globe",
-            badge = "S",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "ecosia",
-            name = "Ecosia",
-            urlTemplate = "https://www.ecosia.org/search?q=%s",
-            defaultAliases = listOf("eco"),
-            symbol = "globe",
-            badge = "E",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "bing",
-            name = "Bing",
-            urlTemplate = "https://www.bing.com/search?q=%s",
-            defaultAliases = listOf("bg"),
-            symbol = "globe",
-            badge = "Bi",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "kagi",
-            name = "Kagi",
-            urlTemplate = "https://kagi.com/search?q=%s",
-            defaultAliases = listOf("kg"),
-            symbol = "globe",
-            badge = "K",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "youtube",
-            name = "YouTube",
-            urlTemplate = "https://www.youtube.com/results?search_query=%s",
-            defaultAliases = listOf("yt"),
-            symbol = "play",
-            badge = "YT",
-            defaultEnabled = false,
-            appPackages =
-                listOf(
-                    "com.google.android.youtube",
-                    "app.revanced.android.youtube",
-                    "com.github.libretube",
-                    "org.schabi.newpipe",
-                ),
-        ),
-        SearchEngineDef(
-            id = "maps",
-            name = "Maps",
-            urlTemplate = "geo:0,0?q=%s",
-            defaultAliases = listOf("m", "map"),
-            symbol = "pin",
-            badge = "M",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "wikipedia",
-            name = "Wikipedia",
-            urlTemplate = "https://en.wikipedia.org/wiki/Special:Search?search=%s",
-            defaultAliases = listOf("w", "wiki"),
-            symbol = "bookmark",
-            badge = "W",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "reddit",
-            name = "Reddit",
-            urlTemplate = "https://www.reddit.com/search/?q=%s",
-            defaultAliases = listOf("r", "rd"),
-            symbol = "globe",
-            badge = "R",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "play",
-            name = "App Store",
-            urlTemplate = "market://search?q=%s",
-            defaultAliases = listOf("play", "store"),
-            symbol = "download",
-            badge = "St",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "fdroid",
-            name = "F-Droid",
-            urlTemplate = "https://search.f-droid.org/?q=%s",
-            defaultAliases = listOf("fd"),
-            symbol = "download",
-            badge = "FD",
-            defaultEnabled = false,
-            appPackages = listOf("org.fdroid.fdroid", "org.fdroid.basic"),
-        ),
-        SearchEngineDef(
-            id = "spotify",
-            name = "Spotify",
-            urlTemplate = "https://open.spotify.com/search/%s",
-            defaultAliases = listOf("sp"),
-            symbol = "play",
-            badge = "Sp",
-            defaultEnabled = false,
-            appPackages = listOf("com.spotify.music"),
-        ),
-        SearchEngineDef(
-            id = "translate",
-            name = "Translate",
-            urlTemplate = "https://translate.google.com/?sl=auto&tl=en&text=%s",
-            defaultAliases = listOf("tr"),
-            symbol = "globe",
-            badge = "Tr",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "amazon",
-            name = "Amazon",
-            urlTemplate = "https://www.amazon.com/s?k=%s",
-            defaultAliases = listOf("amz"),
-            symbol = "globe",
-            badge = "Az",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "chatgpt",
-            name = "ChatGPT",
-            urlTemplate = "https://chatgpt.com/?q=%s",
-            defaultAliases = listOf("gpt"),
-            symbol = "sparkle",
-            badge = "AI",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "claude",
-            name = "Claude",
-            urlTemplate = "https://claude.ai/new?q=%s",
-            defaultAliases = listOf("cl"),
-            symbol = "sparkle",
-            badge = "Cl",
-            defaultEnabled = false,
-        ),
-        SearchEngineDef(
-            id = "perplexity",
-            name = "Perplexity",
-            urlTemplate = "https://www.perplexity.ai/search?q=%s",
-            defaultAliases = listOf("px"),
-            symbol = "sparkle",
-            badge = "Px",
-            defaultEnabled = false,
-        ),
-    )
+            appPackages = if (p[6].isEmpty()) emptyList() else p[6].split(','),
+        )
+    }
 
 val BUILTIN_ENGINES_BY_ID: Map<String, SearchEngineDef> = BUILTIN_SEARCH_ENGINES.associateBy { it.id }
 
@@ -357,18 +209,25 @@ fun searchConfigFromJson(raw: String?): SearchConfig {
         } ?: emptyList()
     val enabled =
         o.optJSONObject("enabled")?.let { m ->
-            m.keys().asSequence().mapNotNull { k -> (m.opt(k) as? Boolean)?.let { k to it } }.toMap()
+            LinkedHashMap<String, Boolean>().apply {
+                val ks = m.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    (m.opt(k) as? Boolean)?.let { put(k, it) }
+                }
+            }
         } ?: emptyMap()
     val eAliases =
         o.optJSONObject("engineAliases")?.let { m ->
-            m.keys()
-                .asSequence()
-                .mapNotNull { k ->
-                    val arr = m.optJSONArray(k) ?: return@mapNotNull null
+            LinkedHashMap<String, List<String>>().apply {
+                val ks = m.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    val arr = m.optJSONArray(k) ?: continue
                     val list = (0 until arr.length()).mapNotNull { arr.opt(it) as? String }
-                    k to cleanAliasList(list)
+                    put(k, cleanAliasList(list))
                 }
-                .toMap()
+            }
         } ?: emptyMap()
     val customs =
         o.optJSONArray("customEngines")?.let { a ->
@@ -395,15 +254,16 @@ fun searchConfigFromJson(raw: String?): SearchConfig {
         } ?: emptyList()
     val sAliases =
         o.optJSONObject("sectionAliases")?.let { m ->
-            m.keys()
-                .asSequence()
-                .mapNotNull { k ->
-                    val scope = SearchScope.of(k).takeIf { it != SearchScope.ALL } ?: return@mapNotNull null
-                    val arr = m.optJSONArray(k) ?: return@mapNotNull null
+            LinkedHashMap<SearchScope, List<String>>().apply {
+                val ks = m.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    val scope = SearchScope.of(k).takeIf { it != SearchScope.ALL } ?: continue
+                    val arr = m.optJSONArray(k) ?: continue
                     val list = (0 until arr.length()).mapNotNull { arr.opt(it) as? String }
-                    scope to cleanAliasList(list)
+                    put(scope, cleanAliasList(list))
                 }
-                .toMap()
+            }
         } ?: emptyMap()
     return SearchConfig(
         engineOrder = order,
@@ -464,7 +324,7 @@ fun searchConfigToJson(c: SearchConfig): String =
 // ---- Query alias & scope parser ----
 
 /** Result of parsing a raw user query against section and engine aliases plus any manual filter chip. */
-data class ParsedQuery(
+class ParsedQuery(
     val raw: String,
     val query: String,
     val scope: SearchScope = SearchScope.ALL,
@@ -735,7 +595,7 @@ fun parseChromeBookmarksHtml(html: String, now: Long = System.currentTimeMillis(
     if (html.isBlank()) return emptyList()
     val out = ArrayList<BookmarkItem>()
     val seen = HashSet<String>()
-    val folders = ArrayDeque<String>()
+    val folders = java.util.ArrayDeque<String>()
     var idx = 0
     var pos = 0
     var nextCloseH3 = -2
@@ -815,7 +675,7 @@ fun parseChromeBookmarksHtml(html: String, now: Long = System.currentTimeMillis(
                 if (validUrl != null && seen.add(validUrl.lowercase(Locale.ROOT))) {
                     val rawTitle = decodeHtmlEntities(stripHtmlTags(html.substring(gt + 1, close))).trim()
                     val title = rawTitle.ifEmpty { urlLabel(validUrl) }.take(140)
-                    val folder = folders.lastOrNull().orEmpty()
+                    val folder = folders.peekLast().orEmpty()
                     out += BookmarkItem("bm_${now}_${idx++}", title, validUrl, folder, now)
                     if (out.size >= 1000) break
                 }
@@ -845,14 +705,22 @@ fun mergeBookmarks(existing: List<BookmarkItem>, imported: List<BookmarkItem>): 
 
 // ---- Local Quick Notes ----
 
-data class NoteItem(val id: String, val title: String, val body: String, val updatedAt: Long = 0L) {
+private fun noteLines(body: String): List<String> {
+    val out = ArrayList<String>()
+    java.io.BufferedReader(java.io.StringReader(body)).use { r ->
+        while (true) out += r.readLine() ?: break
+    }
+    return out
+}
+
+class NoteItem(val id: String, val title: String, val body: String, val updatedAt: Long = 0L) {
     /** Display headline: explicit title, or first non-blank line of body. */
     val headline: String
-        get() = title.ifBlank { body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty() }
+        get() = title.ifBlank { noteLines(body).firstOrNull { it.isNotBlank() }?.trim().orEmpty() }
 
     /** Supporting preview text when both title and body exist (or multi-line body). */
     val preview: String
-        get() = if (title.isNotBlank()) body.trim() else body.lineSequence().drop(1).joinToString(" ").trim()
+        get() = if (title.isNotBlank()) body.trim() else noteLines(body).drop(1).joinToString(" ").trim()
 }
 
 fun notesFromJson(raw: String?): List<NoteItem> {

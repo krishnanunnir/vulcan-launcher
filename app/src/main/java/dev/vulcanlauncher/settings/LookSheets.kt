@@ -30,6 +30,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.icons.CORNER_STYLES
@@ -47,6 +48,7 @@ import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.NIGHT_MODES
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.model.scheduleMinutes
@@ -110,18 +112,18 @@ private val SYSTEM_SWATCH_COLORS =
 
 private val LAUNCH_ANIM_INFO =
     mapOf(
-        "system" to R.string.launchAnim_system_info,
-        "zoom" to R.string.launchAnim_zoom_info,
-        "reveal" to R.string.launchAnim_reveal_info,
-        "circle" to R.string.launchAnim_circle_info,
-        "fade" to R.string.launchAnim_fade_info,
-        "slideUp" to R.string.launchAnim_slideup_info,
-        "slideLeft" to R.string.launchAnim_slideleft_info,
-        "none" to R.string.launchAnim_none_info,
+        "system" to S.s.launchAnim_system_info,
+        "zoom" to S.s.launchAnim_zoom_info,
+        "reveal" to S.s.launchAnim_reveal_info,
+        "circle" to S.s.launchAnim_circle_info,
+        "fade" to S.s.launchAnim_fade_info,
+        "slideUp" to S.s.launchAnim_slideup_info,
+        "slideLeft" to S.s.launchAnim_slideleft_info,
+        "none" to S.s.launchAnim_none_info,
     )
 
 private fun SettingsActivity.lookChoiceLabel(c: Choice, value: String): String {
-    if (customCorners(value) != null) return getString(R.string.shape_custom)
+    if (customCorners(value) != null) return getString(S.s.shape_custom)
     if (c.isSchedule)
         scheduleName(value)?.let {
             return it
@@ -147,15 +149,15 @@ private fun SettingsActivity.iconPackSettingChoice(packs: List<Pair<String, Stri
     Choice(
         LOOK,
         "iconPack",
-        R.string.set_iconPack,
+        S.s.set_iconPack,
         "",
         listOf("") + packs.map { it.first },
-        shown = listOf(getString(R.string.iconPack_system)) + packs.map { it.second },
+        shown = listOf(getString(S.s.iconPack_system)) + packs.map { it.second },
     )
 
 // ---- 1. Icon pack (iconPack + themedIcons + autogen) ----
 
-private data class SampleApp(val app: App, val label: String, val raw: Drawable, val hasMonochrome: Boolean)
+private class SampleApp(val app: App, val label: String, val raw: Drawable, val hasMonochrome: Boolean)
 
 private fun SettingsActivity.collectSampleApps(limit: Int = 5): List<SampleApp> {
     val candidates =
@@ -358,12 +360,12 @@ internal fun SettingsActivity.lookIconPackRow(): View {
         val base =
             when {
                 activePkg.isNotEmpty() && packLabel != null ->
-                    if (autogen) "$packLabel · ${getString(R.string.iconPack_autogen_short)}" else packLabel
-                themed -> getString(R.string.iconPack_themed)
-                else -> getString(R.string.iconPack_system)
+                    if (autogen) "$packLabel · ${getString(S.s.iconPack_autogen_short)}" else packLabel
+                themed -> getString(S.s.iconPack_themed)
+                else -> getString(S.s.iconPack_system)
             }
         return if (nightPkg.isNotEmpty() && nightLabel != null) {
-            "$base · ${getString(R.string.nightIconPack_short, nightLabel)}"
+            "$base · ${getString(S.s.nightIconPack_short, nightLabel)}"
         } else base
     }
     val cachedLabel = iconPacksCache?.firstOrNull { it.first == activePkg }?.second
@@ -371,7 +373,7 @@ internal fun SettingsActivity.lookIconPackRow(): View {
     // No PackageManager/Alloy I/O on the UI thread: draw the swatch first, then swap in the active pack icon.
     val row =
         thumbRow(
-            getString(R.string.set_iconPack),
+            getString(S.s.set_iconPack),
             summaryFor(cachedLabel, cachedNightLabel),
             iconPackThumbDrawable("", activePkg.isEmpty() && themed),
         ) {
@@ -396,13 +398,13 @@ internal fun SettingsActivity.lookIconPackRow(): View {
             val base =
                 when {
                     activePkg.isNotEmpty() && label != null ->
-                        if (autogen) "$label · ${ui.getString(R.string.iconPack_autogen_short)}" else label
-                    themed -> ui.getString(R.string.iconPack_themed)
-                    else -> ui.getString(R.string.iconPack_system)
+                        if (autogen) "$label · ${ui.getString(S.s.iconPack_autogen_short)}" else label
+                    themed -> ui.getString(S.s.iconPack_themed)
+                    else -> ui.getString(S.s.iconPack_system)
                 }
             summaryView?.text =
                 if (nightPkg.isNotEmpty() && nightLabel != null) {
-                    "$base · ${ui.getString(R.string.nightIconPack_short, nightLabel)}"
+                    "$base · ${ui.getString(S.s.nightIconPack_short, nightLabel)}"
                 } else base
             if (label != null && activeIcon != null && thumbView != null) {
                 thumbView.setImageDrawable(ui.iconPackThumbDrawable(activePkg, false, activeIcon))
@@ -567,7 +569,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
 
     fun placeholderIcons(withUncovered: Boolean): List<Pair<Drawable?, String>> =
         if (withUncovered) {
-            List(4) { null to "" } + listOf(null to getString(R.string.iconPack_uncovered_short))
+            List(4) { null to "" } + listOf(null to getString(S.s.iconPack_uncovered_short))
         } else {
             List(5) { null to "" }
         }
@@ -580,9 +582,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     ): List<Pair<Drawable?, String>> {
         if (loaded == null) {
             return if (curSamples.isEmpty()) placeholderIcons(true)
-            else
-                curSamples.take(4).map { null to it.label } +
-                    listOf(null to getString(R.string.iconPack_uncovered_short))
+            else curSamples.take(4).map { null to it.label } + listOf(null to getString(S.s.iconPack_uncovered_short))
         }
         val matched = ArrayList<Pair<Drawable?, String>>(4)
         var uncoveredSample: SampleApp? = null
@@ -619,7 +619,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                     } else base
                 flattenPreview(rendered, iconPx)
             } else null
-        return matched + listOf(uncDrawable to getString(R.string.iconPack_uncovered_short))
+        return matched + listOf(uncDrawable to getString(S.s.iconPack_uncovered_short))
     }
 
     lateinit var refreshBuiltins: () -> Unit
@@ -678,8 +678,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             if (samples.isEmpty()) placeholderIcons(false) else samples.map { it.raw as Drawable? to it.label }
         builtinHolder.addView(
             packCard(
-                getString(R.string.iconPack_system),
-                getString(R.string.iconPack_system_info),
+                getString(S.s.iconPack_system),
+                getString(S.s.iconPack_system_info),
                 active = selectedPkg.isEmpty() && !themedOn,
                 icons = sysIcons,
                 highlightLastAsUncovered = false,
@@ -694,8 +694,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                 else samples.map { themedVariant(it.raw) as Drawable? to it.label }
             builtinHolder.addView(
                 packCard(
-                    getString(R.string.iconPack_themed),
-                    getString(R.string.iconPack_themed_info),
+                    getString(S.s.iconPack_themed),
+                    getString(S.s.iconPack_themed_info),
                     active = selectedPkg.isEmpty() && themedOn,
                     icons = themedIcons,
                     highlightLastAsUncovered = false,
@@ -732,7 +732,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         packHolders.clear()
         if (installedPacks.isEmpty()) {
             installedSection.addView(
-                text(getString(R.string.iconPack_none_installed), 13.5f, m3.onSurfaceVariant).apply {
+                text(getString(S.s.iconPack_none_installed), 13.5f, m3.onSurfaceVariant).apply {
                     background = if (m3.housing) well(16 * dp) else rounded(m3.well, 16 * dp, m3.outlineVariant, dp)
                     val p = (14 * dp).roundToInt()
                     setPadding(p, p, p, p)
@@ -819,8 +819,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             val rows = mutableListOf<View>()
             rows +=
                 sheetToggle(
-                    getString(R.string.iconPack_autogen_title),
-                    getString(if (isCustom) R.string.iconPack_autogen_info else R.string.iconPack_autogen_unused),
+                    getString(S.s.iconPack_autogen_title),
+                    getString(if (isCustom) S.s.iconPack_autogen_info else S.s.iconPack_autogen_unused),
                     checked = autogenOn,
                     enabled = isCustom,
                 ) { checked ->
@@ -831,8 +831,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             if (Build.VERSION.SDK_INT >= 33) {
                 rows +=
                     sheetToggle(
-                        getString(R.string.set_themedIcons),
-                        getString(if (isCustom) R.string.iconPack_themed_info else R.string.iconPack_autogen_unused),
+                        getString(S.s.set_themedIcons),
+                        getString(if (isCustom) S.s.iconPack_themed_info else S.s.iconPack_autogen_unused),
                         checked = themedOn,
                         enabled = isCustom,
                     ) { checked ->
@@ -843,29 +843,27 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             }
             // Optional separate icon pack while Night mode is active (#285).
             val nightPackLabel =
-                if (nightPkg.isEmpty()) getString(R.string.nightIconPack_same)
-                else
-                    installedPacks.firstOrNull { it.first == nightPkg }?.second
-                        ?: getString(R.string.nightIconPack_same)
+                if (nightPkg.isEmpty()) getString(S.s.nightIconPack_same)
+                else installedPacks.firstOrNull { it.first == nightPkg }?.second ?: getString(S.s.nightIconPack_same)
             rows +=
                 listItem(
                     symbol("moon"),
-                    getString(R.string.set_nightIconPack),
+                    getString(S.s.set_nightIconPack),
                     nightPackLabel,
                 ) {
                     val nightChoice =
                         Choice(
                             LOOK,
                             "nightIconPack",
-                            R.string.set_nightIconPack,
+                            S.s.set_nightIconPack,
                             "",
                             listOf("") + installedPacks.map { it.first },
-                            shown = listOf(getString(R.string.nightIconPack_same)) + installedPacks.map { it.second },
+                            shown = listOf(getString(S.s.nightIconPack_same)) + installedPacks.map { it.second },
                         )
                     val labels = nightChoice.shown!!.toTypedArray()
                     val checkedIdx = nightChoice.values.indexOf(nightPkg).coerceAtLeast(0)
                     sheet()
-                        .setTitle(R.string.set_nightIconPack)
+                        .setTitle(S.s.set_nightIconPack)
                         .setSingleChoiceItems(labels, checkedIdx) { dlg, idx ->
                             dlg.dismiss()
                             nightPkg = nightChoice.values[idx]
@@ -874,13 +872,13 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                         }
                         .show()
                 }
-            panel(optionsHolder, getString(R.string.sec_icon_pack_options), rows)
+            panel(optionsHolder, getString(S.s.sec_icon_pack_options), rows)
         }
     }
 
-    host.addView(sectionLabel(R.string.sec_icon_pack_builtin, first = true))
+    host.addView(sectionLabel(S.s.sec_icon_pack_builtin, first = true))
     host.addView(builtinHolder, LinearLayout.LayoutParams(-1, -2))
-    host.addView(sectionLabel(R.string.sec_icon_pack_installed))
+    host.addView(sectionLabel(S.s.sec_icon_pack_installed))
     host.addView(installedSection, LinearLayout.LayoutParams(-1, -2))
 
     refreshBuiltins()
@@ -1095,21 +1093,21 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
     val shadow = looks.on("iconShadow")
     val legacy = looks.on("legacyIcons")
 
-    val parts = mutableListOf(lookChoiceLabel(shapeChoice, shape))
+    val parts = ArrayList(listOf(lookChoiceLabel(shapeChoice, shape)))
     if (reshape != "off") {
         val shortReshape =
-            if (reshape == "unthemed") getString(R.string.reshape_unthemed_short)
+            if (reshape == "unthemed") getString(S.s.reshape_unthemed_short)
             else lookChoiceLabel(reshapeChoice, reshape)
         val loc = resources.configuration.locales[0]
         val formatted = if (loc.language == "de") shortReshape else shortReshape.lowercase(loc)
-        parts += getString(R.string.shape_summary_reshape, formatted)
+        parts += getString(S.s.shape_summary_reshape, formatted)
     }
-    if (normalize) parts += getString(R.string.shape_summary_normalized)
-    if (shadow) parts += getString(R.string.shape_summary_shadow)
-    if (legacy) parts += getString(R.string.shape_summary_legacy)
+    if (normalize) parts += getString(S.s.shape_summary_normalized)
+    if (shadow) parts += getString(S.s.statusBar_shadow)
+    if (legacy) parts += getString(S.s.shape_summary_legacy)
 
     return thumbRow(
-        getString(R.string.sheet_icon_shape_style),
+        getString(S.s.sheet_icon_shape_style),
         parts.joinToString(" · "),
         shapeThumbDrawable(shape, shadow),
     ) {
@@ -1137,7 +1135,7 @@ private fun SettingsActivity.showIconShapeSheet() {
         val gap = (5 * dp).roundToInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            (SHAPES + CUSTOM_TILE).chunked(4).forEachIndexed { rowIdx, rowShapes ->
+            (SHAPES + CUSTOM_TILE).chunks(4).forEachIndexed { rowIdx, rowShapes ->
                 val row =
                     LinearLayout(context).apply {
                         isBaselineAligned = false
@@ -1231,13 +1229,13 @@ private fun SettingsActivity.showIconShapeSheet() {
                 isBaselineAligned = false
                 val specs =
                     listOf(
-                        Triple(0, getString(R.string.shape_preview_adaptive), Color.WHITE),
+                        Triple(0, getString(S.s.shape_preview_adaptive), Color.WHITE),
                         Triple(
                             1,
-                            getString(if (legacy) R.string.shape_preview_legacy else R.string.shape_preview_unthemed),
+                            getString(if (legacy) S.s.shape_preview_legacy else S.s.shape_preview_unthemed),
                             0xFFF7B27B.toInt(),
                         ),
-                        Triple(2, getString(R.string.shape_preview_styled), 0xFF9ADEC7.toInt()),
+                        Triple(2, getString(S.s.shape_preview_styled), 0xFF9ADEC7.toInt()),
                     )
                 specs.forEach { (kind, label, labelColor) ->
                     addView(
@@ -1266,7 +1264,7 @@ private fun SettingsActivity.showIconShapeSheet() {
         // Tab switcher
         root.addView(
             sheetTabs(
-                listOf(getString(R.string.tab_icon_shape), getString(R.string.tab_icon_legacy_shadow)),
+                listOf(getString(S.s.tab_icon_shape), getString(S.s.tab_icon_legacy_shadow)),
                 activeTab,
             ) {
                 activeTab = it
@@ -1286,15 +1284,15 @@ private fun SettingsActivity.showIconShapeSheet() {
             rebuild()
         }
         val shapePage = compactShapeGrid { picked ->
-            if (picked == CUSTOM_TILE) showCustomShapeSheet(shape, ::pick) else pick(picked)
+            if (picked == CUSTOM_TILE) showCustomShapeSheet(shape) { pick(it) } else pick(picked)
         }
 
         // Tab 1: Reshape legacy icons + Normalize + Icon shadow + Android 7.1 icons
         val reshapeLabels =
             listOf(
-                getString(R.string.reshape_off),
-                getString(R.string.reshape_unthemed_short),
-                getString(R.string.reshape_always),
+                getString(S.s.reshape_off),
+                getString(S.s.reshape_unthemed_short),
+                getString(S.s.reshape_always),
             )
         val reshapeIdx = reshapeChoice.values.indexOf(reshape).coerceAtLeast(0)
         val legacyPage =
@@ -1303,27 +1301,27 @@ private fun SettingsActivity.showIconShapeSheet() {
                 addView(
                     sheetPanel(
                         listOf(
-                            segmentedRow(getString(R.string.set_reshape), reshapeLabels, reshapeIdx) { idx ->
+                            segmentedRow(getString(S.s.set_reshape), reshapeLabels, reshapeIdx) { idx ->
                                 reshape = reshapeChoice.values[idx]
                                 applyChoice(reshapeChoice, reshape)
                                 changed(reshapeChoice.reload)
                                 rebuild()
                             },
-                            sheetToggle(getString(R.string.set_normalize), checked = normalize) { on ->
+                            sheetToggle(getString(S.s.set_normalize), checked = normalize) { on ->
                                 normalize = on
                                 applyChoice(normalizeChoice, if (on) "on" else "off")
                                 changed(normalizeChoice.reload)
                                 rebuild()
                             },
-                            sheetToggle(getString(R.string.set_iconShadow), checked = shadow) { on ->
+                            sheetToggle(getString(S.s.set_iconShadow), checked = shadow) { on ->
                                 shadow = on
                                 applyChoice(shadowChoice, if (on) "on" else "off")
                                 changed(shadowChoice.reload)
                                 rebuild()
                             },
                             sheetToggle(
-                                getString(R.string.set_legacyIcons),
-                                getString(R.string.set_legacyIcons_info),
+                                getString(S.s.set_legacyIcons),
+                                getString(S.s.set_legacyIcons_info),
                                 checked = legacy,
                             ) { on ->
                                 legacy = on
@@ -1346,14 +1344,14 @@ private fun SettingsActivity.showIconShapeSheet() {
                     listOf(
                         listItem(
                             null,
-                            getString(R.string.reset_icons),
-                            resources.getQuantityString(R.plurals.reset_icons_info, custom, custom),
+                            getString(S.s.reset_icons),
+                            resources.getQuantityString(S.p.reset_icons_info, custom, custom),
                         ) {
                             dialog()
-                                .setTitle(resources.getQuantityString(R.plurals.reset_icons_title, custom, custom))
-                                .setMessage(R.string.reset_icons_body)
-                                .setNegativeButton(R.string.cancel, null)
-                                .setPositiveButton(R.string.reset_icons_ok) { _, _ ->
+                                .setTitle(resources.getQuantityString(S.p.reset_icons_title, custom, custom))
+                                .setMessage(S.s.reset_icons_body)
+                                .setNegativeButton(S.s.cancel, null)
+                                .setPositiveButton(S.s.reset_icons_ok) { _, _ ->
                                     resetCustomIcons()
                                     rebuild()
                                 }
@@ -1366,17 +1364,20 @@ private fun SettingsActivity.showIconShapeSheet() {
     }
 
     rebuild()
-    compositeSheet(R.string.sheet_icon_shape_style, root, staged = false)
+    compositeSheet(S.s.sheet_icon_shape_style, root, staged = false)
 }
 
 /** Icons picked in Edit: on home, in the dock and folders ([withoutCustomIcons]) and in the drawer (repo.customs). */
 private fun SettingsActivity.customIconCount(): Int =
     withoutCustomIcons(home.items).second +
         synchronized(home.repo.customs) {
-            home.repo.customs.keys().asSequence().count {
-                val c = home.repo.customs.optJSONObject(it)
-                c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()
+            val ks = home.repo.customs.keys()
+            var count = 0
+            while (ks.hasNext()) {
+                val c = home.repo.customs.optJSONObject(ks.next())
+                if (c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()) count++
             }
+            count
         }
 
 /** Puts every icon picked in Edit back to the default, in one layout edit; names and other edits stay. */
@@ -1385,11 +1386,14 @@ private fun SettingsActivity.resetCustomIcons() {
     h.editLayout(redraw = false) { it.copy(items = withoutCustomIcons(it.items).first) }
     val pkgs =
         synchronized(h.repo.customs) {
-            val keys =
-                h.repo.customs.keys().asSequence().toList().filter {
-                    val c = h.repo.customs.optJSONObject(it)
-                    c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()
-                }
+            val keys = ArrayList<String>()
+            val ks = h.repo.customs.keys()
+            while (ks.hasNext()) {
+                val k = ks.next()
+                val c = h.repo.customs.optJSONObject(k)
+                if (c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty())
+                    keys += k
+            }
             keys.forEach { k ->
                 val c = h.repo.customs.getJSONObject(k)
                 c.remove("icon")
@@ -1413,13 +1417,13 @@ private fun SettingsActivity.showCustomShapeSheet(current: String, onDone: (Stri
     var corner = if (corners.distinct().size == 1) -1 else 0 // -1: all four
     val cornerNames =
         listOf(
-                R.string.corner_top_left,
-                R.string.corner_top_right,
-                R.string.corner_bottom_right,
-                R.string.corner_bottom_left,
+                S.s.corner_top_left,
+                S.s.corner_top_right,
+                S.s.corner_bottom_right,
+                S.s.corner_bottom_left,
             )
             .map(::getString)
-    val styleNames = listOf(R.string.corner_round, R.string.corner_squircle, R.string.corner_cut).map(::getString)
+    val styleNames = listOf(S.s.corner_round, S.s.corner_squircle, S.s.corner_cut).map(::getString)
     val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     var tapX = 0f
     var tapY = 0f
@@ -1476,8 +1480,8 @@ private fun SettingsActivity.showCustomShapeSheet(current: String, onDone: (Stri
         }
         controls.addView(
             wrappingChipsRow(
-                getString(R.string.corners),
-                listOf(getString(R.string.corner_all)) + cornerNames,
+                getString(S.s.corners),
+                listOf(getString(S.s.corner_all)) + cornerNames,
                 corner + 1,
             ) {
                 corner = it - 1
@@ -1486,23 +1490,23 @@ private fun SettingsActivity.showCustomShapeSheet(current: String, onDone: (Stri
         )
         controls.addView(
             sheetSlider(
-                getString(R.string.corner_size),
-                getString(R.string.percent, shown.second),
+                getString(S.s.corner_size),
+                getString(S.s.percent, shown.second),
                 50,
                 shown.second.coerceIn(0, 50),
             ) { i, value ->
                 set { (style, _) -> style to i }
-                value.text = getString(R.string.percent, i)
+                value.text = getString(S.s.percent, i)
             },
         )
         controls.addView(
-            segmentedRow(getString(R.string.corner_style), styleNames, CORNER_STYLES.indexOf(shown.first)) { i ->
+            segmentedRow(getString(S.s.corner_style), styleNames, CORNER_STYLES.indexOf(shown.first)) { i ->
                 set { (_, n) -> CORNER_STYLES[i] to n }
                 rebuild()
             },
         )
     }
-    preview.contentDescription = getString(R.string.sheet_custom_shape)
+    preview.contentDescription = getString(S.s.sheet_custom_shape)
     preview.setOnClickListener {
         corner =
             if (tapY < preview.height / 2) (if (tapX < preview.width / 2) 0 else 1)
@@ -1522,7 +1526,7 @@ private fun SettingsActivity.showCustomShapeSheet(current: String, onDone: (Stri
             )
             addView(controls)
         }
-    compositeSheet(R.string.sheet_custom_shape, root) { onDone(customShape(corners)) }
+    compositeSheet(S.s.sheet_custom_shape, root) { onDone(customShape(corners)) }
 }
 
 // ---- 3. Night mode (nightMode + nightStart + nightEnd) ----
@@ -1626,11 +1630,11 @@ internal fun SettingsActivity.lookNightModeRow(): View {
         if (mode == "schedule") {
             val s = lookChoiceLabel(startChoice, looks.str("nightStart"))
             val e = lookChoiceLabel(endChoice, looks.str("nightEnd"))
-            getString(R.string.night_schedule_summary, lookChoiceLabel(modeChoice, mode), s, e)
+            getString(S.s.night_schedule_summary, lookChoiceLabel(modeChoice, mode), s, e)
         } else {
             lookChoiceLabel(modeChoice, mode)
         }
-    return thumbRow(getString(R.string.set_nightMode), summary, nightThumbDrawable()) { showNightModeSheet() }
+    return thumbRow(getString(S.s.set_nightMode), summary, nightThumbDrawable()) { showNightModeSheet() }
 }
 
 private fun SettingsActivity.showNightModeSheet() {
@@ -1647,11 +1651,11 @@ private fun SettingsActivity.showNightModeSheet() {
 
     fun shortModeName(m: String): String =
         when (m) {
-            "off" -> getString(R.string.night_off)
-            "on" -> getString(R.string.night_on_short)
-            "system" -> getString(R.string.night_system_short)
-            "schedule" -> getString(R.string.night_schedule)
-            else -> getString(R.string.night_sun_short)
+            "off" -> getString(S.s.night_off)
+            "on" -> getString(S.s.night_on_short)
+            "system" -> getString(S.s.night_system_short)
+            "schedule" -> getString(S.s.night_schedule)
+            else -> getString(S.s.night_sun_short)
         }
 
     fun miniThemeCard(isDark: Boolean, highlighted: Boolean): View {
@@ -1666,7 +1670,7 @@ private fun SettingsActivity.showNightModeSheet() {
             setPadding(p, (8 * dp).roundToInt(), p, (8 * dp).roundToInt())
             addView(
                 text(
-                    getString(if (isDark) R.string.night_dark_label else R.string.night_day_label),
+                    getString(if (isDark) S.s.night_dark_label else S.s.night_day_label),
                     11f,
                     fg,
                     medium = true,
@@ -1788,7 +1792,7 @@ private fun SettingsActivity.showNightModeSheet() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 val gap = (5 * dp).roundToInt()
-                NIGHT_MODES.chunked(cols).forEachIndexed { rowIdx, rowModes ->
+                NIGHT_MODES.chunks(cols).forEachIndexed { rowIdx, rowModes ->
                     val row =
                         LinearLayout(context).apply {
                             isBaselineAligned = false
@@ -1894,14 +1898,14 @@ private fun SettingsActivity.showNightModeSheet() {
                 .apply { if (!isSched) alpha = 0.5f }
         val timeRows =
             mutableListOf<View>(
-                timeRow(R.string.set_nightStart, startChoice, start, R.string.night_sunset) { start = it },
-                timeRow(R.string.set_nightEnd, endChoice, end, R.string.night_sunrise) { end = it },
+                timeRow(S.s.set_nightStart, startChoice, start, S.s.night_sunset) { start = it },
+                timeRow(S.s.set_nightEnd, endChoice, end, S.s.night_sunrise) { end = it },
             )
         val noteRes =
             when {
-                isSun -> R.string.night_sun_note
-                isSched -> R.string.night_surface_hint
-                else -> R.string.night_schedule_unused
+                isSun -> S.s.night_sun_note
+                isSched -> S.s.night_surface_hint
+                else -> S.s.night_schedule_unused
             }
         timeRows +=
             text(getString(noteRes), 12.5f, m3.onSurfaceVariant).apply {
@@ -1916,7 +1920,7 @@ private fun SettingsActivity.showNightModeSheet() {
     }
 
     rebuild()
-    compositeSheet(R.string.set_nightMode, root, staged = true) {
+    compositeSheet(S.s.set_nightMode, root, staged = true) {
         applyChoice(modeChoice, mode)
         applyChoice(startChoice, start)
         applyChoice(endChoice, end)
@@ -2016,7 +2020,7 @@ internal fun SettingsActivity.lookAppAnimRow(): View {
     val animChoice = choiceOf("launchAnim")!!
     val current = looks.str("launchAnim")
     return thumbRow(
-        getString(R.string.set_launchAnim),
+        getString(S.s.set_launchAnim),
         lookChoiceLabel(animChoice, current),
         launchAnimGlyph(current, m3.onSurface),
     ) {
@@ -2170,14 +2174,14 @@ private fun SettingsActivity.showAppAnimSheet() {
     root.addView(stage)
     root.addView(listHost, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
     rebuildList()
-    compositeSheet(R.string.set_launchAnim, root, staged = false)
+    compositeSheet(S.s.set_launchAnim, root, staged = false)
     stage.post { playAnim(chosen) }
 }
 
 // ---- Motion: Wiggle (Off / Held icon / All icons) ----
 
 private val WIGGLE_INFO =
-    mapOf("off" to R.string.wiggle_off_info, "held" to R.string.wiggle_held_info, "on" to R.string.wiggle_all_info)
+    mapOf("off" to S.s.wiggle_off_info, "held" to S.s.wiggle_held_info, "on" to S.s.wiggle_all_info)
 
 private fun SettingsActivity.wiggleGlyph(value: String, tint: Int): Drawable =
     canvasDrawable(42f, 26f) { canvas, w, h ->

@@ -2,7 +2,7 @@ package dev.vulcanlauncher.home
 
 import android.view.View
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.keepWidgets
@@ -130,7 +130,7 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
     val ids = item.widgetIds
     widgetFlow.undoWidgetIds += ids
     snackbar(
-        getString(R.string.item_removed),
+        getString(S.s.item_removed),
         onTimeout = {
             widgetFlow.undoWidgetIds -= ids
             finalize()
@@ -139,7 +139,7 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
         widgetFlow.undoWidgetIds -= ids
         if (locked) {
             finalize()
-            toast(R.string.layout_locked)
+            toast(S.s.layout_locked)
             return@snackbar
         }
         val restored =
@@ -165,7 +165,7 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
             val (w, h) = dropSpan(restored, toDock = false, sub, looks.cols * sub, looks.rows * sub)
             if (!addItem(if (isDock(restored.page)) restored.copy(w = w, h = h) else restored, quiet = true)) {
                 finalize()
-                toast(R.string.no_room)
+                toast(S.s.no_room)
             }
         } else {
             editItems { it += restored }

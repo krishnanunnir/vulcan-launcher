@@ -3,7 +3,7 @@ package dev.vulcanlauncher.model
 import android.content.Context
 import android.content.SharedPreferences
 import android.provider.DocumentsContract
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.NOW_CUSTOM
 import dev.vulcanlauncher.home.WELCOME
 import dev.vulcanlauncher.home.WELCOME_IMPORT
@@ -13,8 +13,18 @@ import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import dev.vulcanlauncher.importer.SKIPPED_WIDGETS
 import java.io.File
+import java.nio.file.Files
 import org.json.JSONArray
 import org.json.JSONObject
+
+internal fun JSONObject.keyList(): List<String> {
+    val out = ArrayList<String>(length())
+    val ks = keys()
+    while (ks.hasNext()) out += ks.next()
+    return out
+}
+
+private fun File.readTextUtf8(): String = bufferedReader(Charsets.UTF_8).use { it.readText() }
 
 /** First dock page. Dock page n is stored as page `-1 - n`. */
 const val DOCK = -1
@@ -384,7 +394,7 @@ private fun validIconValue(v: String): String {
 // fallback: malformed JSON is left untouched for the caller's existing parser to ignore safely
 private fun validCustoms(raw: String): String = runCatching {
     val o = JSONObject(raw)
-    for (k in o.keys().asSequence().toList()) {
+    for (k in o.keyList()) {
         val c = o.optJSONObject(k) ?: continue
         for (field in listOf("icon", "night")) {
             if (!c.has(field)) continue
@@ -615,7 +625,7 @@ class LoadedLayout(
 
 fun loadLayout(
     stored: Map<String, Any?>,
-    backups: Sequence<String>,
+    backups: List<String>,
     sub: Int,
     readable: Int = LAYOUT_VERSION,
 ): LoadedLayout {
@@ -910,7 +920,7 @@ class Store(private val context: Context) {
                 hasItems = !isNew,
                 userReset = data.getBoolean(USER_RESET, false),
                 // fallback: a backup that can't be read is passed over for the next one
-                backups = autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") },
+                backups = autoBackups.map { f -> runCatching { f.readTextUtf8() }.getOrDefault("") },
             ) ?: return
         runCatching {
             val keepPaused = pausedWidgetPredicate()
@@ -990,8 +1000,6 @@ class Store(private val context: Context) {
     /** When each app was last opened from Vulcan, by key (#166). */
     fun recentLaunches(): Map<String, Long> =
         recentLaunches(usage.getString(RECENT_LAUNCHES, null) ?: data.getString(RECENT_LAUNCHES, null))
-
-    fun saveLaunches(o: JSONObject) = edit { usage.putString("launches", o.toString()) }
 
     /** Apps kept out of the drawer's frequent row ("Don't suggest"), by key; next to the counts it overrides. */
     fun unsuggested(): Set<String> = usage.getStringSet("unsuggested", null)?.toSet().orEmpty()
@@ -1079,7 +1087,7 @@ class Store(private val context: Context) {
             loadLayout(
                 all,
                 // fallback: a backup that can't be read is passed over for the next one
-                autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") },
+                autoBackups.map { f -> runCatching { f.readTextUtf8() }.getOrDefault("") },
                 sub,
             )
         if (l.repaired.isNotEmpty()) android.util.Log.w("Vulcan", "layout: repaired ${l.repaired}")
@@ -1171,10 +1179,10 @@ class Store(private val context: Context) {
         val newestFile = autoBackups[0]
         val old =
             // fallback: a backup that can't be read takes no slot; the rotation writes over it
-            autoBackups.mapNotNull { f -> runCatching { f.readText() to f.lastModified() }.getOrNull() }.toMap()
+            autoBackups.mapNotNull { f -> runCatching { f.readTextUtf8() to f.lastModified() }.getOrNull() }.toMap()
         val now = export()
         // fallback: an unreadable newest backup is a missing one
-        val newest = runCatching { newestFile.readText() }.getOrNull()
+        val newest = runCatching { newestFile.readTextUtf8() }.getOrNull()
         // Unchanged since the newest: it is dated now instead, or the daily check (MainActivity.onStop) would rerun on
         // every stop while a kept backup that moved to the front shows its old date. If only launch counts changed,
         // slot 0 is refreshed in place so launching apps doesn't churn older distinct backups out of the ring.
@@ -1195,7 +1203,7 @@ class Store(private val context: Context) {
             }
         } catch (e: Exception) {
             moves.forEach { it.first.delete() }
-            throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+            throw IllegalStateException(context.getString(S.s.auto_backup_not_saved), e)
         }
         return moves
     }
@@ -1205,7 +1213,7 @@ class Store(private val context: Context) {
         try {
             moves.asReversed().forEach { (tmp, f) -> tmp.moveTo(f) }
         } catch (e: Exception) {
-            throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+            throw IllegalStateException(context.getString(S.s.auto_backup_not_saved), e)
         }
 
     /**
@@ -1302,7 +1310,7 @@ class Store(private val context: Context) {
      */
     fun copyAutoBackupsToFolder(): Int? =
         synchronized(FOLDER_LOCK) {
-            val (folder, newestMtime, newestDigest, copies) =
+            val snap =
                 synchronized(SAVED_LOCK) {
                     val folder = backupFolder ?: return 0
                     val files = autoBackups.filter { it.exists() }
@@ -1311,7 +1319,7 @@ class Store(private val context: Context) {
                         // fallback: an unreadable backup or digest copies nothing now; the next call retries
                         runCatching {
                             val mtime = files.maxOf { it.lastModified() }
-                            val newestBytes = files[0].readBytes()
+                            val newestBytes = Files.readAllBytes(files[0].toPath())
                             val digest = backupBytesDigest(newestBytes)
                             // Compare both snapshot's own max mtime (never wall-clock `started`) and slot-0's digest
                             // so same-second overwrites on 1 s mtime filesystems are never skipped.
@@ -1330,12 +1338,16 @@ class Store(private val context: Context) {
                                     mtime,
                                     digest,
                                     listOf(files[0].name to newestBytes) +
-                                        files.drop(1).map { it.name to it.readBytes() },
+                                        files.drop(1).map { it.name to Files.readAllBytes(it.toPath()) },
                                 )
                         }
                     if (read.isFailure) return null
                     read.getOrNull() ?: return 0
                 }
+            val folder = snap.folder
+            val newestMtime = snap.newestMtime
+            val newestDigest = snap.newestDigest
+            val copies = snap.copies
             val tree = android.net.Uri.parse(folder)
             val cr = context.contentResolver
             // ponytail: each copy is written in place, so a write cut short leaves that one damaged until the next
@@ -1485,7 +1497,7 @@ class Store(private val context: Context) {
                 val len = f.length()
                 if (len <= 0 || len > MAX_BACKUP_ICON_BYTES || total + len > MAX_BACKUP_ICON_TOTAL) continue
                 // fallback: skip unreadable local icon file rather than failing the whole backup export
-                val bytes = runCatching { f.readBytes() }.getOrNull() ?: continue
+                val bytes = runCatching { Files.readAllBytes(f.toPath()) }.getOrNull() ?: continue
                 if (bytes.size > MAX_BACKUP_ICON_BYTES || total + bytes.size > MAX_BACKUP_ICON_TOTAL) continue
                 total += bytes.size
                 out.put("$dir/$name", java.util.Base64.getEncoder().encodeToString(bytes))
@@ -1503,7 +1515,7 @@ class Store(private val context: Context) {
         val embedded = root.optJSONObject("customIconFiles") ?: return files
         val replacements = HashMap<String, String>()
         var total = 0
-        for (key in embedded.keys().asSequence().toList()) {
+        for (key in embedded.keyList()) {
             if (embedded.isNull(key)) continue
             val rel = key.trim().split('/')
             if (rel.size != 2) continue
@@ -1523,7 +1535,7 @@ class Store(private val context: Context) {
             // fallback: skip a single unwritable icon file; the item falls back to its default app icon
             val ok = runCatching {
                 val tmp = File(dirFile, ".$name.tmp")
-                tmp.writeBytes(bytes)
+                Files.write(tmp.toPath(), bytes)
                 if (out.exists() && !out.delete()) {
                     tmp.delete()
                     return@runCatching false
@@ -1562,7 +1574,7 @@ class Store(private val context: Context) {
      * What a restore did: whether it [replacedLayout], the "key=value" settings it [rejected], and the home items it
      * [dropped] (couldn't read) or [repaired] (held to the grid), as "item 3" or "item 3 child 1".
      */
-    data class RestoreResult(
+    class RestoreResult(
         val replacedLayout: Boolean,
         val rejected: List<String>,
         val dropped: List<String> = emptyList(),
@@ -1606,7 +1618,7 @@ class Store(private val context: Context) {
                 }
                 .first
         } catch (e: NotSavedException) {
-            throw IllegalStateException(context.getString(R.string.restore_not_saved), e)
+            throw IllegalStateException(context.getString(S.s.restore_not_saved), e)
         }
     }
 
@@ -1859,10 +1871,7 @@ class NotSavedException(file: String) : IllegalStateException("$file not saved")
 fun Item.toReadable(): JSONObject {
     val o = toJson().apply { remove("children") }
     val d = Item(page, x, y).toJson()
-    for (k in d.keys().asSequence().toList()) if (
-        k != "children" && o.opt(k) == d.opt(k) && k !in listOf("page", "x", "y")
-    )
-        o.remove(k)
+    for (k in d.keyList()) if (k != "children" && o.opt(k) == d.opt(k) && k !in listOf("page", "x", "y")) o.remove(k)
     if (children.isNotEmpty()) o.put("children", JSONArray(children.map { it.toReadable() }))
     return o
 }
@@ -1908,7 +1917,7 @@ const val BACKUP_FOLDER_DIGEST = "backupFolderDigest"
 /** data keys of the folder the automatic backups also go to: access this phone was given, so never in a backup. */
 val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_SAVED, BACKUP_FOLDER_DIGEST)
 
-private data class BackupCopySnapshot(
+private class BackupCopySnapshot(
     val folder: String,
     val newestMtime: Long,
     val newestDigest: String,
@@ -1940,7 +1949,7 @@ const val USER_RESET = "userReset"
 fun blankStoreRecovery(
     hasItems: Boolean,
     userReset: Boolean,
-    backups: Sequence<String>,
+    backups: List<String>,
 ): Map<String, Map<String, String>>? {
     if (hasItems || userReset) return null
     return backups.firstNotNullOfOrNull { raw ->
@@ -2160,7 +2169,7 @@ private fun rewriteIconUri(v: String, replacements: Map<String, String>): String
 private fun rewriteJsonStrings(v: Any?, replacements: Map<String, String>) {
     when (v) {
         is JSONObject ->
-            for (k in v.keys().asSequence().toList()) {
+            for (k in v.keyList()) {
                 val x = v.opt(k)
                 if (x is String) {
                     val next = rewriteIconUri(x, replacements)
@@ -2289,7 +2298,12 @@ fun readableBackup(
                         )
                     },
                 )
-                .put("actions", JSONObject().apply { ACTIONS.zip(ACTION_NAMES).forEach { (v, n) -> put(v, text(n)) } })
+                .put(
+                    "actions",
+                    JSONObject().apply {
+                        for (i in ACTIONS.indices) put(ACTIONS[i], text(ACTION_NAMES[i]))
+                    },
+                )
                 .put(
                     "installedApps",
                     JSONArray(
@@ -2338,15 +2352,15 @@ private fun lostItems(root: JSONObject): Decoded<Unit> = runCatching {
 fun notBackupReason(text: String): Int {
     val t = text.removePrefix("\uFEFF").trim()
     return when {
-        t.isEmpty() -> R.string.backup_empty
+        t.isEmpty() -> S.s.backup_empty
         // A zip: Lawnchair's and Nova's backups are.
-        t.startsWith("PK") -> R.string.backup_other_launcher
+        t.startsWith("PK") -> S.s.backup_other_launcher
         // fallback: not JSON is not a newer backup
         runCatching { JSONObject(t).optString("format") }
             .getOrNull()
             ?.let { it.startsWith("vulcan-backup-") && it !in listOf("vulcan-backup-1", "vulcan-backup-2") } == true ->
-            R.string.backup_newer
-        else -> R.string.not_vulcan_backup
+            S.s.backup_newer
+        else -> S.s.not_vulcan_backup
     }
 }
 
@@ -2388,17 +2402,20 @@ fun legacyBackupFiles(root: JSONObject): BackupFiles {
             .associateWith { name ->
                 val o = root.optJSONObject(name) ?: JSONObject()
                 val rawMap =
-                    o.keys()
-                        .asSequence()
-                        .filter { !o.isNull(it) }
-                        .associateWith { key ->
-                            val raw =
-                                when (val v = o.get(key)) {
-                                    true -> if (name == "looks") "on" else "true"
-                                    false -> if (name == "looks") "off" else "false"
-                                    else -> v.toString()
-                                }
-                            if (name == "looks") normalizeSettingValue(key, raw) else raw
+                    LinkedHashMap<String, String>()
+                        .apply {
+                            val ks = o.keys()
+                            while (ks.hasNext()) {
+                                val key = ks.next()
+                                if (o.isNull(key)) continue
+                                val raw =
+                                    when (val v = o.get(key)) {
+                                        true -> if (name == "looks") "on" else "true"
+                                        false -> if (name == "looks") "off" else "false"
+                                        else -> v.toString()
+                                    }
+                                put(key, if (name == "looks") normalizeSettingValue(key, raw) else raw)
+                            }
                         }
                         .filter { (k, v) ->
                             (name != "looks" || choiceOf(k)?.accepts(v) != false).also { if (!it) rejected += "$k=$v" }
@@ -2480,10 +2497,13 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
     val sub = home.optInt("sub").takeIf { it == 1 || it == 2 } ?: if (looks["subgrid"] == "on") 2 else 1
     val data =
         root.optJSONObject("data")?.let { d ->
-            d.keys()
-                .asSequence()
-                .filter { !d.isNull(it) && it !in LEGACY_CARD_DATA_KEYS }
-                .associateWith { d.get(it).toString() }
+            LinkedHashMap<String, String>().apply {
+                val ks = d.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    if (!d.isNull(k) && k !in LEGACY_CARD_DATA_KEYS) put(k, d.get(k).toString())
+                }
+            }
         } ?: emptyMap()
     // home's page settings win over settings' (a backup from before layout version 3 has only those), each read as the
     // layout decoder reads them: out of range is held to it, missing is one page, the first.

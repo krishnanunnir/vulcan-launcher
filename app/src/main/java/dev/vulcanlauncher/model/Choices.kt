@@ -77,10 +77,6 @@ enum class NightMode(val key: String) {
     SCHEDULE("schedule"),
     SUN("sun");
 
-    /** Whether the schedule's hours are used: the schedule, and sunset to sunrise until a location is known. */
-    val usesHours
-        get() = this == SCHEDULE || this == SUN
-
     companion object {
         private val byKey = entries.associateBy { it.key }
 

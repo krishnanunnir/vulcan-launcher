@@ -39,18 +39,7 @@ import org.json.JSONObject
  * Accepts "add to home screen" requests from other apps (pinned shortcuts and widgets) and places them on the first
  * free spot.
  */
-class PinActivity : Activity() {
-    private val l10n = L10n.Holder()
-    private var localeOverride: String? = null
-
-    // As VulcanActivity: Android 12 and older keep the app language in Vulcan's own data.
-    override fun attachBaseContext(newBase: android.content.Context) {
-        localeOverride = L10n.legacyOverride(newBase)
-        super.attachBaseContext(L10n.applyLocaleContext(newBase))
-    }
-
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
-
+class PinActivity : RootActivity() {
     /** The widget request and the ID reserved for it, while Android asks to bind or configure it. */
     private var binding: Pair<LauncherApps.PinItemRequest, Int>? = null
     private var dialog: android.app.AlertDialog? = null
@@ -153,7 +142,7 @@ class PinActivity : Activity() {
         // Widgets can only go on home; shortcuts can still be added to the app drawer when home layout is locked
         // (#116).
         if (!isShortcut && looks.on("lockLayout")) {
-            Toast.makeText(this, R.string.layout_locked, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.layout_locked, Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -176,25 +165,25 @@ class PinActivity : Activity() {
         // can't.
         if (isShortcut)
             builder
-                .setTitle(label.ifEmpty { getString(R.string.app_shortcut) })
-                .setItems(arrayOf(getString(R.string.add_to_home), getString(R.string.add_to_drawer))) { _, which ->
+                .setTitle(label.ifEmpty { getString(S.s.app_shortcut) })
+                .setItems(arrayOf(getString(S.s.add_to_home), getString(S.s.add_to_drawer))) { _, which ->
                     if (!runCatching { req.isValid }.getOrDefault(false)) finish()
                     else if (which == 0) {
                         if (Looks(this).on("lockLayout")) {
-                            Toast.makeText(this, R.string.layout_locked, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, S.s.layout_locked, Toast.LENGTH_SHORT).show()
                             finish()
                         } else add(req)
                     } else addToDrawer(req)
                 }
-                .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+                .setNegativeButton(S.s.cancel) { _, _ -> finish() }
         else
             builder
-                .setTitle(R.string.menu_add)
-                .setMessage(label.ifEmpty { getString(R.string.app_name) })
-                .setPositiveButton(R.string.menu_add) { _, _ ->
+                .setTitle(S.s.menu_add)
+                .setMessage(label.ifEmpty { getString(S.s.app_name) })
+                .setPositiveButton(S.s.menu_add) { _, _ ->
                     if (runCatching { req.isValid }.getOrDefault(false)) add(req) else finish()
                 }
-                .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+                .setNegativeButton(S.s.cancel) { _, _ -> finish() }
         dialog = builder.setOnCancelListener { finish() }.show()
     }
 
@@ -249,13 +238,13 @@ class PinActivity : Activity() {
         }
         val info = req.getAppWidgetProviderInfo(this)
         if (info == null || isPinProfileBlocked(this, info.profile)) {
-            if (info == null) Toast.makeText(this, R.string.review_widget_unavailable, Toast.LENGTH_SHORT).show()
+            if (info == null) Toast.makeText(this, S.s.review_widget_unavailable, Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         val looks = Looks(this)
         if (looks.on("lockLayout")) {
-            Toast.makeText(this, R.string.layout_locked, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.layout_locked, Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -265,14 +254,14 @@ class PinActivity : Activity() {
         val (cellW, cellH) = pinCellSizeFor(this, cols, rows)
         val (w, h) = widgetSpan(info.targetCells(), info.minWidth, info.minHeight, cellW, cellH, cols, rows, sub)
         if (store.load(sub).roomFor(w, h, cols, rows) == null) {
-            Toast.makeText(this, R.string.no_room, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.no_room, Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         val host = pinHost(this)
         val id = runCatching { host.allocateAppWidgetId() }.getOrNull()?.takeIf { it > 0 }
         if (id == null) {
-            Toast.makeText(this, R.string.review_widget_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.review_widget_unavailable, Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -289,7 +278,7 @@ class PinActivity : Activity() {
             .getOrNull()
         if (bound == null) {
             runCatching { host.deleteAppWidgetId(id) }
-            Toast.makeText(this, R.string.review_widget_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.review_widget_unavailable, Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -338,7 +327,7 @@ class PinActivity : Activity() {
 
     private fun finishPin(req: LauncherApps.PinItemRequest, id: Int) {
         if (Looks(this).on("lockLayout")) {
-            Toast.makeText(this, R.string.layout_locked, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.layout_locked, Toast.LENGTH_SHORT).show()
             Companion.binding -= id
             runCatching { pinHost(this).deleteAppWidgetId(id) }
             finish()
@@ -367,7 +356,7 @@ class PinActivity : Activity() {
                     runCatching { pinHost(this).deleteAppWidgetId(id) }
                 }
                 if (end == HandOffEnd.FAILED) {
-                    Toast.makeText(this, R.string.review_widget_unavailable, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, S.s.review_widget_unavailable, Toast.LENGTH_SHORT).show()
                 }
                 if (pair != null || dialog == null) finish()
             }
@@ -382,7 +371,7 @@ class PinActivity : Activity() {
                 Companion.binding -= id
                 runCatching { pinHost(this).deleteAppWidgetId(id) }
                 if (end == HandOffEnd.FAILED) {
-                    Toast.makeText(this, R.string.review_widget_unavailable, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, S.s.review_widget_unavailable, Toast.LENGTH_SHORT).show()
                 }
                 finish()
             }
@@ -414,9 +403,9 @@ class PinActivity : Activity() {
         val item = accepted(this, req)?.let(::asDrawerShortcut)
         if (item != null) {
             store.saveDrawerShortcuts(withDrawerShortcut(store.drawerShortcuts(), item))
-            Toast.makeText(this, R.string.added_to_drawer, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.added_to_drawer, Toast.LENGTH_SHORT).show()
         } else {
-            Toast.makeText(this, R.string.shortcut_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.s.shortcut_unavailable, Toast.LENGTH_SHORT).show()
         }
         finish()
     }
@@ -556,7 +545,7 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
     val store = Store(activity)
     val looks = Looks(activity)
     if (isHomeLocked(activity, looks)) {
-        Toast.makeText(activity, R.string.layout_locked, Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, S.s.layout_locked, Toast.LENGTH_SHORT).show()
         return false
     }
     val sub = looks.sub
@@ -569,7 +558,7 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
                 val info =
                     req.getAppWidgetProviderInfo(activity)
                         ?: run {
-                            Toast.makeText(activity, R.string.review_widget_unavailable, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(activity, S.s.review_widget_unavailable, Toast.LENGTH_SHORT).show()
                             return false
                         }
                 val (cellW, cellH) = pinCellSizeFor(activity, cols, rows)
@@ -578,7 +567,7 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
             else -> return false
         }
     if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET && widgetId <= 0) {
-        Toast.makeText(activity, R.string.review_widget_unavailable, Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, S.s.review_widget_unavailable, Toast.LENGTH_SHORT).show()
         return false
     }
     // Check room and accept under Store's lock so a concurrent layout change cannot steal the spot after accept (#115).
@@ -619,16 +608,16 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
         )
     }
     if (noRoom) {
-        Toast.makeText(activity, R.string.no_room, Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, S.s.no_room, Toast.LENGTH_SHORT).show()
         return false
     }
     if (acceptFailed || !saved) {
         val msg =
-            if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) R.string.shortcut_unavailable
-            else R.string.review_widget_unavailable
+            if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) S.s.shortcut_unavailable
+            else S.s.review_widget_unavailable
         Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
         return false
     }
-    Toast.makeText(activity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
+    Toast.makeText(activity, S.s.added_to_home, Toast.LENGTH_SHORT).show()
     return true
 }

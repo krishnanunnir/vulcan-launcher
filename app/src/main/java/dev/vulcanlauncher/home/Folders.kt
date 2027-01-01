@@ -29,6 +29,7 @@ import android.widget.TextView
 import dev.vulcanlauncher.FolderChild
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
@@ -37,6 +38,7 @@ import dev.vulcanlauncher.icons.Symbol
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.badgeMode
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.takeFromFolder
 import dev.vulcanlauncher.settings.appSwitches
@@ -44,6 +46,7 @@ import dev.vulcanlauncher.ui.confirm
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.luminance
 import dev.vulcanlauncher.ui.onHold
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.softInk
 import dev.vulcanlauncher.ui.tick
@@ -56,25 +59,25 @@ import kotlin.math.sqrt
 const val MAX_FOLDER_PREVIEW = 9
 val PREVIEWS = listOf("grid", "grid3", "stack", "line", "fan", "radial")
 val PREVIEW_NAMES =
-    listOf(
-        R.string.preview_grid,
-        R.string.preview_grid3,
-        R.string.preview_stack,
-        R.string.preview_line,
-        R.string.preview_fan,
-        R.string.preview_radial,
+    intArrayOf(
+        S.s.sheet_tab_grid,
+        S.s.preview_grid3,
+        S.s.preview_stack,
+        S.s.preview_line,
+        S.s.preview_fan,
+        S.s.preview_radial,
     )
 val FOLDER_BGS = listOf("none", "circle", "disc", "platform", "square", "squircle", "icon", "border")
 val FOLDER_BG_NAMES =
-    listOf(
-        R.string.folderbg_none,
-        R.string.folderbg_circle,
-        R.string.folderbg_disc,
-        R.string.folderbg_platform,
-        R.string.folderbg_square,
-        R.string.shape_squircle,
-        R.string.folderbg_icon,
-        R.string.folderbg_border,
+    intArrayOf(
+        S.s.folderbg_none,
+        S.s.folderbg_circle,
+        S.s.folderbg_disc,
+        S.s.folderbg_platform,
+        S.s.folderbg_square,
+        S.s.shape_squircle,
+        S.s.folderbg_icon,
+        S.s.folderbg_border,
     )
 
 /** Where one preview icon goes inside a folder icon: centre and size as fractions of the icon, rotation in degrees. */
@@ -477,7 +480,7 @@ fun MainActivity.folderTint(surfaceFallback: Int = m3.surfaceHigh) =
         if (looks.str("folderColor") == "system") surfaceFallback else looks.color("folderColor"),
         looks.int("folderAlpha"),
     ) {
-        runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
+        parseColorOrNull(it)
     }
 
 fun MainActivity.folderIcon(children: List<Item>) =
@@ -919,12 +922,12 @@ fun MainActivity.openFolder(item: Item) {
 /** Nova's folder actions: pick its apps, or sort them A to Z. [reopen] shows the folder again after a sort. */
 fun MainActivity.folderActions(f: Item, reopen: Boolean = false) =
     listOf(
-        Triple("check", getString(R.string.folder_select_apps)) {
+        Triple("check", getString(S.s.folder_select_apps)) {
             closeOverlay()
             val live = items.getOrNull(folderIndex(f)) ?: f
             selectFolderApps(live)
         },
-        Triple("sort", getString(R.string.folder_sort)) {
+        Triple("sort", getString(S.s.folder_sort)) {
             val live = items.getOrNull(folderIndex(f)) ?: f
             val order = labelOrder()
             // setFolderChildren triggers render() -> refreshOverlay(), updating an open folder in place without
@@ -938,7 +941,7 @@ fun MainActivity.folderActions(f: Item, reopen: Boolean = false) =
  */
 private fun MainActivity.selectFolderApps(f: Item) {
     val keys = f.children.mapNotNull { c -> drag.appOf(c)?.key?.takeIf { c.isApp } }
-    appSwitches(f.label.ifEmpty { getString(R.string.folder) }, keys) { chosen ->
+    appSwitches(f.label.ifEmpty { getString(S.s.folder) }, keys) { chosen ->
         val kept = keptFolderChildren(f.children, chosen) { drag.appOf(it)?.key }
         val added = chosen.filter { it !in keys }.mapNotNull { repo.app(it)?.let(drag::asChild) }
         setFolderChildren(f, kept + added)
@@ -1322,13 +1325,13 @@ fun MainActivity.openFolderWindow(
                     val moveDirs =
                         if (locked || reorder == null) emptyMap()
                         else
-                            buildMap<Int, () -> Boolean> {
+                            LinkedHashMap<Int, () -> Boolean>().apply {
                                 fun step(delta: Int): Boolean {
                                     val target = i + delta
                                     if (target !in 0 until order.size) return false
                                     val next = reorder(i, target)
                                     later { if (isAttachedToWindow) fill(next) }
-                                    announceForAccessibility(getString(R.string.moved_to_slot, target + 1))
+                                    announceForAccessibility(getString(S.s.moved_to_slot, target + 1))
                                     return true
                                 }
                                 val leftDelta = if (rtl) 1 else -1
@@ -1377,7 +1380,7 @@ fun MainActivity.openFolderWindow(
         if (pager != null) {
             val saved = pager.current
             pager.removeAllViews()
-            val chunks = list.chunked(perPage).ifEmpty { listOf(emptyList()) }
+            val chunks = list.chunks(perPage).ifEmpty { listOf(emptyList()) }
             val built = ArrayList<CellLayout>(chunks.size)
             chunks.forEachIndexed { pageIdx, chunk ->
                 val offset = pageIdx * perPage
@@ -1423,7 +1426,7 @@ fun MainActivity.openFolderWindow(
             setSingleLine()
             // A folder name: the keyboard starts capitalised, and unnamed folders show a subtle prompt (#186).
             if (this is EditText) {
-                hint = getString(R.string.folder)
+                hint = getString(S.s.folder)
                 setHintTextColor(ink and 0xFFFFFF or 0x73000000.toInt())
                 inputType =
                     android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -1443,7 +1446,7 @@ fun MainActivity.openFolderWindow(
             addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
             if (more != null && showTitle)
                 addView(
-                    iconButton("more", getString(R.string.more_options), if (tinted) ink else m3.onSurfaceVariant) {
+                    iconButton("more", getString(S.s.more_options), if (tinted) ink else m3.onSurfaceVariant) {
                         more(it)
                     },
                     FrameLayout.LayoutParams(
@@ -1504,72 +1507,81 @@ fun MainActivity.openFolderWindow(
                 }
                 return null
             }
+            class FolderSwipeTracker {
+                private val ptr = PointerTrack()
+                private var downX = 0f
+                private var downY = 0f
+                private var swipeTarget: IconView? = null
+                private var claimed: String? = null
+
+                fun onIntercept(ev: MotionEvent, findTarget: (Float, Float) -> IconView?): Boolean {
+                    ptr.onEvent(ev)
+                    when (ev.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downX = ptr.x
+                            downY = ptr.y
+                            claimed = null
+                            swipeTarget = if (drag.dragging) null else findTarget(downX, downY)
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val t = swipeTarget
+                            if (!drag.dragging && t != null && claimed == null && ev.pointerCount == 1) {
+                                val dir =
+                                    folderChildSwipeDir(
+                                        ptr.x - downX,
+                                        ptr.y - downY,
+                                        swipeSlop,
+                                        t.onSwipe != null,
+                                        t.onSwipeDown != null,
+                                    )
+                                if (dir != null) {
+                                    claimed = dir
+                                    return true
+                                }
+                            }
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
+                            swipeTarget = null
+                            claimed = null
+                        }
+                    }
+                    return false
+                }
+
+                fun onTouch(ev: MotionEvent): Boolean {
+                    val dir = claimed ?: return false
+                    ptr.onEvent(ev)
+                    when (ev.actionMasked) {
+                        MotionEvent.ACTION_UP -> {
+                            val dy = ptr.y - downY
+                            val t = swipeTarget
+                            claimed = null
+                            swipeTarget = null
+                            if ((dir == "up" && dy < -swipeSlop) || (dir == "down" && dy > swipeSlop)) {
+                                if (dir == "up") t?.onSwipe?.invoke() else t?.onSwipeDown?.invoke()
+                            }
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            claimed = null
+                            swipeTarget = null
+                        }
+                    }
+                    return true
+                }
+            }
             if (pager != null) {
                 grid = pager
                 val swipeWrap =
                     object : FrameLayout(context) {
-                            private val ptr = PointerTrack()
-                            private var downX = 0f
-                            private var downY = 0f
-                            private var swipeTarget: IconView? = null
-                            private var claimed: String? = null
+                            private val swipe = FolderSwipeTracker()
 
-                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_DOWN -> {
-                                        downX = ptr.x
-                                        downY = ptr.y
-                                        claimed = null
-                                        swipeTarget =
-                                            if (drag.dragging) null else hitSwipeIcon(activeCell(), downX, downY)
-                                    }
-                                    MotionEvent.ACTION_MOVE -> {
-                                        val t = swipeTarget
-                                        if (!drag.dragging && t != null && claimed == null && ev.pointerCount == 1) {
-                                            val dir =
-                                                folderChildSwipeDir(
-                                                    ptr.x - downX,
-                                                    ptr.y - downY,
-                                                    swipeSlop,
-                                                    t.onSwipe != null,
-                                                    t.onSwipeDown != null,
-                                                )
-                                            if (dir != null) {
-                                                claimed = dir
-                                                return true
-                                            }
-                                        }
-                                    }
-                                    MotionEvent.ACTION_UP,
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        swipeTarget = null
-                                        claimed = null
-                                    }
-                                }
-                                return super.onInterceptTouchEvent(ev)
-                            }
+                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onIntercept(ev) { x, y -> hitSwipeIcon(activeCell(), x, y) } ||
+                                    super.onInterceptTouchEvent(ev)
 
-                            override fun onTouchEvent(ev: MotionEvent): Boolean {
-                                val dir = claimed ?: return super.onTouchEvent(ev)
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_UP -> {
-                                        val dy = ptr.y - downY
-                                        val t = swipeTarget
-                                        claimed = null
-                                        swipeTarget = null
-                                        if ((dir == "up" && dy < -swipeSlop) || (dir == "down" && dy > swipeSlop)) {
-                                            if (dir == "up") t?.onSwipe?.invoke() else t?.onSwipeDown?.invoke()
-                                        }
-                                    }
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        claimed = null
-                                        swipeTarget = null
-                                    }
-                                }
-                                return true
-                            }
+                            override fun onTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onTouch(ev) || super.onTouchEvent(ev)
                         }
                         .apply {
                             addView(pager, FrameLayout.LayoutParams(-1, -1))
@@ -1595,68 +1607,14 @@ fun MainActivity.openFolderWindow(
                     else folderScrollHeight(rows, shownRows, cellH, availGridH, full)
                 addView(
                     object : ScrollView(context) {
-                            private val ptr = PointerTrack()
-                            private var downX = 0f
-                            private var downY = 0f
-                            private var swipeTarget: IconView? = null
-                            private var claimed: String? = null
+                            private val swipe = FolderSwipeTracker()
 
-                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_DOWN -> {
-                                        downX = ptr.x
-                                        downY = ptr.y
-                                        claimed = null
-                                        swipeTarget =
-                                            if (drag.dragging) null else hitSwipeIcon(cell!!, downX, downY + scrollY)
-                                    }
-                                    MotionEvent.ACTION_MOVE -> {
-                                        val t = swipeTarget
-                                        if (!drag.dragging && t != null && claimed == null && ev.pointerCount == 1) {
-                                            val dir =
-                                                folderChildSwipeDir(
-                                                    ptr.x - downX,
-                                                    ptr.y - downY,
-                                                    swipeSlop,
-                                                    t.onSwipe != null,
-                                                    t.onSwipeDown != null,
-                                                )
-                                            if (dir != null) {
-                                                claimed = dir
-                                                return true
-                                            }
-                                        }
-                                    }
-                                    MotionEvent.ACTION_UP,
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        swipeTarget = null
-                                        claimed = null
-                                    }
-                                }
-                                return super.onInterceptTouchEvent(ev)
-                            }
+                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onIntercept(ev) { x, y -> hitSwipeIcon(cell!!, x, y + scrollY) } ||
+                                    super.onInterceptTouchEvent(ev)
 
-                            override fun onTouchEvent(ev: MotionEvent): Boolean {
-                                val dir = claimed ?: return super.onTouchEvent(ev)
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_UP -> {
-                                        val dy = ptr.y - downY
-                                        val t = swipeTarget
-                                        claimed = null
-                                        swipeTarget = null
-                                        if ((dir == "up" && dy < -swipeSlop) || (dir == "down" && dy > swipeSlop)) {
-                                            if (dir == "up") t?.onSwipe?.invoke() else t?.onSwipeDown?.invoke()
-                                        }
-                                    }
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        claimed = null
-                                        swipeTarget = null
-                                    }
-                                }
-                                return true
-                            }
+                            override fun onTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onTouch(ev) || super.onTouchEvent(ev)
                         }
                         .apply {
                             addView(cell!!, FrameLayout.LayoutParams(cols * cellW, rows * cellH))

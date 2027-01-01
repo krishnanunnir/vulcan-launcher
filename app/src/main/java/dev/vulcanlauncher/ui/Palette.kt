@@ -1,12 +1,12 @@
 package dev.vulcanlauncher.ui
 
-import android.R.color as S
+import android.R.color as SysColor
 import android.annotation.TargetApi
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Color
 import android.os.Build
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -159,21 +159,21 @@ fun contrast(a: Int, b: Int) = (maxOf(luminance(a), luminance(b)) + 0.05) / (min
  */
 val COLOR_ROLES =
     listOf(
-        "accent" to R.string.role_accent,
-        "surface" to R.string.role_surface,
-        "onSurface" to R.string.role_text,
-        "onSurfaceVariant" to R.string.role_text2,
-        "raised" to R.string.role_raised,
-        "well" to R.string.role_well,
-        "outlineVariant" to R.string.role_divider,
+        "accent" to S.s.role_accent,
+        "surface" to S.s.set_dockBg,
+        "onSurface" to S.s.role_text,
+        "onSurfaceVariant" to S.s.role_text2,
+        "raised" to S.s.role_raised,
+        "well" to S.s.role_well,
+        "outlineVariant" to S.s.role_divider,
     )
 
 /** Roles for one surface: its background, which gives it a palette of its own ([surfaceColors]), and its accent. */
 val SURFACE_ROLES =
     listOf(
-        "drawer" to R.string.role_drawer,
-        "drawerAccent" to R.string.role_drawerAccent,
-        "now" to R.string.role_now,
+        "drawer" to S.s.role_drawer,
+        "drawerAccent" to S.s.role_drawerAccent,
+        "now" to S.s.role_now,
     )
 
 /** Where role [role]'s colour for the light look, or the dark one ([dark]), is stored in looks. */
@@ -214,9 +214,6 @@ fun surfaceColors(
     return dark to
         ((if (dark) night else day) + listOfNotNull(opaqueBack?.let { "surface" to it }, ink?.let { "accent" to it }))
 }
-
-/** This palette with [more] of the user's colours laid over it. */
-fun Palette.with(more: Map<String, Int>) = Palette(dark, ramps[0], ramps[1], ramps[2], ramps[3], housing, ov + more)
 
 fun Palette.role(key: String) =
     when (key) {
@@ -283,79 +280,79 @@ private val SHADES = intArrayOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 80
 private fun systemColorIds() =
     listOf(
         intArrayOf(
-            S.system_accent1_0,
-            S.system_accent1_10,
-            S.system_accent1_50,
-            S.system_accent1_100,
-            S.system_accent1_200,
-            S.system_accent1_300,
-            S.system_accent1_400,
-            S.system_accent1_500,
-            S.system_accent1_600,
-            S.system_accent1_700,
-            S.system_accent1_800,
-            S.system_accent1_900,
-            S.system_accent1_1000,
+            SysColor.system_accent1_0,
+            SysColor.system_accent1_10,
+            SysColor.system_accent1_50,
+            SysColor.system_accent1_100,
+            SysColor.system_accent1_200,
+            SysColor.system_accent1_300,
+            SysColor.system_accent1_400,
+            SysColor.system_accent1_500,
+            SysColor.system_accent1_600,
+            SysColor.system_accent1_700,
+            SysColor.system_accent1_800,
+            SysColor.system_accent1_900,
+            SysColor.system_accent1_1000,
         ),
         intArrayOf(
-            S.system_accent2_0,
-            S.system_accent2_10,
-            S.system_accent2_50,
-            S.system_accent2_100,
-            S.system_accent2_200,
-            S.system_accent2_300,
-            S.system_accent2_400,
-            S.system_accent2_500,
-            S.system_accent2_600,
-            S.system_accent2_700,
-            S.system_accent2_800,
-            S.system_accent2_900,
-            S.system_accent2_1000,
+            SysColor.system_accent2_0,
+            SysColor.system_accent2_10,
+            SysColor.system_accent2_50,
+            SysColor.system_accent2_100,
+            SysColor.system_accent2_200,
+            SysColor.system_accent2_300,
+            SysColor.system_accent2_400,
+            SysColor.system_accent2_500,
+            SysColor.system_accent2_600,
+            SysColor.system_accent2_700,
+            SysColor.system_accent2_800,
+            SysColor.system_accent2_900,
+            SysColor.system_accent2_1000,
         ),
         intArrayOf(
-            S.system_accent3_0,
-            S.system_accent3_10,
-            S.system_accent3_50,
-            S.system_accent3_100,
-            S.system_accent3_200,
-            S.system_accent3_300,
-            S.system_accent3_400,
-            S.system_accent3_500,
-            S.system_accent3_600,
-            S.system_accent3_700,
-            S.system_accent3_800,
-            S.system_accent3_900,
-            S.system_accent3_1000,
+            SysColor.system_accent3_0,
+            SysColor.system_accent3_10,
+            SysColor.system_accent3_50,
+            SysColor.system_accent3_100,
+            SysColor.system_accent3_200,
+            SysColor.system_accent3_300,
+            SysColor.system_accent3_400,
+            SysColor.system_accent3_500,
+            SysColor.system_accent3_600,
+            SysColor.system_accent3_700,
+            SysColor.system_accent3_800,
+            SysColor.system_accent3_900,
+            SysColor.system_accent3_1000,
         ),
         intArrayOf(
-            S.system_neutral1_0,
-            S.system_neutral1_10,
-            S.system_neutral1_50,
-            S.system_neutral1_100,
-            S.system_neutral1_200,
-            S.system_neutral1_300,
-            S.system_neutral1_400,
-            S.system_neutral1_500,
-            S.system_neutral1_600,
-            S.system_neutral1_700,
-            S.system_neutral1_800,
-            S.system_neutral1_900,
-            S.system_neutral1_1000,
+            SysColor.system_neutral1_0,
+            SysColor.system_neutral1_10,
+            SysColor.system_neutral1_50,
+            SysColor.system_neutral1_100,
+            SysColor.system_neutral1_200,
+            SysColor.system_neutral1_300,
+            SysColor.system_neutral1_400,
+            SysColor.system_neutral1_500,
+            SysColor.system_neutral1_600,
+            SysColor.system_neutral1_700,
+            SysColor.system_neutral1_800,
+            SysColor.system_neutral1_900,
+            SysColor.system_neutral1_1000,
         ),
         intArrayOf(
-            S.system_neutral2_0,
-            S.system_neutral2_10,
-            S.system_neutral2_50,
-            S.system_neutral2_100,
-            S.system_neutral2_200,
-            S.system_neutral2_300,
-            S.system_neutral2_400,
-            S.system_neutral2_500,
-            S.system_neutral2_600,
-            S.system_neutral2_700,
-            S.system_neutral2_800,
-            S.system_neutral2_900,
-            S.system_neutral2_1000,
+            SysColor.system_neutral2_0,
+            SysColor.system_neutral2_10,
+            SysColor.system_neutral2_50,
+            SysColor.system_neutral2_100,
+            SysColor.system_neutral2_200,
+            SysColor.system_neutral2_300,
+            SysColor.system_neutral2_400,
+            SysColor.system_neutral2_500,
+            SysColor.system_neutral2_600,
+            SysColor.system_neutral2_700,
+            SysColor.system_neutral2_800,
+            SysColor.system_neutral2_900,
+            SysColor.system_neutral2_1000,
         ),
     )
 
@@ -422,7 +419,7 @@ fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = em
     if (accent == "amoled") return amoledPalette(palette(c, true, "system", ov))
     if (accent == "system" && Build.VERSION.SDK_INT >= 31) return systemPalette(c, dark, ov)
     val seed =
-        runCatching { Color.parseColor(accent) }.getOrNull()
+        parseColorOrNull(accent)
             ?: (if (Build.VERSION.SDK_INT >= 27)
                 runCatching {
                     WallpaperManager.getInstance(c)
@@ -435,6 +432,19 @@ fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = em
             ?: 0xFF6750A4.toInt()
     return seedPalette(seed, dark, ov)
 }
+
+/** Parses an Android `#RRGGBB` / `#AARRGGBB` colour string, or null when blank or invalid. */
+fun parseColorOrNull(value: String?): Int? {
+    if (value.isNullOrEmpty() || value[0] != '#') return null
+    return try {
+        Color.parseColor(value)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+/** Parses a colour string, returning [fallback] for `"system"`, null, or invalid values. */
+fun parseColorOr(value: String?, fallback: Int): Int = parseColorOrNull(value) ?: fallback
 
 /** Theme colour [accent] is built from the wallpaper's own colours on Android [sdk], so it changes with them. */
 fun followsWallpaper(accent: String, sdk: Int) =

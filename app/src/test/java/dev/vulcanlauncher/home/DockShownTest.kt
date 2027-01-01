@@ -35,7 +35,7 @@ class DockShownTest {
             Triple("MainActivity.kt", "looks.on(\"dockBehindNav\") && looks.dockOn", "setting: the dock's space"),
             Triple("SettingsUi.kt", "&& !looks.dockOn", "setting: a settings row"),
             Triple("HomeSheets.kt", "looks.dockOn,", "setting: the grid preview"),
-            Triple("HomeSheets.kt", "!looks.dockOn -> R.string.dock_off_unused", "setting: a settings row"),
+            Triple("HomeSheets.kt", "!looks.dockOn -> S.s.dock_off_unused", "setting: a settings row"),
             Triple("HomeSheets.kt", "onePage && looks.dockOn", "setting: a settings row"),
             Triple("HomeSheets.kt", "enabled = looks.dockOn,", "setting: a settings row"),
             Triple("HomeSheets.kt", "val enabled = looks.dockOn", "setting: a settings row"),

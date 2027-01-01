@@ -39,15 +39,8 @@ fun swipeSettleCurve(t: Float, initialSlope: Float): Float {
     val s = initialSlope.coerceIn(0f, 12f)
     val f = { x: Float -> 1f - (1f + (omega - s) * x) * exp(-omega * x) }
     val end = f(1f)
-    return if (end <= 1e-4f) t else (f(t) / end).coerceIn(0f, 1f)
+    return (f(t) / end).coerceIn(0f, 1f)
 }
-
-/** Launcher3's release curve (scrollInterpolatorForVelocity): quintic ease-out after a fast fling, else cubic. */
-private val SCROLL_CUBIC =
-    android.view.animation.Interpolator { t ->
-        val u = t - 1
-        u * u * u + 1
-    }
 
 /** [from]..[to] of [p] as 0..1, clamped (Launcher3's clampToProgress over a linear curve). */
 private fun span(p: Float, from: Float, to: Float) = ((p - from) / (to - from)).coerceIn(0f, 1f)

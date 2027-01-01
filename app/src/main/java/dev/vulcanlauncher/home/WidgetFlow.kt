@@ -21,7 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.PinActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import dev.vulcanlauncher.importer.SKIPPED_WIDGETS
 import dev.vulcanlauncher.model.App
@@ -41,6 +41,8 @@ import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onHold
+import dev.vulcanlauncher.ui.onTextChanged
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.searchField
 import dev.vulcanlauncher.ui.seedWidgetColors
@@ -165,7 +167,7 @@ class WidgetFlow(private val a: MainActivity) {
     fun pruneViews() {
         if (widgetFrames.isEmpty() && tints.isEmpty() && stackShown.isEmpty() && providerInfos.isEmpty()) return
         keepViews(
-            buildSet {
+            LinkedHashSet<Int>().apply {
                 for (item in a.items) addAll(item.widgetIds)
                 for (card in a.nowCards()) addAll(card.widgetIds)
                 addAll(undoWidgetIds)
@@ -338,7 +340,7 @@ class WidgetFlow(private val a: MainActivity) {
         }
         // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
         if (Build.VERSION.SDK_INT < 31 || !supportsWidgetColors() || (tints[id] ?: "") == tint) return
-        val seed = runCatching { Color.parseColor(tint) }.getOrNull()
+        val seed = parseColorOrNull(tint)
         // Android writes the colours as a small overlay file, and only from the main thread.
         val policy = android.os.StrictMode.allowThreadDiskWrites()
         try {
@@ -613,7 +615,7 @@ class WidgetFlow(private val a: MainActivity) {
         }
         val hasVisibleRest = previewRest.widgetIds.any { providerInfo(it) != null } || previewRest.spots.isNotEmpty()
         if (!hasVisibleRest) {
-            a.toast(R.string.review_widget_unavailable)
+            a.toast(S.s.review_widget_unavailable)
             return
         }
         var targetPage: Int? = null
@@ -666,7 +668,7 @@ class WidgetFlow(private val a: MainActivity) {
             l.copy(items = nextItems, pages = maxOf(l.pages, roomy.pages))
         }
         if (noRoom) {
-            a.toast(R.string.no_room)
+            a.toast(S.s.no_room)
             return
         }
         targetPage?.let { p ->
@@ -703,20 +705,21 @@ class WidgetFlow(private val a: MainActivity) {
     }
 
     /** Every widget ID referenced anywhere in Vulcan, used by both view caching and orphan cleanup. */
-    fun heldWidgetIds(): Set<Int> = buildSet {
-        a.items.forEach { addAll(it.widgetIds) }
-        a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
-        a.nowCards().forEach { addAll(it.widgetIds) }
-        addAll(undoWidgetIds)
-        addAll(PinActivity.binding)
-        setup?.id?.let(::add)
-        a.handOffs.current
-            ?.takeIf { it.code == REQ_BIND || it.code == REQ_CONFIG }
-            ?.let { h ->
-                runCatching { JSONObject(h.payload).getInt("id") }.getOrNull()?.let(::add)
-            }
-        searchBarWidgetId.takeIf { it > 0 }?.let(::add)
-    }
+    fun heldWidgetIds(): Set<Int> =
+        LinkedHashSet<Int>().apply {
+            a.items.forEach { addAll(it.widgetIds) }
+            a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
+            a.nowCards().forEach { addAll(it.widgetIds) }
+            addAll(undoWidgetIds)
+            addAll(PinActivity.binding)
+            setup?.id?.let(::add)
+            a.handOffs.current
+                ?.takeIf { it.code == REQ_BIND || it.code == REQ_CONFIG }
+                ?.let { h ->
+                    runCatching { JSONObject(h.payload).getInt("id") }.getOrNull()?.let(::add)
+                }
+            searchBarWidgetId.takeIf { it > 0 }?.let(::add)
+        }
 
     private fun isProfileAllowed(user: android.os.UserHandle): Boolean {
         val kind = a.repo.spaces.kind(user)
@@ -762,14 +765,15 @@ class WidgetFlow(private val a: MainActivity) {
         val v = a.repo.version
         if (withWidgetsVersion != v) {
             val meSerial = a.repo.serial(android.os.Process.myUserHandle())
-            withWidgets = buildSet {
-                for (p in listableProviders()) {
-                    add("${p.provider.packageName} ${a.um.getSerialNumberForUser(p.profile)}")
+            withWidgets =
+                LinkedHashSet<String>().apply {
+                    for (p in listableProviders()) {
+                        add("${p.provider.packageName} ${a.um.getSerialNumberForUser(p.profile)}")
+                    }
+                    for (ai in legacyShortcutActivities()) {
+                        add("${ai.packageName} $meSerial")
+                    }
                 }
-                for (ai in legacyShortcutActivities()) {
-                    add("${ai.packageName} $meSerial")
-                }
-            }
             withWidgetsVersion = v
         }
         return "${app.pkg} ${app.serial}" in withWidgets
@@ -842,8 +846,7 @@ class WidgetFlow(private val a: MainActivity) {
                                                 .getOrNull()
                                         }
                                         ?: p
-                                val title =
-                                    if (key.second != me) a.getString(R.string.work_app, baseLabel) else baseLabel
+                                val title = if (key.second != me) a.getString(S.s.work_app, baseLabel) else baseLabel
                                 Triple(
                                     key,
                                     title,
@@ -918,8 +921,8 @@ class WidgetFlow(private val a: MainActivity) {
             val w = entries.count { it.first is AppWidgetProviderInfo }
             val s = entries.size - w
             return listOfNotNull(
-                    a.resources.getQuantityString(R.plurals.widget_count, w, w).takeIf { w > 0 },
-                    a.resources.getQuantityString(R.plurals.shortcut_count, s, s).takeIf { s > 0 },
+                    a.resources.getQuantityString(S.p.widget_count, w, w).takeIf { w > 0 },
+                    a.resources.getQuantityString(S.p.shortcut_count, s, s).takeIf { s > 0 },
                 )
                 .joinToString(" · ")
         }
@@ -1055,7 +1058,7 @@ class WidgetFlow(private val a: MainActivity) {
             if (matched.isEmpty()) {
                 val pad = (24 * a.dp).toInt()
                 list.addView(
-                    a.text(a.getString(R.string.widgets_no_match), 14f, a.m3.onSurfaceVariant).apply {
+                    a.text(a.getString(S.s.widgets_no_match), 14f, a.m3.onSurfaceVariant).apply {
                         gravity = Gravity.CENTER
                         setPadding(pad, pad, pad, pad)
                     },
@@ -1136,18 +1139,7 @@ class WidgetFlow(private val a: MainActivity) {
         val content: View =
             if (flat) scroll
             else {
-                val search =
-                    a.searchField(a.getString(R.string.search_widgets)).apply {
-                        addTextChangedListener(
-                            object : android.text.TextWatcher {
-                                override fun afterTextChanged(e: android.text.Editable?) = fill(e.toString().trim())
-
-                                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
-
-                                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                            },
-                        )
-                    }
+                val search = a.searchField(a.getString(S.s.search_widgets)).apply { onTextChanged { fill(it.trim()) } }
                 LinearLayout(a).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(
@@ -1161,7 +1153,7 @@ class WidgetFlow(private val a: MainActivity) {
             }
         d =
             a.sheet()
-                .setTitle(R.string.widgets)
+                .setTitle(S.s.widgets)
                 .setView(content)
                 .setOnDismissListener {
                     cancelPendingPreviews()
@@ -1173,10 +1165,10 @@ class WidgetFlow(private val a: MainActivity) {
 
     /** Runs an app's own "add a shortcut" screen; the shortcut it answers with comes back as REQ_SHORTCUT. */
     fun createShortcut(info: ActivityInfo) {
-        if (!a.launcherApps.hasShortcutHostPermission()) return a.toast(R.string.shortcut_requires_home)
+        if (!a.launcherApps.hasShortcutHostPermission()) return a.toast(S.s.shortcut_requires_home)
         dismissDrawerForWidgetFlow()
         val intent = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(ComponentName(info.packageName, info.name))
-        if (!a.handOffs.launch(a, REQ_SHORTCUT, intent)) a.toast(R.string.shortcut_unavailable)
+        if (!a.handOffs.launch(a, REQ_SHORTCUT, intent)) a.toast(S.s.shortcut_unavailable)
     }
 
     /** The provider an imported widget's spot asks for, if its app is installed and its profile is allowed on home. */
@@ -1231,7 +1223,7 @@ class WidgetFlow(private val a: MainActivity) {
             )
             addView(
                 a.legend(
-                        a.getString(if (info == null) R.string.widget_slot_missing else R.string.widget_slot_add),
+                        a.getString(if (info == null) S.s.widget_slot_missing else S.s.widget_slot_add),
                         10f,
                         0xCCFFFFFF.toInt(),
                     )
@@ -1242,8 +1234,8 @@ class WidgetFlow(private val a: MainActivity) {
                     },
             )
             contentDescription =
-                if (info == null) "$name, ${a.getString(R.string.widget_slot_missing)}"
-                else a.getString(R.string.widget_slot_describe, name)
+                if (info == null) "$name, ${a.getString(S.s.widget_slot_missing)}"
+                else a.getString(S.s.widget_slot_describe, name)
             setOnClickListener { restoreWidget(item) }
         }
     }
@@ -1257,7 +1249,7 @@ class WidgetFlow(private val a: MainActivity) {
         val info =
             slotProvider(slot)
                 ?: run {
-                    a.toast(R.string.widget_slot_missing_toast)
+                    a.toast(S.s.widget_slot_missing_toast)
                     return
                 }
         addWidget(info, WidgetTarget.HOME, slot)
@@ -1409,7 +1401,7 @@ class WidgetFlow(private val a: MainActivity) {
                 a.store.edit { data.remove(RESTORING_WIDGETS) }
                 a.refreshWelcome()
             } else {
-                a.toast(R.string.review_widget_unavailable)
+                a.toast(S.s.review_widget_unavailable)
             }
             return false
         }
@@ -1424,7 +1416,7 @@ class WidgetFlow(private val a: MainActivity) {
             if (s.slot != null) skipWidget(s)
             else {
                 cancelWidget(s)
-                a.toast(R.string.review_widget_unavailable)
+                a.toast(S.s.review_widget_unavailable)
             }
             return false
         }
@@ -1440,7 +1432,7 @@ class WidgetFlow(private val a: MainActivity) {
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, opts),
                 encode(s),
             )
-        if (!launched && s.slot == null) a.toast(R.string.review_widget_unavailable)
+        if (!launched && s.slot == null) a.toast(S.s.review_widget_unavailable)
         return launched
     }
 
@@ -1535,7 +1527,7 @@ class WidgetFlow(private val a: MainActivity) {
             clearPendingLayoutListener()
             if (setup === s) setup = null
             dropWidget(id)
-            a.toast(R.string.layout_locked)
+            a.toast(S.s.layout_locked)
             return
         }
         when (s.target) {
@@ -1634,7 +1626,7 @@ class WidgetFlow(private val a: MainActivity) {
         val spot = placedSpot
         if (spot == null) {
             dropWidget(id)
-            a.toast(R.string.no_room)
+            a.toast(S.s.no_room)
             return
         }
         if (spot.page != a.workspace.current) a.workspace.snapTo(spot.page)
@@ -1691,14 +1683,14 @@ class WidgetFlow(private val a: MainActivity) {
                 }
             }
         a.sheet()
-            .setTitle(R.string.resize)
+            .setTitle(S.s.resize)
             .setItems(
                 choices
                     .map { c ->
                         val w = c[2]
                         val h = c[3]
                         "${cellCount(w, unit)} × ${cellCount(h, unit)}"
-                            .let { if (w == item.w && h == item.h) a.getString(R.string.resize_current, it) else it }
+                            .let { if (w == item.w && h == item.h) a.getString(S.s.resize_current, it) else it }
                     }
                     .toTypedArray(),
             ) { _, i ->

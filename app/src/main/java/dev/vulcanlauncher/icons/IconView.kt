@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeKeyProfile
@@ -72,19 +73,20 @@ fun mainColor(pixels: IntArray): Int {
         val r = p shr 16 and 0xFF
         val g = p shr 8 and 0xFF
         val b = p and 0xFF
-        val sums = mutableListOf(all)
+        all[0]++
+        all[1] += r.toLong()
+        all[2] += g.toLong()
+        all[3] += b.toLong()
         val max = maxOf(r, g, b)
         val d = (max - minOf(r, g, b)).toFloat()
         if (max >= 50 && d >= max / 4f) {
             val h = if (max == r) (g - b) / d else if (max == g) 2 + (b - r) / d else 4 + (r - g) / d
-            sums += hues[((h * 2 + 12) % 12).toInt().coerceIn(0, 11)]
-            colorful++
-        }
-        for (s in sums) {
+            val s = hues[((h * 2 + 12) % 12).toInt().coerceIn(0, 11)]
             s[0]++
             s[1] += r.toLong()
             s[2] += g.toLong()
             s[3] += b.toLong()
+            colorful++
         }
     }
     if (all[0] == 0L) return 0xFF9E9E9E.toInt()
@@ -141,15 +143,15 @@ fun accessibleActions(
         object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
-                info.addAction(AccessibilityAction(R.id.action_menu, host.context.getString(R.string.a11y_menu)))
+                info.addAction(AccessibilityAction(R.id.action_menu, host.context.getString(S.s.a11y_menu)))
                 if (move != null)
-                    info.addAction(AccessibilityAction(R.id.action_move, host.context.getString(R.string.move_to_page)))
+                    info.addAction(AccessibilityAction(R.id.action_move, host.context.getString(S.s.move_to_page)))
                 val dirLabels =
                     listOf(
-                        R.id.action_move_up to R.string.move_up,
-                        R.id.action_move_down to R.string.move_down,
-                        R.id.action_move_left to R.string.move_left,
-                        R.id.action_move_right to R.string.move_right,
+                        R.id.action_move_up to S.s.move_up,
+                        R.id.action_move_down to S.s.move_down,
+                        R.id.action_move_left to S.s.move_left,
+                        R.id.action_move_right to S.s.move_right,
                     )
                 for ((id, label) in dirLabels) {
                     if (id in moveDirs) info.addAction(AccessibilityAction(id, host.context.getString(label)))
@@ -906,7 +908,7 @@ class IconView(
         super.onInitializeAccessibilityNodeInfo(info)
         val n = image.badgeCount
         if (n <= 0 || image.badgeStyle.style == BadgeMode.OFF) return
-        val count = resources.getQuantityString(R.plurals.a11y_notifications, n, n)
+        val count = resources.getQuantityString(S.p.a11y_notifications, n, n)
         if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = count
         else info.contentDescription = "$contentDescription, $count"
     }
@@ -1069,7 +1071,7 @@ fun formatProfileLabel(label: CharSequence, template: Pair<String, String>?): Ch
     if (template == null || label.isEmpty()) label else "${template.first}$label${template.second}"
 
 /** Normalized geometry for refitting an oversized profile badge glyph onto a circular plate (#320). */
-data class ProfileBadgeFit(val plateColor: Int, val plateRadius: Float, val glyphScale: Float)
+class ProfileBadgeFit(val plateColor: Int, val plateRadius: Float, val glyphScale: Float)
 
 private const val PROFILE_BADGE_MAX_GLYPH_RATIO = 0.80f
 private const val PROFILE_BADGE_TARGET_GLYPH_RATIO = 0.74f

@@ -577,7 +577,7 @@ class MainActivity : VulcanActivity() {
     val lastDown = PointF()
 
     /** A picker's result reached a launcher that was restarted meanwhile, so what it was for is gone. */
-    private fun restarted() = toast(R.string.picker_restarted)
+    private fun restarted() = toast(S.s.picker_restarted)
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1078,26 +1078,29 @@ class MainActivity : VulcanActivity() {
         val startDock = defaultDockPage()
         // Warm only the visible start page and selected dock icons (reversed so worker and forward render() don't
         // collide on the same first items, plus folder previews) while window styling and views build (~8 ms).
-        val visibleApps =
-            items
-                .asSequence()
-                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == startDock) }
-                .flatMap { item ->
-                    when {
-                        item.folder && item.icon.isEmpty() ->
-                            item.children.asSequence().take(dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW).filter {
-                                it.isApp && it.icon.isEmpty()
-                            }
-                        item.folder && item.icon == "first" ->
-                            item.children.asSequence().take(1).filter { it.isApp && it.icon.isEmpty() }
-                        item.isApp && item.icon.isEmpty() -> sequenceOf(item)
-                        else -> emptySequence()
+        val visibleApps = ArrayList<App>()
+        val seenVisible = HashSet<String>()
+        for (item in items) {
+            if (item.page != startPage && !(isDock(item.page) && dockIndex(item.page) == startDock)) continue
+            when {
+                item.folder && item.icon.isEmpty() -> {
+                    val limit = minOf(dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW, item.children.size)
+                    for (i in 0 until limit) {
+                        val c = item.children[i]
+                        if (c.isApp && c.icon.isEmpty())
+                            repo.app(c)?.let { if (seenVisible.add(it.key)) visibleApps += it }
                     }
                 }
-                .mapNotNull { repo.app(it) }
-                .distinctBy { it.key }
-                .toList()
-                .asReversed()
+                item.folder && item.icon == "first" -> {
+                    val c = item.children.firstOrNull()
+                    if (c != null && c.isApp && c.icon.isEmpty())
+                        repo.app(c)?.let { if (seenVisible.add(it.key)) visibleApps += it }
+                }
+                item.isApp && item.icon.isEmpty() ->
+                    repo.app(item)?.let { if (seenVisible.add(it.key)) visibleApps += it }
+            }
+        }
+        visibleApps.reverse()
         if (visibleApps.isNotEmpty()) repo.prefetchIcons(visibleApps)
         styleWindow()
 
@@ -1147,9 +1150,11 @@ class MainActivity : VulcanActivity() {
             }
         val search = looks.str("searchBar")
         buildDock(gesture, search)
-        val (pagesBox, arrowStrip, pagesSearch) = buildPagesBox(search, dockLabelDp())
+        val homePages = buildPagesBox(search, dockLabelDp())
+        val pagesBox = homePages.box
+        val arrowStrip = homePages.arrow
         homeArrowStrip = arrowStrip
-        homeSearchBar = pagesSearch
+        homeSearchBar = homePages.searchBar
         homeTaps = listOfNotNull(workspace, dock, indicator, arrowStrip)
         content =
             if (!landscape) pagesBox
@@ -1461,27 +1466,33 @@ class MainActivity : VulcanActivity() {
      */
     fun coverDock() {
         if (!viewsReady) return
-        val overlay = looks.on("dockOverlay")
-        val visible = dockBox.visibility == View.VISIBLE
         val laidOut = dockBox.isLaidOut && dock.isLaidOut && workspace.isLaidOut
-        val dockTop =
-            when {
-                !overlay || landscape || !visible -> Int.MAX_VALUE
-                !laidOut -> return
-                else -> {
-                    var top = dockBox.top + dock.top
-                    val search = looks.str("searchBar")
-                    // A search bar above the dock sits inside dockBox; cover it as part of the dock too.
-                    if (search == "dockAbove" || search == "dockBelow") top = minOf(top, dockBox.top)
-                    top
-                }
-            }
+        var dockTop =
+            dev.vulcanlauncher.home.dockCoverTop(
+                looks.on("dockOverlay"),
+                landscape,
+                dockBox.visibility == View.VISIBLE,
+                laidOut,
+                dockBox.top,
+                dock.top,
+            ) ?: return
+        if (dockTop != Int.MAX_VALUE) {
+            val search = looks.str("searchBar")
+            // A search bar above the dock sits inside dockBox; cover it as part of the dock too.
+            if (search == "dockAbove" || search == "dockBelow") dockTop = minOf(dockTop, dockBox.top)
+        }
         for (cell in pages) for (i in 0 until cell.childCount) {
             val child = cell.getChildAt(i)
             if (child is WidgetFrame || viewItems[child]?.let { it.isWidget || it.isWidgetSlot } == true) continue
             if (dockTop == Int.MAX_VALUE || (cell.isLaidOut && child.isLaidOut)) {
                 val want =
-                    if (workspace.top + cell.top + child.top + child.height / 2 > dockTop) View.INVISIBLE
+                    if (
+                        dev.vulcanlauncher.home.isIconCoveredByDock(
+                            workspace.top + cell.top + child.top + child.height / 2,
+                            dockTop,
+                        )
+                    )
+                        View.INVISIBLE
                     else View.VISIBLE
                 if (child.visibility != want) child.visibility = want
             }
@@ -1858,7 +1869,7 @@ class MainActivity : VulcanActivity() {
             if (url != null) Intent(Intent.ACTION_VIEW, Uri.parse(url))
             else Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, q)
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { toast(R.string.no_web_search_app) }
+            .onFailure { toast(S.s.no_web_search_app) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -2137,16 +2148,16 @@ class MainActivity : VulcanActivity() {
             // cache (RAM and disk), so each pause and resume re-decoded a whole work profile, and every drawer folder
             // preview holding one of its apps, over and over (#336, as suspend/unsuspend #205).
             override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = replacing)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = replacing)
 
             override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = false)
 
             override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = false)
 
             override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+                reload(pkgs.asList(), homeOnly = true, iconsChanged = false)
 
             // Apps republish their shortcuts often (messaging apps on every message): redraw only for one pinned on
             // home or kept in the app drawer (#243).
@@ -2187,7 +2198,7 @@ class MainActivity : VulcanActivity() {
                 val widgetIdsToCheck =
                     if (allPkgs.isEmpty()) emptySet()
                     else
-                        buildSet {
+                        LinkedHashSet<Int>().apply {
                             items.forEach { addAll(it.widgetIds) }
                             nowCards().forEach { addAll(it.widgetIds) }
                             widgetFlow.searchBarWidgetId.takeIf { it > 0 }?.let(::add)
@@ -2374,8 +2385,7 @@ class MainActivity : VulcanActivity() {
             // fit.
             item.isAction ->
                 item.label.ifEmpty {
-                    if (item.action == "settings") getString(R.string.app_name)
-                    else actionName(item.action, repo::appLabel)
+                    if (item.action == "settings") getString(S.s.app_name) else actionName(item.action, repo::appLabel)
                 } to
                     (icons.custom(item.icon)
                         ?: if (item.action == "settings")
@@ -2438,7 +2448,7 @@ class MainActivity : VulcanActivity() {
         return IconView(this, label, icon, style, badge, key, showProfile = !item.folder).apply {
             if (item.folder)
                 contentDescription =
-                    if (label.isEmpty()) getString(R.string.folder) else getString(R.string.a11y_folder_item, label)
+                    if (label.isEmpty()) getString(S.s.folder) else getString(S.s.a11y_folder_item, label)
             setOnClickListener { open(item, it) }
             onSwipe =
                 when {
@@ -2525,12 +2535,12 @@ class MainActivity : VulcanActivity() {
             }
             if (!moved) return false
             val msg =
-                if (dockItem) getString(R.string.moved_to_slot, nx + 1)
-                else getString(R.string.moved_to_grid, ny / sub + 1, nx / sub + 1)
+                if (dockItem) getString(S.s.moved_to_slot, nx + 1)
+                else getString(S.s.moved_to_grid, ny / sub + 1, nx / sub + 1)
             root.announceForAccessibility(msg)
             return true
         }
-        return buildMap {
+        return LinkedHashMap<Int, () -> Boolean>().apply {
             if (!dockItem && canStep(0, -step)) put(R.id.action_move_up) { doStep(0, -step) }
             if (!dockItem && canStep(0, step)) put(R.id.action_move_down) { doStep(0, step) }
             if (canStep(dxLeft, 0)) put(R.id.action_move_left) { doStep(dxLeft, 0) }
@@ -2545,8 +2555,8 @@ class MainActivity : VulcanActivity() {
             if (isDock(item.page)) homeSpans(item, sub, looks.cols * sub, looks.rows * sub)
             else listOf(item.w to item.h)
         sheet()
-            .setTitle(R.string.move_to_page)
-            .setItems(Array(pages.size) { getString(R.string.page_n, it + 1) }) { _, p ->
+            .setTitle(S.s.move_to_page)
+            .setItems(Array(pages.size) { getString(S.s.page_n, it + 1) }) { _, p ->
                 if (locked) return@setItems
                 var spot: Item? = null
                 var found = false
@@ -2567,7 +2577,7 @@ class MainActivity : VulcanActivity() {
                 if (!found) return@setItems
                 val dest = spot
                 if (dest == null) {
-                    toast(R.string.no_room)
+                    toast(S.s.no_room)
                     return@setItems
                 }
                 workspace.snapTo(dest.page)
@@ -2612,7 +2622,7 @@ class MainActivity : VulcanActivity() {
                 Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")).putExtra(Intent.EXTRA_USER, a.info.user),
             )
         }
-            .onFailure { toast(R.string.no_app_handles) }
+            .onFailure { toast(S.s.no_app_handles) }
     }
 
     /** Puts an item on the first free spot, starting at the current page; on a new last page when they are all full. */
@@ -2627,10 +2637,10 @@ class MainActivity : VulcanActivity() {
             roomy.copy(items = roomy.items + item.copy(page = spot.page, x = spot.x, y = spot.y))
         }
         if (!added) {
-            if (!quiet) toast(R.string.no_room)
+            if (!quiet) toast(S.s.no_room)
             return false
         }
-        if (!quiet) toast(R.string.added_to_home)
+        if (!quiet) toast(S.s.added_to_home)
         return true
     }
 
@@ -2652,8 +2662,8 @@ class MainActivity : VulcanActivity() {
             addedCount = n
             if (n == 0) current else next
         }
-        if (addedCount == 0) return toast(R.string.no_room)
-        toast(resources.getQuantityString(R.plurals.apps_added, addedCount, addedCount))
+        if (addedCount == 0) return toast(S.s.no_room)
+        toast(resources.getQuantityString(S.p.apps_added, addedCount, addedCount))
     }
 
     @Suppress("DEPRECATION")
@@ -2673,7 +2683,7 @@ class MainActivity : VulcanActivity() {
     @Volatile private var wallpaperPages = -1
     private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(applicationContext) }
 
-    private data class WallpaperReq(val token: android.os.IBinder, val pages: Int, val offset: Float)
+    private class WallpaperReq(val token: android.os.IBinder, val pages: Int, val offset: Float)
 
     private val pendingWallpaper = java.util.concurrent.atomic.AtomicReference<WallpaperReq?>(null)
     private val sendWallpaper = Runnable {
@@ -2686,7 +2696,7 @@ class MainActivity : VulcanActivity() {
         runCatching { wm.setWallpaperOffsets(req.token, req.offset, 0.5f) }
     }
 
-    private data class WallpaperZoomReq(val token: android.os.IBinder, val zoom: Float)
+    private class WallpaperZoomReq(val token: android.os.IBinder, val zoom: Float)
 
     private val pendingWallpaperZoom = java.util.concurrent.atomic.AtomicReference<WallpaperZoomReq?>(null)
     private val sendWallpaperZoom = Runnable {
@@ -2812,14 +2822,14 @@ class MainActivity : VulcanActivity() {
     /** An app's own "add a shortcut" screen answered: with a pin request, or as before Android 8 (#260). */
     private fun addShortcut(data: Intent) {
         if (locked) {
-            toast(R.string.layout_locked)
+            toast(S.s.layout_locked)
             return
         }
         val req =
             try {
                 launcherApps.getPinItemRequest(data)
             } catch (_: SecurityException) {
-                toast(R.string.shortcut_requires_home)
+                toast(S.s.shortcut_requires_home)
                 return
             } catch (_: Exception) {
                 null
@@ -2829,7 +2839,7 @@ class MainActivity : VulcanActivity() {
             if (legacy != null) {
                 addItem(Item(0, 0, 0, sub, sub, action = legacy.code, label = legacy.label, icon = legacy.icon))
             } else if (data.hasExtra(LauncherApps.EXTRA_PIN_ITEM_REQUEST)) {
-                toast(R.string.shortcut_unavailable)
+                toast(S.s.shortcut_unavailable)
             }
             return
         }
@@ -2838,7 +2848,7 @@ class MainActivity : VulcanActivity() {
             try {
                 addPinned(this, req)
             } catch (_: SecurityException) {
-                toast(R.string.shortcut_requires_home)
+                toast(S.s.shortcut_requires_home)
                 false
             }
         if (added) reloadItems()
@@ -2908,10 +2918,13 @@ private fun importPickedIcon(context: Context, uri: Uri): Uri? = runCatching {
     val tmp = java.io.File.createTempFile("icon-", ".png", dir)
     try {
         java.io.FileOutputStream(tmp).use { scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
+        val digest =
+            java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(tmp.toPath()))
         val name = digest.joinToString("") { String.format(java.util.Locale.US, "%02x", it) } + ".png"
         val out = java.io.File(dir, name)
-        if (!out.exists() && !tmp.renameTo(out)) tmp.copyTo(out, overwrite = true)
+        if (!out.exists() && !tmp.renameTo(out)) {
+            tmp.inputStream().use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+        }
         Uri.fromFile(out)
     } finally {
         if (tmp.exists()) tmp.delete()

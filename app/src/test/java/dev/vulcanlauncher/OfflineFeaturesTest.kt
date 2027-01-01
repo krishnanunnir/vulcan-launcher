@@ -77,9 +77,9 @@ class OfflineFeaturesTest {
                     else -> 0
                 }
             }
-        val (color, extent) = legacyFill(disc, n)!!
-        assertEquals(orange, color)
-        assertEquals(28f / n, extent, 0.05f)
+        val fill = legacyFill(disc, n)!!
+        assertEquals(orange, fill.color)
+        assertEquals(28f / n, fill.extent, 0.05f)
         // Left half red, right half blue: no one edge colour, but a clean split, so its edge is stretched. At the size
         // reshaped() analyses (64), where a few pixels by the split are within the bound for art.
         assertNotNull(
@@ -191,10 +191,10 @@ class OfflineFeaturesTest {
                     else -> 0
                 }
             }
-        val (color, extent, peel) = legacyFill(emui, n)!!
-        assertEquals(green, color)
-        assertEquals(14f / n, extent, 0.01f)
-        assertTrue(peel)
+        val emuiFill = legacyFill(emui, n)!!
+        assertEquals(green, emuiFill.color)
+        assertEquals(14f / n, emuiFill.extent, 0.01f)
+        assertTrue(emuiFill.peel)
         // The plate goes; the glyph inside the icon stays.
         val peeled = emui.copyOf().also { peelPlate(it, n) }
         assertEquals(0, peeled[4 * n + 4])
@@ -213,9 +213,9 @@ class OfflineFeaturesTest {
                     else -> 0
                 }
             }
-        val (c2, _, p2) = legacyFill(cross, n)!!
-        assertEquals(-1, c2)
-        assertFalse(p2)
+        val crossFill = legacyFill(cross, n)!!
+        assertEquals(-1, crossFill.color)
+        assertFalse(crossFill.peel)
         // A monochrome black silhouette with white cutouts on a white background (Food You, #259) must keep its white
         // background instead of peeling into a solid black shape.
         val monoEmblem =
@@ -227,9 +227,9 @@ class OfflineFeaturesTest {
                     else -> 0
                 }
             }
-        val (c3, _, p3) = legacyFill(monoEmblem, n)!!
-        assertEquals(-1, c3)
-        assertFalse(p3)
+        val monoFill = legacyFill(monoEmblem, n)!!
+        assertEquals(-1, monoFill.color)
+        assertFalse(monoFill.peel)
     }
 
     @Test

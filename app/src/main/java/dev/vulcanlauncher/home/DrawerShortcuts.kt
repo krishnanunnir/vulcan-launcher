@@ -3,7 +3,7 @@ package dev.vulcanlauncher.home
 import android.content.Intent
 import android.view.View
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
@@ -50,7 +50,7 @@ fun MainActivity.moveToDrawer(item: Item) {
     if (item.isShortcut) syncPins(item.pkg, item.user)
     drawerOrNull?.invalidate()
     render()
-    toast(R.string.moved_to_drawer)
+    toast(S.s.moved_to_drawer)
 }
 
 /** Puts a drawer shortcut back on home's first free spot, and out of the drawer (#243). */
@@ -65,7 +65,7 @@ fun MainActivity.removeDrawerShortcut(item: Item) {
     store.saveDrawerShortcuts(withoutDrawerShortcut(store.drawerShortcuts(), drawerShortcutKey(item)))
     if (item.isShortcut) syncPins(item.pkg, item.user)
     drawerOrNull?.invalidate()
-    toast(R.string.item_removed)
+    toast(S.s.item_removed)
 }
 
 /** Edit for a drawer shortcut: its name and icon, written back into the drawer's own list (#243). */
@@ -88,7 +88,7 @@ fun MainActivity.openDrawerShortcut(item: Item, v: View?) {
             item.isShortcut -> {
                 val u = repo.userOfOrNull(item.user)
                 if (u == null || repo.isProfileHidden(u)) {
-                    toast(R.string.shortcut_unavailable)
+                    toast(S.s.shortcut_unavailable)
                     false
                 } else startShortcut(item.pkg, item.shortcutId, u, v)
             }
@@ -103,7 +103,7 @@ fun MainActivity.openDrawerShortcut(item: Item, v: View?) {
                         )
                     }
                         .onSuccess { leftForApp() }
-                        .onFailure { toast(R.string.no_app_handles) }
+                        .onFailure { toast(S.s.no_app_handles) }
                         .isSuccess
                 } ?: false
             else -> false
@@ -125,11 +125,12 @@ fun MainActivity.drawerShortcutMenu(anchor: View, item: Item) {
         }
     homeMenus.showMenu(at, narrow = true) {
         with(homeMenus) {
-            val actions = buildList {
-                add(Triple("edit", getString(R.string.edit)) { editDrawerShortcut(item) })
-                if (!locked) add(Triple("add", getString(R.string.add_to_home)) { addToHomeFromDrawer(item) })
-                add(Triple("close", getString(R.string.remove)) { removeDrawerShortcut(item) })
-            }
+            val actions =
+                ArrayList<Triple<String, String, () -> Unit>>().apply {
+                    add(Triple("edit", getString(S.s.edit)) { editDrawerShortcut(item) })
+                    if (!locked) add(Triple("add", getString(S.s.add_to_home)) { addToHomeFromDrawer(item) })
+                    add(Triple("close", getString(S.s.remove)) { removeDrawerShortcut(item) })
+                }
             addActions(actions, 4, emptySet())
         }
     }

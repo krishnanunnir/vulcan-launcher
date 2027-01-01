@@ -6,9 +6,12 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -27,6 +30,8 @@ abstract class FilterL10nResTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val manifestFile: RegularFileProperty
 
+    @get:Input abstract val extractEnglish: Property<Boolean>
+
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction
@@ -34,6 +39,7 @@ abstract class FilterL10nResTask : DefaultTask() {
         val localeDir = Regex("""^values-(?:([a-z]{2,3})(?:-r([A-Z]{2}))?|b\+([a-zA-Z0-9+]+))$""")
         val src = srcResDir.get().asFile
         val out = outputDir.get().asFile
+        val extractEn = extractEnglish.get()
         out.deleteRecursively()
         out.mkdirs()
 
@@ -82,9 +88,11 @@ abstract class FilterL10nResTask : DefaultTask() {
 
         val dbf = DocumentBuilderFactory.newInstance()
         val localeTags = LinkedHashSet<String>().apply { add("en") }
+        val untranslatableKeep = ArrayList<String>()
         for (dir in src.listFiles().orEmpty().sortedBy { it.name }) {
             if (!dir.isDirectory) continue
             val isLocaleValues = localeDir.matches(dir.name)
+            val isDefaultValues = dir.name == "values"
             val destDir = File(out, dir.name)
             destDir.mkdirs()
             for (f in dir.listFiles().orEmpty().sortedBy { it.name }) {
@@ -108,11 +116,48 @@ abstract class FilterL10nResTask : DefaultTask() {
                         }
                         File(destDir, "strings.xml").writeText(xml, Charsets.UTF_8)
                     }
+                } else if (extractEn && isDefaultValues && f.name == "strings.xml") {
+                    // Release: keep only manifest/xml-referenced and translatable="false" strings in resources.arsc;
+                    // all other English strings and all plurals are packed into compressed assets/l10n/en.l10n.
+                    val doc = dbf.newDocumentBuilder().parse(f)
+                    val strings = doc.getElementsByTagName("string")
+                    val kept = ArrayList<Triple<String, String, Boolean>>()
+                    for (i in 0 until strings.length) {
+                        val n = strings.item(i)
+                        val name = n.attributes.getNamedItem("name").nodeValue
+                        val untrans = n.attributes.getNamedItem("translatable")?.nodeValue == "false"
+                        if (name in keepNames || untrans) {
+                            kept += Triple(name, n.textContent, untrans)
+                            if (untrans && name !in keepNames) untranslatableKeep += name
+                        }
+                    }
+                    kept.sortBy { it.first }
+                    val xml = buildString {
+                        append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+                        for ((k, v, untrans) in kept) {
+                            append("    <string name=\"").append(k).append("\"")
+                            if (untrans) append(" translatable=\"false\"")
+                            append(">").append(xmlEscape(v)).append("</string>\n")
+                        }
+                        append("</resources>\n")
+                    }
+                    File(destDir, "strings.xml").writeText(xml, Charsets.UTF_8)
                 } else {
                     f.copyTo(File(destDir, f.name), overwrite = true)
                 }
             }
             if (destDir.listFiles().isNullOrEmpty()) destDir.delete()
+        }
+
+        if (extractEn && untranslatableKeep.isNotEmpty()) {
+            untranslatableKeep.sort()
+            val rawDir = File(out, "raw").apply { mkdirs() }
+            val keepList = untranslatableKeep.joinToString(",") { "@string/$it" }
+            File(rawDir, "keep.xml").writeText(
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                    "<resources xmlns:tools=\"http://schemas.android.com/tools\" tools:keep=\"$keepList\" />\n",
+                Charsets.UTF_8,
+            )
         }
 
         // Generate res/xml/locales_config.xml from the same values-* scan as assets/l10n/index so Android 13+
@@ -128,6 +173,139 @@ abstract class FilterL10nResTask : DefaultTask() {
     }
 }
 
+abstract class GenerateStringIdsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val srcResDir: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifestFile: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val rTxtFile: RegularFileProperty
+
+    @get:Input abstract val extractEnglish: Property<Boolean>
+
+    @get:OutputDirectory abstract val kotlinOutDir: DirectoryProperty
+
+    @get:OutputFile abstract val idMapFile: RegularFileProperty
+
+    @TaskAction
+    fun run() {
+        val src = srcResDir.get().asFile
+        val extractEn = extractEnglish.get()
+
+        val refRegex = Regex("""@string/([A-Za-z0-9_]+)""")
+        val keepNames = LinkedHashSet<String>()
+        fun scanXml(f: File) {
+            if (f.isFile) refRegex.findAll(f.readText(Charsets.UTF_8)).forEach { keepNames += it.groupValues[1] }
+        }
+        scanXml(manifestFile.get().asFile)
+        File(src, "xml").listFiles { f -> f.extension == "xml" }?.sortedBy { it.name }?.forEach(::scanXml)
+
+        val realStringIds = HashMap<String, Int>()
+        val realPluralIds = HashMap<String, Int>()
+        val usedRealIds = HashSet<Int>()
+        rTxtFile.get().asFile.forEachLine(Charsets.UTF_8) { line ->
+            val parts = line.split(' ')
+            if (parts.size == 4 && parts[0] == "int" && parts[3].startsWith("0x")) {
+                val id = parts[3].substring(2).toLong(16).toInt()
+                usedRealIds += id
+                when (parts[1]) {
+                    "string" -> realStringIds[parts[2]] = id
+                    "plurals" -> realPluralIds[parts[2]] = id
+                }
+            }
+        }
+
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(src, "values/strings.xml"))
+        val keptStrings = ArrayList<String>()
+        val movedStrings = ArrayList<String>()
+        val sNodes = doc.getElementsByTagName("string")
+        for (i in 0 until sNodes.length) {
+            val n = sNodes.item(i)
+            val name = n.attributes.getNamedItem("name").nodeValue
+            val untrans = n.attributes.getNamedItem("translatable")?.nodeValue == "false"
+            if (extractEn && (name in keepNames || untrans)) keptStrings += name else movedStrings += name
+        }
+        keptStrings.sort()
+        movedStrings.sort()
+
+        val pluralNames = ArrayList<String>()
+        val pNodes = doc.getElementsByTagName("plurals")
+        for (i in 0 until pNodes.length) {
+            pluralNames += pNodes.item(i).attributes.getNamedItem("name").nodeValue
+        }
+        pluralNames.sort()
+
+        val allStrings = LinkedHashMap<String, Int>()
+        val mapLines = ArrayList<String>(keptStrings.size + movedStrings.size + pluralNames.size)
+
+        if (extractEn) {
+            for (name in keptStrings) {
+                val id = requireNotNull(realStringIds[name]) { "Missing kept R.string.$name in R.txt" }
+                allStrings[name] = id
+                mapLines += "k $name ${Integer.toHexString(id)}"
+            }
+            for ((idx, name) in movedStrings.withIndex()) {
+                val id = 0x7f100000 + idx
+                require(id !in usedRealIds) { "Synthetic string ID collision: 0x${Integer.toHexString(id)}" }
+                allStrings[name] = id
+                mapLines += "s $name ${Integer.toHexString(id)}"
+            }
+        } else {
+            for (name in movedStrings) {
+                val id = requireNotNull(realStringIds[name]) { "Missing R.string.$name in R.txt" }
+                allStrings[name] = id
+                mapLines += "s $name ${Integer.toHexString(id)}"
+            }
+        }
+
+        val allPlurals = LinkedHashMap<String, Int>()
+        if (extractEn) {
+            for ((idx, name) in pluralNames.withIndex()) {
+                val id = 0x7f200000 + idx
+                require(id !in usedRealIds) { "Synthetic plural ID collision: 0x${Integer.toHexString(id)}" }
+                allPlurals[name] = id
+                mapLines += "p $name ${Integer.toHexString(id)}"
+            }
+        } else {
+            for (name in pluralNames) {
+                val id = requireNotNull(realPluralIds[name]) { "Missing R.plurals.$name in R.txt" }
+                allPlurals[name] = id
+                mapLines += "p $name ${Integer.toHexString(id)}"
+            }
+        }
+
+        val idMapOut = idMapFile.get().asFile
+        idMapOut.parentFile.mkdirs()
+        idMapOut.writeText(mapLines.joinToString("\n") + "\n", Charsets.UTF_8)
+
+        val outRoot = kotlinOutDir.get().asFile
+        outRoot.deleteRecursively()
+        val javaOut = File(outRoot, "dev/vulcanlauncher/S.java")
+        javaOut.parentFile.mkdirs()
+        val srcOut = buildString {
+            append("package dev.vulcanlauncher;\n\n")
+            append("public final class S {\n")
+            append("    public static final class s {\n")
+            for ((name, id) in allStrings.entries.sortedBy { it.key }) {
+                append("        public static final int ").append(name).append(" = 0x").append(Integer.toHexString(id)).append(";\n")
+            }
+            append("    }\n\n")
+            append("    public static final class p {\n")
+            for ((name, id) in allPlurals.entries.sortedBy { it.key }) {
+                append("        public static final int ").append(name).append(" = 0x").append(Integer.toHexString(id)).append(";\n")
+            }
+            append("    }\n")
+            append("}\n")
+        }
+        javaOut.writeText(srcOut, Charsets.UTF_8)
+    }
+}
+
 abstract class CompileL10nAssetsTask : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -135,7 +313,9 @@ abstract class CompileL10nAssetsTask : DefaultTask() {
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
-    abstract val rTxtFile: RegularFileProperty
+    abstract val idMapFile: RegularFileProperty
+
+    @get:Input abstract val extractEnglish: Property<Boolean>
 
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
@@ -217,32 +397,28 @@ abstract class CompileL10nAssetsTask : DefaultTask() {
 
         val src = srcResDir.get().asFile
         val out = outputDir.get().asFile
+        val extractEn = extractEnglish.get()
         out.deleteRecursively()
         val l10nDir = File(out, "l10n").apply { mkdirs() }
 
         val stringIds = HashMap<String, Int>()
         val pluralIds = HashMap<String, Int>()
-        rTxtFile.get().asFile.forEachLine(Charsets.UTF_8) { line ->
+        idMapFile.get().asFile.forEachLine(Charsets.UTF_8) { line ->
             val parts = line.split(' ')
-            if (parts.size == 4 && parts[0] == "int" && parts[3].startsWith("0x")) {
-                val id = parts[3].substring(2).toLong(16).toInt()
-                when (parts[1]) {
-                    "string" -> stringIds[parts[2]] = id
-                    "plurals" -> pluralIds[parts[2]] = id
+            if (parts.size == 3) {
+                val id = parts[2].toLong(16).toInt()
+                when (parts[0]) {
+                    "s" -> stringIds[parts[1]] = id
+                    "p" -> pluralIds[parts[1]] = id
                 }
             }
         }
 
         val qtyCodes = mapOf("zero" to 0, "one" to 1, "two" to 2, "few" to 3, "many" to 4, "other" to 5)
         val dbf = DocumentBuilderFactory.newInstance()
-        val tags = ArrayList<String>()
 
-        for (dir in src.listFiles().orEmpty().sortedBy { it.name }) {
-            if (!dir.isDirectory) continue
-            val tag = localeTag(dir.name) ?: continue
-            val f = File(dir, "strings.xml").takeIf { it.isFile } ?: continue
+        fun parseXml(f: File): Pair<LinkedHashMap<Int, String>, LinkedHashMap<Int, List<Pair<Int, String>>>> {
             val doc = dbf.newDocumentBuilder().parse(f)
-
             val stringsMap = LinkedHashMap<Int, String>()
             val sNodes = doc.getElementsByTagName("string")
             for (i in 0 until sNodes.length) {
@@ -251,8 +427,6 @@ abstract class CompileL10nAssetsTask : DefaultTask() {
                 val id = stringIds[name] ?: continue
                 stringsMap[id] = unescape(n.textContent)
             }
-            val strings = stringsMap.entries.map { it.key to it.value }.sortedBy { it.first }
-
             val pluralsMap = LinkedHashMap<Int, List<Pair<Int, String>>>()
             val pNodes = doc.getElementsByTagName("plurals")
             for (i in 0 until pNodes.length) {
@@ -269,58 +443,88 @@ abstract class CompileL10nAssetsTask : DefaultTask() {
                         itemsMap[code] = unescape(c.textContent)
                     }
                 }
+                // Collapse plural forms byte-identical to own `other` (code 5); L10nPack.plural falls back to `other`.
+                val otherText = itemsMap[5]
+                if (otherText != null) {
+                    val it = itemsMap.entries.iterator()
+                    while (it.hasNext()) {
+                        val e = it.next()
+                        if (e.key != 5 && e.value == otherText) it.remove()
+                    }
+                }
                 if (itemsMap.isNotEmpty()) {
                     pluralsMap[id] = itemsMap.entries.map { it.key to it.value }.sortedBy { it.first }
                 }
             }
-            val plurals = pluralsMap.entries.map { it.key to it.value }.sortedBy { it.first }
+            return stringsMap to pluralsMap
+        }
 
+        fun writeBitmapIds(d: DataOutputStream, ids: List<Int>, tag: String) {
+            d.writeShort(ids.size)
+            if (ids.isEmpty()) return
+            val base = ids.first()
+            val span = ids.last() - base + 1
+            require(span in 1..65536) { "ID bitmap span out of range for $tag: $span" }
+            d.writeInt(base)
+            d.writeInt(span)
+            val bitmap = ByteArray((span + 7) ushr 3)
+            for (id in ids) {
+                val k = id - base
+                bitmap[k ushr 3] = (bitmap[k ushr 3].toInt() or (1 shl (k and 7))).toByte()
+            }
+            d.write(bitmap)
+        }
+
+        fun writePack(
+            tag: String,
+            stringsMap: Map<Int, String>,
+            pluralsMap: Map<Int, List<Pair<Int, String>>>,
+        ) {
+            val strings = stringsMap.entries.map { it.key to it.value }.sortedBy { it.first }
+            val plurals = pluralsMap.entries.map { it.key to it.value }.sortedBy { it.first }
             DataOutputStream(BufferedOutputStream(File(l10nDir, "$tag.l10n").outputStream())).use { d ->
                 d.writeByte('V'.code)
-                d.writeByte(1)
-                d.writeShort(strings.size)
-                if (strings.isNotEmpty()) {
-                    var prev = strings[0].first
-                    d.writeInt(prev)
-                    val utf8s = ArrayList<ByteArray>(strings.size)
-                    for ((id, text) in strings) {
-                        val step = id - prev
-                        require(step in 0..65535) { "String ID step out of range for $tag: $step" }
-                        d.writeShort(step)
-                        prev = id
-                        utf8s += text.toByteArray(Charsets.UTF_8)
-                    }
-                    for (b in utf8s) {
-                        require(b.size <= 65535) { "String too long for $tag: ${b.size}" }
-                        d.writeShort(b.size)
-                    }
-                    for (b in utf8s) d.write(b)
+                d.writeByte(2)
+                writeBitmapIds(d, strings.map { it.first }, tag)
+                for ((_, text) in strings) {
+                    val utf8 = text.toByteArray(Charsets.UTF_8)
+                    require(0.toByte() !in utf8) { "NUL byte in string for $tag" }
+                    d.write(utf8)
+                    d.writeByte(0)
                 }
-                d.writeShort(plurals.size)
-                if (plurals.isNotEmpty()) {
-                    var prev = plurals[0].first
-                    d.writeInt(prev)
-                    for ((id, _) in plurals) {
-                        val step = id - prev
-                        require(step in 0..65535) { "Plural ID step out of range for $tag: $step" }
-                        d.writeShort(step)
-                        prev = id
+                writeBitmapIds(d, plurals.map { it.first }, tag)
+                for ((_, items) in plurals) {
+                    var mask = 0
+                    for ((code, _) in items) mask = mask or (1 shl code)
+                    d.writeByte(mask)
+                    for ((_, text) in items) {
+                        val utf8 = text.toByteArray(Charsets.UTF_8)
+                        require(0.toByte() !in utf8) { "NUL byte in plural for $tag" }
+                        d.write(utf8)
+                        d.writeByte(0)
                     }
-                    val allBytes = ArrayList<List<Pair<Int, ByteArray>>>(plurals.size)
-                    for ((_, items) in plurals) {
-                        d.writeByte(items.size)
-                        allBytes += items.map { (code, text) -> code to text.toByteArray(Charsets.UTF_8) }
-                    }
-                    for (items in allBytes) {
-                        for ((code, b) in items) {
-                            require(b.size <= 65535) { "Plural string too long for $tag: ${b.size}" }
-                            d.writeByte(code)
-                            d.writeShort(b.size)
-                        }
-                    }
-                    for (items in allBytes) for ((_, b) in items) d.write(b)
                 }
             }
+        }
+
+        val tags = ArrayList<String>()
+        val enParsed = if (extractEn) parseXml(File(src, "values/strings.xml")) else null
+        if (enParsed != null) {
+            writePack("en", enParsed.first, enParsed.second)
+            tags += "en"
+        }
+
+        for (dir in src.listFiles().orEmpty().sortedBy { it.name }) {
+            if (!dir.isDirectory) continue
+            val tag = localeTag(dir.name) ?: continue
+            val f = File(dir, "strings.xml").takeIf { it.isFile } ?: continue
+            val (stringsMap, pluralsMap) = parseXml(f)
+            if (enParsed != null) {
+                // Guarantee every moved ID resolves from this locale pack without needing en.l10n loaded too.
+                for ((id, text) in enParsed.first) stringsMap.putIfAbsent(id, text)
+                for ((id, items) in enParsed.second) pluralsMap.putIfAbsent(id, items)
+            }
+            writePack(tag, stringsMap, pluralsMap)
             tags += tag
         }
         tags.sort()
@@ -399,25 +603,38 @@ android {
     }
 }
 
-val filterL10nRes =
-    tasks.register<FilterL10nResTask>("filterL10nRes") {
-        srcResDir.set(file("src/main/res"))
-        manifestFile.set(file("src/main/AndroidManifest.xml"))
-        outputDir.set(layout.buildDirectory.dir("generated/l10n/res"))
-    }
-
 androidComponents {
     onVariants { variant ->
         val cap = variant.name.replaceFirstChar { it.uppercaseChar() }
-        variant.sources.res?.addGeneratedSourceDirectory(filterL10nRes, FilterL10nResTask::outputDir)
-        val compileL10n =
-            tasks.register<CompileL10nAssetsTask>("compile${cap}L10nAssets") {
+        val isRelease = variant.buildType == "release"
+        val filterRes =
+            tasks.register<FilterL10nResTask>("filter${cap}L10nRes") {
                 srcResDir.set(file("src/main/res"))
+                manifestFile.set(file("src/main/AndroidManifest.xml"))
+                extractEnglish.set(isRelease)
+                outputDir.set(layout.buildDirectory.dir("generated/l10n/res/${variant.name}"))
+            }
+        variant.sources.res?.addGeneratedSourceDirectory(filterRes, FilterL10nResTask::outputDir)
+
+        val genIds =
+            tasks.register<GenerateStringIdsTask>("generate${cap}StringIds") {
+                srcResDir.set(file("src/main/res"))
+                manifestFile.set(file("src/main/AndroidManifest.xml"))
                 rTxtFile.set(
                     layout.buildDirectory.file("intermediates/runtime_symbol_list/${variant.name}/process${cap}Resources/R.txt"),
                 )
-                outputDir.set(layout.buildDirectory.dir("generated/l10n/assets/${variant.name}"))
+                extractEnglish.set(isRelease)
+                idMapFile.set(layout.buildDirectory.file("generated/l10n/ids/${variant.name}/ids.txt"))
                 dependsOn("process${cap}Resources")
+            }
+        variant.sources.java?.addGeneratedSourceDirectory(genIds, GenerateStringIdsTask::kotlinOutDir)
+
+        val compileL10n =
+            tasks.register<CompileL10nAssetsTask>("compile${cap}L10nAssets") {
+                srcResDir.set(file("src/main/res"))
+                idMapFile.set(genIds.flatMap { it.idMapFile })
+                extractEnglish.set(isRelease)
+                outputDir.set(layout.buildDirectory.dir("generated/l10n/assets/${variant.name}"))
             }
         variant.sources.assets?.addGeneratedSourceDirectory(compileL10n, CompileL10nAssetsTask::outputDir)
     }

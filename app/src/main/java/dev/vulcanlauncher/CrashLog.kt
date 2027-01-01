@@ -5,6 +5,7 @@ import android.os.Build
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.nio.file.Files
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,7 +55,8 @@ object CrashLog {
 
     internal fun appendCapped(target: File, text: String, maxBytes: Int = MAX_BYTES) {
         val existing =
-            if (target.isFile) runCatching { target.readBytes() }.getOrDefault(ByteArray(0)) else ByteArray(0)
+            if (target.isFile) runCatching { Files.readAllBytes(target.toPath()) }.getOrDefault(ByteArray(0))
+            else ByteArray(0)
         val added = text.toByteArray(Charsets.UTF_8)
         val combined = ByteArray(existing.size + added.size)
         System.arraycopy(existing, 0, combined, 0, existing.size)
@@ -62,7 +64,7 @@ object CrashLog {
         val trimmed =
             if (combined.size <= maxBytes) combined else combined.copyOfRange(combined.size - maxBytes, combined.size)
         target.parentFile?.mkdirs()
-        target.writeBytes(trimmed)
+        Files.write(target.toPath(), trimmed)
     }
 
     fun deviceDiagnostics(context: Context): String {
@@ -72,7 +74,10 @@ object CrashLog {
         val cfg = context.resources.configuration
         val logFile = file(context)
         val crashTail =
-            if (logFile.isFile) runCatching { logFile.readText(Charsets.UTF_8).takeLast(16_384) }.getOrNull() else null
+            if (logFile.isFile)
+                runCatching { logFile.bufferedReader(Charsets.UTF_8).use { it.readText() }.takeLast(16_384) }
+                    .getOrNull()
+            else null
         return buildString {
             appendLine("Vulcan: $version")
             appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")

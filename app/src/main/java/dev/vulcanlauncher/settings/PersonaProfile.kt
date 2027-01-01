@@ -8,7 +8,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
 import dev.vulcanlauncher.PersonaCardProvider
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.padForInsets
@@ -34,12 +34,12 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(px(4), 0, px(16), 0)
                 addView(
-                    activity.iconButton("back", activity.getString(R.string.persona_close), activity.m3.onSurface) {
+                    activity.iconButton("back", activity.getString(S.s.persona_close), activity.m3.onSurface) {
                         close()
                     },
                 )
                 addView(
-                    activity.text(activity.getString(R.string.contributors), 22f).apply { setPadding(px(8), 0, 0, 0) },
+                    activity.text(activity.getString(S.s.contributors), 22f).apply { setPadding(px(8), 0, 0, 0) },
                     LayoutParams(0, -2, 1f),
                 )
             }
@@ -87,7 +87,7 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
                         }
                         .apply {
                             tag = "persona/share"
-                            setText(R.string.persona_share)
+                            setText(S.s.persona_share)
                             textSize = 16f
                             isAllCaps = false
                             setTextColor(activity.m3.surface)
@@ -184,12 +184,12 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
         val appContext = activity.applicationContext
         val text =
             activity.getString(
-                R.string.persona_share_text,
+                S.s.persona_share_text,
                 persona.name,
                 activity.getString(persona.title),
                 activity.getString(persona.tagline),
             )
-        val title = activity.getString(R.string.persona_share)
+        val title = activity.getString(S.s.persona_share)
         // Its own card: render() writes the on-screen card's Paint, which its onDraw uses on the UI thread meanwhile.
         val offscreen = PersonaCard(activity, persona)
         java.lang
@@ -217,9 +217,9 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                             runCatching { activity.startActivity(Intent.createChooser(send, title)) }
-                                .onFailure { activity.toast(R.string.persona_share_failed) }
+                                .onFailure { activity.toast(S.s.persona_share_failed) }
                         }
-                        .onFailure { activity.toast(R.string.persona_share_failed) }
+                        .onFailure { activity.toast(S.s.persona_share_failed) }
                 }
             }
             .start()

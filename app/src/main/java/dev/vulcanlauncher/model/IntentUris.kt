@@ -69,7 +69,7 @@ data class IntentExtra(val name: String, val kind: Char, val value: String)
  * A custom Intent URI as Vulcan will launch it (#295): only the parts of Intent's URI syntax a launcher needs, [flags]
  * already through [sanitizeIntentFlags], and never a selector. [data] is an absolute URI.
  */
-data class IntentUri(
+class IntentUri(
     val action: String = "",
     val data: String = "",
     val type: String = "",

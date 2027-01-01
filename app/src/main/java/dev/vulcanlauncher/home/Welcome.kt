@@ -22,8 +22,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
 import dev.vulcanlauncher.ReviewRow
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.applyImport
 import dev.vulcanlauncher.icons.Symbol
@@ -56,6 +56,7 @@ import dev.vulcanlauncher.settings.groupIcon
 import dev.vulcanlauncher.settings.radioAccessibility
 import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.confirm
+import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.systemInsets
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.withAlpha
@@ -145,21 +146,21 @@ private val QUICK_PICKS =
     listOf(
         QuickPick(
             "accent",
-            R.string.quick_colors,
+            S.s.quick_colors,
             listOf("appliance", WALLPAPER_ACCENT, "amoled"),
-            listOf(R.string.quick_vulcan, R.string.quick_wallpaper, R.string.quick_black),
+            listOf(S.s.app_name, S.s.quick_wallpaper, S.s.quick_black),
         ),
         QuickPick(
             "nightMode",
-            R.string.quick_mode,
+            S.s.quick_mode,
             listOf("off", "on", "system"),
-            listOf(R.string.quick_light, R.string.quick_dark, R.string.quick_system),
+            listOf(S.s.quick_light, S.s.quick_dark, S.s.quick_system),
         ),
         QuickPick(
             "drawerStyle",
-            R.string.group_drawer,
+            S.s.group_drawer,
             listOf("grid", "list", "pages"),
-            listOf(R.string.quick_grid, R.string.drawerStyle_list, R.string.quick_pages),
+            listOf(S.s.sheet_tab_grid, S.s.drawerStyle_list, S.s.quick_pages),
         ),
     )
 
@@ -196,7 +197,7 @@ fun MainActivity.readForReviewAsync(uri: android.net.Uri, onResult: (ImportedBac
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
             val pair =
-                read.onFailure { toast(getString(R.string.import_failed, it.message)) }.getOrNull()
+                read.onFailure { toast(getString(S.s.import_failed, it.message)) }.getOrNull()
                     ?: return@runOnUiThread onResult(null)
             onResult(finishReview(pair.first, pair.second))
         }
@@ -211,7 +212,7 @@ fun MainActivity.readForReviewAsync(uri: android.net.Uri, onResult: (ImportedBac
 fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
     val b =
         runCatching { readLauncherBackup(this, uri) }
-            .onFailure { toast(getString(R.string.import_failed, it.message)) }
+            .onFailure { toast(getString(S.s.import_failed, it.message)) }
             .getOrNull() ?: return null
     return finishReview(b, iconPacks(this).map { it.first })
 }
@@ -242,8 +243,8 @@ private fun MainActivity.finishReview(b: ImportedBackup, packs: List<String>): I
         }
     val problem =
         when {
-            layout.items.isEmpty() && layout.skipped == 0 -> getString(R.string.import_no_layout, getString(b.name))
-            kept.isEmpty() -> getString(R.string.import_nothing)
+            layout.items.isEmpty() && layout.skipped == 0 -> getString(S.s.import_no_layout, getString(b.name))
+            kept.isEmpty() -> getString(S.s.import_nothing)
             else ->
                 return ImportedBackup(
                     ImportedLayout(
@@ -265,14 +266,20 @@ private fun MainActivity.finishReview(b: ImportedBackup, packs: List<String>): I
                     b.settingsLeft,
                 )
         }
-    toast(getString(R.string.import_failed, problem))
+    toast(getString(S.s.import_failed, problem))
     return null
 }
 
 /** The apps the user has given their own name ([field] "label") or icon ("icon") in Vulcan. */
 private fun MainActivity.customised(field: String) =
     store.obj("custom").let { c ->
-        c.keys().asSequence().filter { c.optJSONObject(it)?.optString(field).orEmpty().isNotEmpty() }.toSet()
+        LinkedHashSet<String>().apply {
+            val ks = c.keys()
+            while (ks.hasNext()) {
+                val k = ks.next()
+                if (c.optJSONObject(k)?.optString(field).orEmpty().isNotEmpty()) add(k)
+            }
+        }
     }
 
 /** Back from Android's home prompt: move on once Vulcan is the home app. */
@@ -294,10 +301,11 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     /** Only the import's steps, without hello and setup: started from Settings, or its rebuild for the widget step. */
     private val importOnly = import != null || a.store.data.getBoolean(WELCOME_IMPORT, false)
     private val steps =
-        (if (quickStart) mutableListOf("style")
-            else if (importOnly) mutableListOf()
+        (if (quickStart) ArrayList(listOf("style"))
+            else if (importOnly) ArrayList()
             else
-                mutableListOf("hello").apply {
+                ArrayList<String>().apply {
+                    add("hello")
                     if (!a.isDefaultHome()) add("home")
                     add("setup")
                     add("style")
@@ -508,7 +516,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                             gravity = Gravity.CENTER_HORIZONTAL
                             addView(
                                 title(
-                                    a.resources.getQuantityString(R.plurals.widgets_title, slots, slots),
+                                    a.resources.getQuantityString(S.p.widgets_title, slots, slots),
                                     if (compact) 24f else 30f,
                                 ),
                             )
@@ -523,7 +531,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(if (compact) 10f else 20f) },
                             )
                             addView(
-                                body(a.getString(R.string.widgets_body)).apply { textSize = 15f },
+                                body(a.getString(S.s.widgets_body)).apply { textSize = 15f },
                                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(if (compact) 10f else 18f) },
                             )
                             addView(
@@ -535,7 +543,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                             )
                             addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
                             addView(
-                                primary(R.string.widgets_continue) {
+                                primary(S.s.widgets_continue) {
                                     if (
                                         !a.store.data.getBoolean(RESTORING_WIDGETS, false) ||
                                             a.items.none { it.spots.isNotEmpty() }
@@ -546,7 +554,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                                 },
                                 keyParams(),
                             )
-                            addView(quiet(R.string.widgets_skip) { skipWidgets() }, keyParams(gap = 8f))
+                            addView(quiet(S.s.widgets_skip) { skipWidgets() }, keyParams(gap = 8f))
                         },
                         FrameLayout.LayoutParams(-1, -2),
                     )
@@ -579,7 +587,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             )
             addView(
                 TextView(a).apply {
-                    text = a.getString(R.string.widgets_always)
+                    text = a.getString(S.s.widgets_always)
                     textSize = 14f
                     setTextColor(WARM_WHITE)
                 },
@@ -606,11 +614,10 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                             gravity = Gravity.CENTER_HORIZONTAL
                             addView(
                                 title(
-                                    if (hello) a.getString(R.string.app_name)
+                                    if (hello) a.getString(S.s.app_name)
                                     else
                                         a.getString(
-                                            if (step == "home") R.string.welcome_home_title
-                                            else R.string.welcome_setup_title,
+                                            if (step == "home") S.s.welcome_home_title else S.s.welcome_setup_title,
                                         ),
                                     if (hello) (if (compact) 40f else 56f) else (if (compact) 26f else 32f),
                                 ),
@@ -618,9 +625,9 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                             addView(
                                 body(
                                     when (step) {
-                                        "hello" -> a.getString(R.string.welcome_tagline)
-                                        "home" -> a.getString(R.string.welcome_home_body)
-                                        else -> a.withLaunchers(R.string.welcome_setup_body)
+                                        "hello" -> a.getString(S.s.welcome_tagline)
+                                        "home" -> a.getString(S.s.welcome_home_body)
+                                        else -> a.withLaunchers(S.s.welcome_setup_body)
                                     },
                                 ),
                                 LinearLayout.LayoutParams(-2, -2).apply {
@@ -630,22 +637,22 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                             )
                             addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
                             when (step) {
-                                "hello" -> addView(primary(R.string.welcome_begin) { go(at + 1) }, keyParams())
+                                "hello" -> addView(primary(S.s.welcome_begin) { go(at + 1) }, keyParams())
                                 "home" -> {
-                                    addView(primary(R.string.welcome_home_set) { askHomeRole() }, keyParams())
+                                    addView(primary(S.s.welcome_home_set) { askHomeRole() }, keyParams())
                                     addView(
-                                        quiet(R.string.welcome_not_now) { go(at + 1) },
+                                        quiet(S.s.welcome_not_now) { go(at + 1) },
                                         keyParams(gap = 8f),
                                     )
                                 }
                                 else -> {
-                                    addView(primary(R.string.welcome_import) { pickBackup() }, keyParams())
+                                    addView(primary(S.s.welcome_import) { pickBackup() }, keyParams())
                                     addView(
-                                        secondary(R.string.welcome_restore) { pick("restore") },
+                                        secondary(S.s.welcome_restore) { pick("restore") },
                                         keyParams(gap = if (compact) 8f else 12f),
                                     )
                                     addView(
-                                        quiet(R.string.welcome_fresh) { go(steps.indexOf("style")) },
+                                        quiet(S.s.welcome_fresh) { go(steps.indexOf("style")) },
                                         keyParams(gap = 8f),
                                     )
                                 }
@@ -674,9 +681,9 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                         LinearLayout(a).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER_HORIZONTAL
-                            addView(title(a.getString(R.string.quick_start_title), if (compact) 26f else 32f))
+                            addView(title(a.getString(S.s.quick_start_title), if (compact) 26f else 32f))
                             addView(
-                                body(a.getString(R.string.quick_start_body)),
+                                body(a.getString(S.s.quick_start_body)),
                                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(if (compact) 6f else 16f) },
                             )
                             addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
@@ -691,7 +698,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 },
                 LinearLayout.LayoutParams(-1, 0, 1f),
             )
-            addView(primary(R.string.widgets_continue) { applyPicks() }, keyParams(gap = 12f))
+            addView(primary(S.s.widgets_continue) { applyPicks() }, keyParams(gap = 12f))
         }
 
     /** A pick's legend in small tracked capitals, then a tile per value, the chosen one outlined in warm white. */
@@ -821,7 +828,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             gravity = Gravity.CENTER_HORIZONTAL
             val backup = picked ?: return@apply
             val (layout, settings) = backup.layout to backup.settings
-            addView(title(a.getString(R.string.review_title, a.getString(backup.name)), 30f))
+            addView(title(a.getString(S.s.review_title, a.getString(backup.name)), 30f))
             val home =
                 LayoutPreview(
                     a,
@@ -853,9 +860,9 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                                     LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(4f) },
                                 )
                             }
-                        addView(captioned(home, R.string.review_row_home), LinearLayout.LayoutParams(-2, -2))
+                        addView(captioned(home, S.s.review_row_home), LinearLayout.LayoutParams(-2, -2))
                         addView(
-                            captioned(DrawerPreview(a, backup, 128f), R.string.review_row_drawer),
+                            captioned(DrawerPreview(a, backup, 128f), S.s.review_row_drawer),
                             LinearLayout.LayoutParams(-2, -1).apply { marginStart = px(12f) },
                         )
                     },
@@ -899,8 +906,8 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                                     LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14f) },
                                 )
                             }
-                            rows(R.string.review_comes_over, note.comes, filled = true)
-                            rows(R.string.review_stays_behind, note.stays, filled = false)
+                            rows(S.s.review_comes_over, note.comes, filled = true)
+                            rows(S.s.review_stays_behind, note.stays, filled = false)
                             addView(
                                 TextView(a).apply {
                                     text = note.kept
@@ -919,7 +926,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 },
             )
             addView(
-                primary(R.string.import_) {
+                primary(S.s.import_) {
                     // Allowed already: home puts the widgets back on its own (onResume), with nothing to explain.
                     val bindable = layout.widgets > 0 && a.widgetFlow.mayBindWidgets(layout.items)
                     val needsWidgetsStep = layout.widgets > 0 && !bindable
@@ -941,7 +948,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 },
                 keyParams(),
             )
-            addView(quiet(R.string.review_another) { pickBackup() }, keyParams(gap = 8f))
+            addView(quiet(S.s.review_another) { pickBackup() }, keyParams(gap = 8f))
         }
 
     /** A launcher backup from the file picker: read now, so a file that isn't one is said at once, then the review. */
@@ -1506,10 +1513,7 @@ class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private
     private val cols = settings["drawerCols"]?.toIntOrNull() ?: a.looks.int("drawerCols")
     private val groups = mergedGroups(groupsFromJson(a.store.data.getString("groups", "[]")!!), backup.drawer.groups)
     private val tabColors =
-        listOf<Int?>(null) +
-            groups
-                .filter { it.type == GroupType.TAB }
-                .map { g -> g.color?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() } }
+        listOf<Int?>(null) + groups.filter { it.type == GroupType.TAB }.map { g -> parseColorOrNull(g.color) }
     private val icons: List<android.graphics.drawable.Drawable> = run {
         val hidden = a.store.strings("hidden") + backup.drawer.hidden
         // In the drawer's own order (drawerList), with the imported names: never a second copy of the rule.

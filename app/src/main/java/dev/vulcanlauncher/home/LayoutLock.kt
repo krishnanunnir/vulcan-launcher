@@ -5,7 +5,7 @@ import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.readAsSwitch
@@ -106,15 +106,15 @@ class LayoutLock(private val a: MainActivity) {
                     },
                 )
                 addView(
-                    a.text(a.getString(R.string.lock_sheet_info), 14f, a.m3.onSurfaceVariant).apply {
+                    a.text(a.getString(S.s.lock_sheet_info), 14f, a.m3.onSurfaceVariant).apply {
                         setPadding(pad, 0, pad, pad / 3)
                     },
                 )
                 addView(
                     a.listItem(
                             null,
-                            a.getString(R.string.lock_relock),
-                            a.getString(R.string.lock_relock_info),
+                            a.getString(S.s.lock_relock),
+                            a.getString(S.s.lock_relock_info),
                             trailing = toggle,
                         ) {
                             toggle.checked = !toggle.checked
@@ -128,12 +128,12 @@ class LayoutLock(private val a: MainActivity) {
                 )
             }
         a.sheet()
-            .setTitle(R.string.layout_locked)
+            .setTitle(S.s.layout_locked)
             .setView(content)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.unlock) { _, _ ->
+            .setNegativeButton(S.s.cancel, null)
+            .setPositiveButton(S.s.unlock) { _, _ ->
                 unlock(relock)
-                a.toast(R.string.layout_unlocked)
+                a.toast(S.s.layout_unlocked)
                 then()
             }
             .show()

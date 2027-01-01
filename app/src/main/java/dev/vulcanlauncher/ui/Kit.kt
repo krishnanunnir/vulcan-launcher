@@ -19,7 +19,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.icons.Symbol
 import dev.vulcanlauncher.model.DrawerStyle
@@ -254,7 +254,7 @@ fun VulcanActivity.pickList(
                         .apply { setPadding((24 * dp).toInt(), paddingTop, (24 * dp).toInt(), paddingBottom) }
                 }
         }
-    val b = sheet().setAdapter(adapter) { _, p -> onPick(shown[p]) }.setNegativeButton(R.string.cancel, null)
+    val b = sheet().setAdapter(adapter) { _, p -> onPick(shown[p]) }.setNegativeButton(S.s.cancel, null)
     if (!search) {
         b.setTitle(title).show()
         return
@@ -297,32 +297,24 @@ fun VulcanActivity.pickList(
                     )
                     addView(
                         android.widget.EditText(context).apply {
-                            hint = getString(R.string.search_list)
+                            hint = getString(S.s.search_list)
                             setSingleLine()
                             textSize = 16f
                             setTextColor(m3.onSurface)
                             setHintTextColor(m3.onSurfaceVariant)
                             background = null
                             setPaddingRelative((12 * dp).toInt(), 0, 0, 0)
-                            addTextChangedListener(
-                                object : android.text.TextWatcher {
-                                    override fun afterTextChanged(s: android.text.Editable?) {
-                                        val q = s.toString().trim()
-                                        shown =
-                                            rows.indices.filter {
-                                                rows[it].second.contains(q, true) ||
-                                                    summaries?.get(it)?.contains(q, true) == true ||
-                                                    keys?.get(it)?.contains(q, true) == true
-                                            }
-                                        adapter.notifyDataSetChanged()
-                                        counter?.text = count?.invoke(shown.size)
+                            onTextChanged { raw ->
+                                val q = raw.trim()
+                                shown =
+                                    rows.indices.filter {
+                                        rows[it].second.contains(q, true) ||
+                                            summaries?.get(it)?.contains(q, true) == true ||
+                                            keys?.get(it)?.contains(q, true) == true
                                     }
-
-                                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-
-                                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                                },
-                            )
+                                adapter.notifyDataSetChanged()
+                                counter?.text = count?.invoke(shown.size)
+                            }
                         },
                         LinearLayout.LayoutParams(0, -1, 1f),
                     )
@@ -444,6 +436,19 @@ fun View.confirm() =
 /** A long press's buzz, for a hold that Android doesn't buzz for itself. */
 fun View.holdBuzz() = buzz(HapticFeedbackConstants.LONG_PRESS)
 
+/** Runs [after] whenever the field's text changes, avoiding repeated anonymous [android.text.TextWatcher] classes. */
+fun android.widget.EditText.onTextChanged(after: (String) -> Unit) {
+    addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, afterLen: Int) {}
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+
+            override fun afterTextChanged(s: android.text.Editable?) = after(s?.toString().orEmpty())
+        },
+    )
+}
+
 /** Runs [l] on a long press, with a buzz that follows Haptic feedback (Android's own ignores it). */
 fun View.onHold(l: (View) -> Unit) {
     isHapticFeedbackEnabled = false
@@ -552,7 +557,7 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             addView(text(message, 14f, m3.inverseOnSurface), LinearLayout.LayoutParams(0, -2, 1f))
             addView(
-                text(getString(R.string.undo), 14f, m3.inversePrimary, medium = true).apply {
+                text(getString(S.s.undo), 14f, m3.inversePrimary, medium = true).apply {
                     gravity = Gravity.CENTER
                     setPadding(p * 3 / 4, 0, p * 3 / 4, 0)
                     background = pressable(null, 24 * dp, m3.inversePrimary)

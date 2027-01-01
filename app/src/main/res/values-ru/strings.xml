@@ -14,7 +14,6 @@
     <string name="action_lock">Блокировка экрана</string>
     <string name="action_none">Ничего</string>
     <string name="action_notifications">Развернуть уведомления</string>
-    <string name="action_now">Страница «Сейчас»</string>
     <string name="action_open_app">Открыть %1$s</string>
     <string name="action_power">Меню питания</string>
     <string name="action_previews">Обзор рабочих столов</string>
@@ -115,7 +114,6 @@
     <string name="effect_cube">Куб</string>
     <string name="effect_flip">Переворот</string>
     <string name="effect_flipvertical">Вертикальный переворот</string>
-    <string name="effect_glass">Стекло</string>
     <string name="effect_inout">Вход и выход</string>
     <string name="effect_revolvingdoor">Вращающаяся дверь</string>
     <string name="effect_simple">Простой</string>
@@ -159,7 +157,6 @@
     <string name="group_gestures">Жесты и ввод</string>
     <string name="group_home">Главный экран</string>
     <string name="group_look">Внешний вид</string>
-    <string name="group_night">Ночной режим</string>
     <string name="group_now">Страница «Сейчас»</string>
     <string name="hidden_apps">Скрытые приложения</string>
     <string name="hidden_apps_info">Скрывать приложения из меню</string>
@@ -186,7 +183,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="copy_diagnostics">Скопировать диагностику</string>
     <string name="import_">Импортировать</string>
     <string name="import_failed">Не удалось импортировать: %1$s</string>
-    <string name="indicator_dots">Точки</string>
     <string name="indicator_line">Линия</string>
     <string name="set_indicatorAlign">Выравнивание</string>
     <string name="indicatorAlign_center">По центру</string>
@@ -217,7 +213,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="launchAnim_system">Системное по умолчанию</string>
     <string name="launchAnim_zoom">Увеличение</string>
     <string name="launcher_action">Действие лаунчера</string>
-    <string name="launcher_settings">Настройки лаунчера</string>
     <string name="layout_locked">Макет заблокирован</string>
     <string name="layout_unlocked">Макет разблокирован</string>
     <string name="letter_index">Буквенный указатель</string>
@@ -283,7 +278,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="permissions_info">К чему у лаунчера есть доступ</string>
     <string name="picker_restarted">Vulcan перезапустился, пока был открыт выбор. Попробуйте ещё раз</string>
     <string name="preview_fan">Веер</string>
-    <string name="preview_grid">Сетка</string>
     <string name="preview_line">Линия</string>
     <string name="preview_radial">Радиальный</string>
     <string name="preview_stack">Стопка</string>
@@ -297,11 +291,9 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_icon_apps">Приложения</string>
     <string name="tab_icon_star">Звезда</string>
     <string name="tab_icon_home">Дом</string>
-    <string name="tab_icon_briefcase">Работа</string>
     <string name="tab_icon_folder">Папка</string>
     <string name="tab_icon_globe">Глобус</string>
     <string name="tab_icon_music">Музыка</string>
-    <string name="tab_icon_camera">Камера</string>
     <string name="tab_icon_chat">Чат</string>
     <string name="tab_icon_phone">Телефон</string>
     <string name="tab_icon_mail">Почта</string>
@@ -312,7 +304,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_icon_palette">Искусство</string>
     <string name="tab_icon_book">Книги</string>
     <string name="tab_icon_tool">Инструменты</string>
-    <string name="tab_icon_settings">Настройки</string>
     <string name="tab_icon_lock">Личное</string>
     <string name="reset">Сбросить</string>
     <string name="reset_confirm">Удалить все настройки и весь макет главного экрана?</string>
@@ -344,34 +335,24 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_accent">Цвет темы</string>
     <string name="set_autoAdd">Добавлять новые приложения на главный экран</string>
     <string name="set_autogen">"Применять тему к значкам, которых нет в наборе"</string>
-    <string name="set_badgeColor">Цвет</string>
     <string name="set_badgePos">Положение</string>
-    <string name="set_badgeSize">Размер</string>
     <string name="set_badges">Стиль значков уведомлений</string>
     <string name="set_blur">Размытие главного экрана за панелями</string>
     <string name="set_blur_info">Нужен Android 12+</string>
     <string name="set_closeAfterLaunch">Закрывать после запуска приложения</string>
-    <string name="set_cols">Столбцы</string>
     <string name="set_contactSearch">Поиск контактов</string>
-    <string name="set_contactSearch_info">Запрашивает разрешение на доступ к контактам</string>
     <string name="set_darkStatusIcons">Тёмные значки строки состояния</string>
     <string name="set_defaultPage">Страница по умолчанию</string>
-    <string name="set_dock">Док</string>
-    <string name="set_dockAlpha">Непрозрачность фона</string>
     <string name="set_dockBehindNav">Отображать за панелью навигации</string>
     <string name="set_dockBg">Фон</string>
     <string name="set_dockColor">Цвет фона</string>
     <string name="set_dockCols">Значки дока</string>
-    <string name="set_dockIconSize">Размер значков</string>
-    <string name="set_dockLabels">Подписи</string>
     <string name="set_dockOverlay">Док поверх сетки</string>
     <string name="set_dockOverlay_info">Сетка главного экрана продолжается под доком</string>
     <string name="set_dockPages">Страницы дока</string>
     <string name="set_dockShadow">Тень фона</string>
     <string name="set_drawerAlpha">Непрозрачность фона</string>
     <string name="set_drawerCols">Столбцы</string>
-    <string name="set_drawerIconSize">Размер значков</string>
-    <string name="set_drawerLabels">Подписи</string>
     <string name="set_drawerRows">Строки</string>
     <string name="set_drawerSort">Сортировка приложений</string>
     <string name="set_drawerStyle">Стиль меню приложений</string>
@@ -382,8 +363,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_folderColor">Цвет фона папки</string>
     <string name="set_folderFirstBig">Приоритет первого значка</string>
     <string name="set_folderNames">Показывать имя папки</string>
-    <string name="set_folderCols">Столбцы</string>
-    <string name="set_folderRows">Строки</string>
     <string name="folderGrid_auto">Авто</string>
     <string name="set_folderPreview">Превью папки</string>
     <string name="set_folderRadius">Радиус углов окна папки</string>
@@ -430,7 +409,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_nowContacts_info">Запрашивает разрешение на доступ к контактам</string>
     <string name="set_nowMedia">Управление медиа</string>
     <string name="set_nowMedia_info">Использует доступ к уведомлениям</string>
-    <string name="set_nowPage">Страница «Сейчас»</string>
     <string name="set_nowPage_info">Выкл.: действие «Сейчас» ничего не делает</string>
     <string name="set_orientation">Ориентация экрана</string>
     <string name="set_pages">Страницы</string>
@@ -440,7 +418,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_pullToSearch_info">Вместо закрытия</string>
     <string name="set_rememberPosition">Запоминать вкладку и позицию прокрутки</string>
     <string name="set_reshape">Изменять форму старых значков</string>
-    <string name="set_rows">Строки</string>
     <string name="set_scrollEffect">Эффект перехода</string>
     <string name="set_searchBar">Панель поиска</string>
     <string name="set_searchColor">Цвет панели поиска</string>
@@ -482,13 +459,11 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="shape_teardrop">Капля</string>
     <string name="shape_vessel">Сосуд</string>
     <string name="shortcut_unavailable">"Ярлык недоступен (назначьте Vulcan лаунчером по умолчанию)"</string>
-    <string name="shortcuts">Ярлыки</string>
     <string name="skipped_settings">"Пропущены настройки со значениями, которые Vulcan не может использовать: %1$s"</string>
     <string name="sort_az">По названию (А–Я)</string>
     <string name="sort_installed">Сначала недавно установленные</string>
     <string name="sort_used">По частоте использования</string>
     <string name="sort_za">По названию (Я–А)</string>
-    <string name="statusBar_hide">Скрыть</string>
     <string name="statusBar_show">Показать</string>
     <string name="swipe_up_action">Действие свайпа вверх</string>
     <string name="tab_all">Все приложения</string>
@@ -503,7 +478,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="uninstall">Удалить</string>
     <string name="unlock">Разблокировать</string>
     <string name="version">Версия %1$s</string>
-    <string name="voice_search">Голосовой поиск</string>
     <string name="wallpaper">Обои</string>
     <string name="wallpaperScroll_off">Выкл.</string>
     <string name="wallpaperScroll_on">Вкл.</string>
@@ -523,7 +497,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="other">Создано %1$d папки</item>
     </plurals>
 
-    <string name="set_drawerSearch">Панель поиска</string>
     <string name="drawerSearch_style">Как задано стилем</string>
     <string name="labelSize_home">Как на главном экране</string>
     <string name="size_own">Свой размер</string>
@@ -565,7 +538,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     </plurals>
     <string name="custom_colors">Свои цвета</string>
     <string name="role_accent">Акцент</string>
-    <string name="role_surface">Фон</string>
     <string name="role_text">Текст</string>
     <string name="role_text2">Вторичный текст</string>
     <string name="role_raised">Карточки и меню</string>
@@ -584,7 +556,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="hsv_brightness">Яркость</string>
     <string name="step_less">Меньше %1$s</string>
     <string name="step_more">Больше %1$s</string>
-    <string name="reset_colors">Сбросить все цвета</string>
     <string name="low_contrast">Плохо читается</string>
     <string name="low_contrast_info">С этим цветом контраст текста составит %1$s:1, а для комфортного чтения нужно не меньше %2$s:1.</string>
     <string name="save_anyway">Всё равно сохранить</string>
@@ -631,7 +602,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="page_sound">Звук</string>
     <string name="page_storage">Хранилище</string>
     <string name="page_wifi">Wi-Fi</string>
-    <string name="panel_style">Стиль</string>
     <string name="persona_architect">Архитектор</string>
     <string name="persona_architect_signature">Превращает пустой экран в дом.</string>
     <string name="persona_bug_hunter">Охотник за багами</string>
@@ -648,24 +618,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_alarm">Будильник %1$s</string>
     <string name="search_timer">Таймер %1$s</string>
     <string name="sec_advanced">Дополнительно</string>
-    <string name="sec_animation">Анимация</string>
-    <string name="sec_apps">Приложения</string>
-    <string name="sec_background">Фон</string>
     <string name="sec_buttons">Действия кнопок</string>
-    <string name="sec_colors">Цвета</string>
     <string name="sec_folder_icon">Значок папки</string>
     <string name="sec_gestures">Жесты</string>
     <string name="sec_icons">Значки</string>
-    <string name="sec_labels">Подписи</string>
     <string name="sec_layout">Макет</string>
-    <string name="sec_new_apps">Новые приложения</string>
     <string name="sec_popups">Меню и всплывающие окна</string>
-    <string name="sec_results">Результаты</string>
-    <string name="sec_scroll">Прокрутка</string>
-    <string name="sec_search">Поиск</string>
-    <string name="sec_search_bar">Панель поиска</string>
     <string name="sec_status">Строка состояния</string>
-    <string name="sec_widgets">Виджеты и часы</string>
     <string name="sec_window">Окно папки</string>
     <string name="set_themedIcons">Тематические значки</string>
     <string name="set_themedIcons_info">Одноцветные значки в цветах обоев для приложений, поддерживающих эту функцию (Android 13+)</string>
@@ -712,9 +671,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="review_stays_behind">Остаётся</string>
     <string name="review_row_home">Главный экран</string>
     <string name="review_where">%1$s, на прежних местах</string>
-    <string name="review_row_dock">Док</string>
     <string name="review_widgets_later">%1$d, когда Android разрешит</string>
-    <string name="review_row_grid">Сетка</string>
     <string name="review_row_drawer">Меню приложений</string>
     <string name="review_only_in">Работает только в %1$s</string>
     <string name="review_not_installed">Нет на этом телефоне</string>
@@ -795,13 +752,11 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="other">%1$d из этих приложений уже есть в других группах.</item>
     </plurals>
     <string name="share_style_link">Поделиться ссылкой</string>
-    <string name="share_style_message">Ссылка содержит только поддерживаемые настройки, которые вы изменили по сравнению со значениями по умолчанию. Приложения, виджеты и элементы главного экрана в неё не входят.</string>
     <string name="share_style_copy">Скопировать ссылку</string>
     <string name="share_style_send">Поделиться</string>
     <string name="apply_style_link">Импорт по ссылке</string>
     <string name="apply_style_hint">Вставьте ссылку на стиль</string>
     <string name="apply_style_paste">Вставить</string>
-    <string name="apply_style_review">Проверить</string>
     <string name="apply_style_invalid">Вставьте корректную ссылку на стиль Vulcan Designer.</string>
     <string name="apply_style_empty_clipboard">В буфере обмена нет ссылки.</string>
     <string name="apply_style_no_changes">Нет изменений для применения</string>
@@ -897,13 +852,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     </plurals>
     <string name="no_voice_app">Не установлено приложение для распознавания речи. Установите его, чтобы искать голосом.</string>
     <string name="search_call">Позвонить: %1$s</string>
-    <string name="search_event">%1$s, %2$s</string>
-    <string name="search_message">Написать сообщение: %1$s</string>
-    <string name="search_open">Открыть %1$s</string>
-    <string name="search_store">Искать «%2$s» в %1$s</string>
-    <string name="search_store_any">магазине приложений</string>
     <string name="search_tab">Вкладка «%1$s»</string>
-    <string name="search_vulcan_setting">%1$s (настройка)</string>
     <string name="set_calendarSearch">Искать в календаре</string>
     <string name="set_calendarSearch_info">Предстоящие события. Запрашивает разрешение на доступ к календарю</string>
     <string name="set_hiddenSearch">Включать скрытые приложения в поиск</string>
@@ -950,7 +899,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="indicator_plain_info">Одинаковые точки; текущая страница подсвечивается</string>
     <string name="indicator_signal_info">Точка текущей страницы выделена сигнальным цветом</string>
     <string name="indicator_tap_preview">Коснитесь предпросмотра, чтобы переключать страницы · Страница %1$d из %2$d</string>
-    <string name="pages_default_summary">Страница %1$d из %2$d</string>
     <string name="sec_dock_behavior">Поведение</string>
     <string name="sec_pages_scrolling">Страницы и прокрутка</string>
     <string name="sec_widgets_status">Виджеты и строка состояния</string>
@@ -973,7 +921,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="drawer_fast_scroll_pages">Не используется в режиме горизонтальных страниц</string>
     <string name="drawer_label_same_as_home">Как на главном экране</string>
     <string name="drawer_opacity_fixed">Задаётся стилем</string>
-    <string name="drawer_search_off_unused">Не используется, когда строка поиска отключена</string>
     <string name="sec_drawer_appearance">Внешний вид и расположение</string>
     <string name="sec_drawer_browsing">Просмотр и сортировка</string>
     <string name="sec_drawer_groups">Группы и приложения</string>
@@ -1022,7 +969,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_folder_appearance">Внешний вид</string>
     <string name="sec_folder_interaction">Взаимодействие</string>
     <string name="sheet_folder_grid">Столбцы и строки</string>
-    <string name="sheet_folder_labels">Подписи</string>
     <string name="search_bar_off_unused">Не используется, когда строка поиска отключена</string>
     <string name="search_engine_unused">Включите веб-поиск, чтобы выбрать поисковую систему</string>
     <string name="search_widgets">Поиск виджетов</string>
@@ -1033,8 +979,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="action_picker_clear">Сбросить</string>
     <string name="action_picker_none_assigned">Действие не назначено</string>
     <string name="action_shortcut_info">Прямой вызов, новая вкладка, создание сообщения и т. п.</string>
-    <string name="action_tab_apps">Приложения</string>
-    <string name="action_tab_launcher">Лаунчер</string>
     <string name="action_tab_system">Система</string>
     <string name="gesture_rotateccw_short">Поворот против часовой стрелки</string>
     <string name="gesture_rotatecw_short">Поворот по часовой стрелке</string>
@@ -1093,13 +1037,11 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="reshape_unthemed_short">Без темы</string>
     <string name="shape_summary_reshape">Изменение формы: %1$s</string>
     <string name="shape_summary_normalized">Нормализованы</string>
-    <string name="shape_summary_shadow">Тень</string>
     <string name="sec_layout_appearance">Макет и внешний вид</string>
     <string name="sec_behavior_orientation">Поведение и ориентация</string>
     <string name="sec_on_device">На устройстве</string>
     <string name="sheet_home_search_bar">Строка поиска на главном экране</string>
     <string name="sheet_icons_labels">Значки и подписи</string>
-    <string name="sheet_tab_background">Фон</string>
     <string name="sheet_tab_font_color">Шрифт и цвет</string>
     <string name="sheet_tab_grid">Сетка</string>
     <string name="sheet_tab_padding">Отступы</string>
@@ -1108,10 +1050,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_icon_shape">Форма</string>
     <string name="sample_app_camera">Камера</string>
     <string name="sample_app_chat">Чат</string>
-    <string name="sample_app_clock">Часы</string>
     <string name="sample_app_maps">Карты</string>
     <string name="sample_app_music">Музыка</string>
-    <string name="sample_app_phone">Телефон</string>
     <string name="sample_app_recorder">Диктофон</string>
     <string name="sample_app_web">Браузер</string>
     <string name="sample_clock_date">Пн, 7 дек.</string>
@@ -1192,18 +1132,15 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="color_on_dark">%1$s · для тёмного фона</string>
     <string name="color_on_light">%1$s · для светлого фона</string>
     <string name="quick_start">Быстрая настройка</string>
-    <string name="quick_start_info">Выбери цвета, светлый или тёмный режим и способ отображения приложений</string>
     <string name="quick_start_title">Настрой под себя</string>
     <string name="quick_start_body">Всё это можно изменить позже в настройках.</string>
     <string name="quick_colors">Цвета</string>
-    <string name="quick_vulcan">Vulcan</string>
     <string name="quick_wallpaper">Обои</string>
     <string name="quick_black">Чёрный</string>
     <string name="quick_mode">Светлый или тёмный режим</string>
     <string name="quick_light">Светлый</string>
     <string name="quick_dark">Тёмный</string>
     <string name="quick_system">Системный</string>
-    <string name="quick_grid">Сетка</string>
     <string name="quick_pages">Страницы</string>
     <string name="drawerStyle_pages_info">Страницы перелистываются по горизонтали, как на главном экране</string>
     <string name="drawer_grid_portrait">Портретная ориентация</string>
@@ -1287,7 +1224,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="night_surface_hint">Чтобы меню приложений или страница «Сейчас» оставались светлыми в ночном режиме, назначь им ночной цвет в настройках цветов.</string>
     <string name="widget_padding">Внутренние отступы</string>
     <string name="widget_pad_same">Как у других виджетов (%1$s)</string>
-    <string name="menu_color">Цвет</string>
     <string name="widget_color">Цвет виджета</string>
     <string name="widget_color_phone">Цвета телефона</string>
     <string name="widget_color_sample">Эту палитру используют виджеты с системной цветовой схемой Android.</string>
@@ -1311,13 +1247,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_isolateTabs_info">Переключение вкладок только нажатием на панель, без горизонтального свайпа</string>
     <string name="search_logo">Логотип</string>
     <string name="search_logo_search">Лупа</string>
-    <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Кнопки</string>
     <string name="search_buttons_info">Можно добавить до двух кнопок в конец поисковой панели; их порядок соответствует последовательности выбора</string>
     <string name="search_tab_place">Положение и форма</string>
     <string name="search_tab_inside">Логотип и кнопки</string>
-    <string name="search_maps_any">Приложение для карт</string>
-    <string name="search_video_any">Приложение для видео</string>
     <string name="set_searchIcons">Значки поисковой панели</string>
     <string name="set_legacyIcons">Значки Android 7.1</string>
     <string name="set_legacyIcons_info">Использовать старый квадратный или круглый значок приложения, если он имеется</string>
@@ -1375,7 +1308,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_popupItems">Действия всплывающего меню</string>
     <string name="set_longMenu">Удержание клавиши Menu</string>
     <string name="app_notification_settings">Настройки уведомлений приложения</string>
-    <string name="add_apps">Приложения</string>
     <string name="more_apps">Другие приложения</string>
     <string name="action_first_in_folder">Первый элемент в папке</string>
     <string name="set_folderIconSize">Размер значков папок</string>
@@ -1446,7 +1378,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="backup_folder_node_phone">Этот телефон</string>
     <string name="backup_folder_none">Папка не выбрана</string>
     <string name="backup_folder_stage_tap">Нажмите для выбора</string>
-    <string name="backup_folder_stage_pending">Готово</string>
     <string name="backup_folder_stage_err">Ошибка записи</string>
     <string name="backup_folder_stage_note">Незашифрованный JSON · Для приложений синхронизации</string>
     <string name="backup_status_synced">Синхронизировано</string>
@@ -1543,19 +1474,14 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_clear">Очистить поиск</string>
     <string name="search_filter">Фильтровать результаты</string>
     <string name="search_scope_all">Все результаты</string>
-    <string name="search_scope_apps">Приложения</string>
     <string name="search_scope_contacts">Контакты</string>
-    <string name="search_scope_settings">Настройки</string>
     <string name="search_scope_calendar">Календарь</string>
     <string name="search_scope_bookmarks">Закладки</string>
     <string name="search_scope_notes">Заметки</string>
     <string name="search_scope_shortcuts">Ярлыки</string>
     <string name="search_scope_clock">Мировое время</string>
     <string name="search_cat_engine">Искать в</string>
-    <string name="search_cat_shortcuts">Ярлыки</string>
-    <string name="search_cat_contacts">Контакты</string>
     <string name="search_cat_calendar">Календарь</string>
-    <string name="search_cat_bookmarks">Закладки</string>
     <string name="search_cat_notes">Заметки</string>
     <string name="search_cat_folders">Папки и вкладки</string>
     <string name="search_cat_settings">Настройки устройства</string>
@@ -1563,8 +1489,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_badge_calc">Калькулятор</string>
     <string name="search_badge_convert">Конвертер единиц</string>
     <string name="search_badge_date">Дата и время</string>
-    <string name="search_badge_clock">Мировое время</string>
-    <string name="search_badge_color">Цвет</string>
     <string name="search_badge_phone">Номер телефона</string>
     <string name="search_badge_link">Веб-ссылка</string>
     <string name="search_badge_timer">Таймер</string>
@@ -1583,7 +1507,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_action_meet">Meet</string>
     <string name="search_action_open">Открыть</string>
     <string name="search_action_save_bookmark">Сохранить закладку</string>
-    <string name="search_action_save_note">Сохранить заметку</string>
     <string name="search_action_start_timer">Запустить таймер</string>
     <string name="search_action_set_alarm">Поставить будильник</string>
     <string name="search_open_browser">Открыть в браузере</string>
@@ -1626,12 +1549,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_search_section_aliases">Алиасы разделов и инструментов</string>
     <string name="sec_search_behavior">Рейтинг и история</string>
     <string name="sec_search_nicknames">Псевдонимы и мгновенные триггеры</string>
-    <string name="sec_search_bookmarks">Закладки</string>
     <string name="sec_search_notes">Быстрые заметки</string>
     <string name="search_add_engine">Добавить свою поисковую систему</string>
     <string name="search_edit_engine">Изменить свою поисковую систему</string>
     <string name="search_engine_name_hint">Название поисковика (например, MDN, GitHub)</string>
-    <string name="search_engine_url_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="search_engine_aliases_hint">Алиасы (через запятую, например, gh, code)</string>
     <string name="search_engine_browser">Открывать в браузере</string>
     <string name="search_engine_browser_default">По умолчанию в системе</string>
@@ -1693,19 +1614,15 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="page_usage_access">Доступ к данным об использовании</string>
     <string name="page_overlay">Поверх других приложений</string>
     <string name="page_unknown_apps">Установка неизвестных приложений</string>
-    <string name="page_android_settings">Настройки Android</string>
     <string name="clipboard_label">Буфер обмена</string>
     <string name="clipboard_open_url">Открыть %1$s</string>
     <string name="clipboard_call_number">Позвонить: %1$s</string>
-    <string name="clipboard_action_save">Сохранить</string>
-    <string name="clipboard_action_sms">SMS</string>
     <string name="clipboard_action_inspect">Просмотреть</string>
     <string name="clipboard_dismiss">Скрыть подсказку из буфера обмена</string>
     <string name="clipboard_copied">Скопировано: %1$s</string>
     <string name="now_notes_bookmarks">Заметки и закладки</string>
     <string name="now_notes_hide">Скрыть «Заметки и закладки»</string>
     <string name="now_add_note">Добавить заметку</string>
-    <string name="search_cat_commands">Команды</string>
     <string name="search_commands_page">Команды</string>
     <string name="search_commands_page_info">Открывайте ссылки и экраны приложений из поиска</string>
     <string name="search_commands_info" formatted="false">Команда открывает ссылку или экран приложения. Введите её слово в поиске, а затем то, что ищете: «mail anna@example.com». В ссылке %s заменяется введённым текстом.</string>
@@ -1749,7 +1666,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="nightIconPack_same">Как днём</string>
     <string name="nightIconPack_short">Ночь: %1$s</string>
     <string name="tab_icon_calendar">Календарь</string>
-    <string name="tab_icon_clock">Часы</string>
     <string name="tab_icon_search">Поиск</string>
     <string name="tab_icon_mic">Голос</string>
     <string name="tab_icon_person">Люди</string>
@@ -1766,7 +1682,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_icon_note">Заметки</string>
     <string name="tab_icon_image">Фото</string>
     <string name="tab_icon_sun">День</string>
-    <string name="tab_icon_moon">Ночь</string>
     <string name="tab_icon_sparkle">ИИ</string>
     <string name="tab_icon_widgets">Виджеты</string>
     <string name="tab_icon_layers">Слои</string>

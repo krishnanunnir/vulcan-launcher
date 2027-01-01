@@ -23,7 +23,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.home.SEARCH_WIDGET_ID
@@ -56,6 +56,7 @@ import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
@@ -85,9 +86,6 @@ internal val SAMPLE_ICON_COLORS =
         0xFFD99B38.toInt(),
         0xFF8C63A8.toInt(),
     )
-
-private fun parseColorOr(value: String, fallback: Int): Int =
-    if (value == "system") fallback else runCatching { Color.parseColor(value) }.getOrDefault(fallback)
 
 private fun drawDuskBg(canvas: Canvas, w: Float, h: Float, radius: Float, paint: Paint) {
     paint.style = Paint.Style.FILL
@@ -139,18 +137,18 @@ fun SettingsActivity.homeGridPaddingRow(): View {
     val summary = buildString {
         // LTR isolate prevents BiDi reversal ("5 × 6" -> "6 × 5") in Arabic/Hebrew locales.
         append("\u2066")
-        append(getString(R.string.review_grid, curCols, curRows))
+        append(getString(S.s.review_grid, curCols, curRows))
         append("\u2069")
         if (curPx != 0 || curPt != 0 || curPb != 0) {
             val padText =
-                if (curPt == curPb) getString(R.string.padding_value, curPx, curPt)
-                else getString(R.string.padding_value_ends, curPx, curPt, curPb)
+                if (curPt == curPb) getString(S.s.padding_value, curPx, curPt)
+                else getString(S.s.padding_value_ends, curPx, curPt, curPb)
             append(" · ")
-            append(getString(R.string.grid_padding_suffix, padText))
+            append(getString(S.s.grid_padding_suffix, padText))
         }
         if (curSub) {
             append(" · ")
-            append(getString(R.string.set_subgrid_info))
+            append(getString(S.s.set_subgrid_info))
         }
     }
 
@@ -210,7 +208,7 @@ fun SettingsActivity.homeGridPaddingRow(): View {
             c.drawRoundRect(r, 5 * dp, 5 * dp, p)
         }
 
-    return thumbRow(getString(R.string.sheet_grid_padding), summary, thumb) {
+    return thumbRow(getString(S.s.sheet_grid_padding), summary, thumb) {
         var cols = curCols
         var rows = curRows
         var subgrid = curSub
@@ -249,7 +247,7 @@ fun SettingsActivity.homeGridPaddingRow(): View {
             tabsHolder.removeAllViews()
             tabsHolder.addView(
                 sheetTabs(
-                    listOf(getString(R.string.sheet_tab_grid), getString(R.string.sheet_tab_padding)),
+                    listOf(getString(S.s.sheet_tab_grid), getString(S.s.sheet_tab_padding)),
                     tab,
                 ) { next ->
                     tab = next
@@ -296,7 +294,7 @@ fun SettingsActivity.homeGridPaddingRow(): View {
                 sheetPanel(
                     listOf(
                         sheetSlider(
-                            getString(R.string.padding_sides),
+                            getString(S.s.padding_sides),
                             "$px dp",
                             steps.size - 1,
                             steps.indexOf(px).coerceAtLeast(0),
@@ -306,7 +304,7 @@ fun SettingsActivity.homeGridPaddingRow(): View {
                             preview.setPadding(px, pt, pb)
                         },
                         sheetSlider(
-                            getString(R.string.padding_top),
+                            getString(S.s.padding_top),
                             "$pt dp",
                             steps.size - 1,
                             steps.indexOf(pt).coerceAtLeast(0),
@@ -316,7 +314,7 @@ fun SettingsActivity.homeGridPaddingRow(): View {
                             preview.setPadding(px, pt, pb)
                         },
                         sheetSlider(
-                            getString(R.string.padding_bottom),
+                            getString(S.s.padding_bottom),
                             "$pb dp",
                             steps.size - 1,
                             steps.indexOf(pb).coerceAtLeast(0),
@@ -332,7 +330,7 @@ fun SettingsActivity.homeGridPaddingRow(): View {
         rebuildTabs()
 
         compositeSheet(
-            R.string.sheet_grid_padding,
+            S.s.sheet_grid_padding,
             sheetBody(sheetPreviewStage(previewHolder, wallpaper = false), tabsHolder, bodyHolder),
             staged = true,
         ) {
@@ -651,13 +649,13 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 
     val summary =
         if (!curLabels) {
-            "\u2066$curIconSize dp\u2069 · ${getString(R.string.set_labels)} ${getString(R.string.off).lowercase(Locale.getDefault())}"
+            "\u2066$curIconSize dp\u2069 · ${getString(S.s.set_labels)} ${getString(S.s.off).lowercase(Locale.getDefault())}"
         } else {
             buildString {
                 append("\u2066$curIconSize dp\u2069 · \u2066$curLabelSize sp\u2069")
                 if (curLabelLines == 2) {
                     append(" · ")
-                    append(getString(R.string.labelLines_2))
+                    append(getString(S.s.labelLines_2))
                 }
             }
         }
@@ -684,7 +682,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
             }
         }
 
-    return thumbRow(getString(R.string.sheet_icons_labels), summary, thumb) {
+    return thumbRow(getString(S.s.sheet_icons_labels), summary, thumb) {
         var iconSize = curIconSize
         var exactIconSize = curExactIconSize
         var labelsOn = curLabels
@@ -698,9 +696,9 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 
         val sampleNames =
             listOf(
-                getString(R.string.sample_app_camera),
-                getString(R.string.badge_sample_calendar),
-                getString(R.string.sample_app_recorder),
+                getString(S.s.sample_app_camera),
+                getString(S.s.badge_sample_calendar),
+                getString(S.s.sample_app_recorder),
             )
         // Home's cells as they'll be: the page's size now, split by the grid set (home rebuilds when settings closes).
         val page = home.pages.firstOrNull()
@@ -728,7 +726,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                 )
             val shown = page?.let { shownIconDp(style, it.width / looks.cols, it.height / looks.rows) } ?: 0
             // Exact size still clamps to the cell width, so show the hint when the chosen size gets capped.
-            sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
+            sizeHint.showFit(shown, iconSize) { getString(S.s.icon_size_fits, shown, looks.cols, looks.rows) }
             // The icons as large as home shows them.
             val previewDp = if (shown > 0) minOf(shown, iconSize) else iconSize
             val iconPx = (previewDp * 0.85f * dp).roundToInt()
@@ -789,7 +787,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
             tabsHolder.removeAllViews()
             tabsHolder.addView(
                 sheetTabs(
-                    listOf(getString(R.string.sheet_tab_size), getString(R.string.sheet_tab_font_color)),
+                    listOf(getString(S.s.sheet_tab_size), getString(S.s.sheet_tab_font_color)),
                     tab,
                 ) { next ->
                     tab = next
@@ -830,7 +828,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                         },
                         sheetSlider(
                             getString(labelSizeChoice.title),
-                            if (labelsOn) "\u2066$labelSize sp\u2069" else getString(R.string.off),
+                            if (labelsOn) "\u2066$labelSize sp\u2069" else getString(S.s.off),
                             labelSizeChoice.values.size - 1,
                             labelSizeChoice.values.indexOf(labelSize.toString()).coerceAtLeast(0),
                             enabled = labelsOn,
@@ -840,9 +838,8 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             renderPreview()
                         },
                         sheetToggle(
-                            getString(R.string.set_two_line_labels),
-                            if (labelsOn) getString(R.string.set_two_line_labels_info)
-                            else getString(R.string.labels_off_unused),
+                            getString(S.s.set_two_line_labels),
+                            if (labelsOn) getString(S.s.set_two_line_labels_info) else getString(S.s.labels_off_unused),
                             checked = labelLines == 2,
                             enabled = labelsOn,
                         ) { twoLines ->
@@ -872,7 +869,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             labelColorChoice,
                             labelColor,
                             enabled = labelsOn,
-                            disabledSummary = getString(R.string.labels_off_unused),
+                            disabledSummary = getString(S.s.labels_off_unused),
                         ) { picked ->
                             labelColor = picked
                             renderPreview()
@@ -880,7 +877,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                         },
                         sheetToggle(
                             getString(labelShadowChoice.title),
-                            if (!labelsOn) getString(R.string.labels_off_unused) else null,
+                            if (!labelsOn) getString(S.s.labels_off_unused) else null,
                             checked = labelShadow,
                             enabled = labelsOn,
                         ) { checked ->
@@ -894,7 +891,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
         rebuildTabs()
 
         compositeSheet(
-            R.string.sheet_icons_labels,
+            S.s.sheet_icons_labels,
             sheetBody(sheetPreviewStage(previewRow, wallpaper = true), tabsHolder, bodyHolder),
             staged = true,
         ) {
@@ -929,11 +926,11 @@ fun SettingsActivity.homeSearchBarRow(): View {
             home.awm
                 .getAppWidgetInfo(searchWidgetId)
                 ?.let { runCatching { it.loadLabel(packageManager) }.getOrNull() }
-                ?.takeIf { it.isNotBlank() } ?: getString(R.string.now_card_widget)
+                ?.takeIf { it.isNotBlank() } ?: getString(S.s.now_card_widget)
         } else ""
 
     val summary =
-        if (curBar == "off") getString(R.string.searchBar_off)
+        if (curBar == "off") getString(S.s.searchBar_off)
         else if (hasWidget) "${valueName(barChoice)} · $widgetLabel"
         else "${valueName(barChoice)} · ${valueName(styleChoice)}"
 
@@ -981,7 +978,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
             }
         }
 
-    return thumbRow(getString(R.string.sheet_home_search_bar), summary, thumb) {
+    return thumbRow(getString(S.s.sheet_home_search_bar), summary, thumb) {
         var placement = curBar
         var style = curStyle
         var colorVal = curColor
@@ -1140,7 +1137,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
 
                             // Search hint text
                             txt.color = ink2
-                            val searchLabel = getString(R.string.search)
+                            val searchLabel = getString(S.s.search)
                             val textX =
                                 if (rtlPreview)
                                     w - padX - (if (logo == "none") 12 else 28) * dp - txt.measureText(searchLabel)
@@ -1178,7 +1175,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
             val active = placement != "off"
             val widgetActive = customWidget()
             val pillActive = active && !widgetActive
-            val disabledReason = if (!active) getString(R.string.search_bar_off_unused) else widgetLabel
+            val disabledReason = if (!active) getString(S.s.search_bar_off_unused) else widgetLabel
             val styleRow =
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -1214,13 +1211,13 @@ fun SettingsActivity.homeSearchBarRow(): View {
             val insideRows = {
                 listOf(
                     wrappingChipsRow(
-                        getString(R.string.search_logo),
+                        getString(S.s.search_logo),
                         SEARCH_LOGOS.map {
                             getString(
                                 when (it) {
-                                    "search" -> R.string.search_logo_search
-                                    "vulcan" -> R.string.search_logo_vulcan
-                                    else -> R.string.none
+                                    "search" -> S.s.search_logo_search
+                                    "vulcan" -> S.s.app_name
+                                    else -> S.s.none
                                 },
                             )
                         },
@@ -1233,11 +1230,11 @@ fun SettingsActivity.homeSearchBarRow(): View {
                     },
                     // Up to two, in the order tapped: a third tap lets go of the first.
                     wrappingChipsRow(
-                        getString(R.string.search_buttons),
+                        getString(S.s.search_buttons),
                         SEARCH_BUTTONS.map { actionName(it) },
                         -1,
                         enabled = pillActive,
-                        footer = text(getString(R.string.search_buttons_info), 13f, m3.onSurfaceVariant),
+                        footer = text(getString(S.s.search_buttons_info), 13f, m3.onSurfaceVariant),
                         picked = buttons.map(SEARCH_BUTTONS::indexOf).toSet(),
                     ) { i ->
                         val b = SEARCH_BUTTONS[i]
@@ -1278,7 +1275,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
                 tabsHolder.removeAllViews()
                 tabsHolder.addView(
                     sheetTabs(
-                        listOf(getString(R.string.search_tab_place), getString(R.string.search_tab_inside)),
+                        listOf(getString(S.s.search_tab_place), getString(S.s.search_tab_inside)),
                         tab,
                     ) { next ->
                         tab = next
@@ -1297,7 +1294,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         val restoreRow =
                             listItem(
                                 symbol("refresh", m3.onSurface),
-                                getString(R.string.search_bar_restore),
+                                getString(S.s.search_bar_restore),
                                 widgetLabel,
                             ) {
                                 restoredWidget = true
@@ -1324,7 +1321,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
         rebuildControls()
 
         compositeSheet(
-            R.string.sheet_home_search_bar,
+            S.s.sheet_home_search_bar,
             sheetBody(sheetPreviewStage(preview, wallpaper = true), controlsHolder),
             staged = true,
         ) {
@@ -1365,9 +1362,7 @@ fun SettingsActivity.homeDefaultPageRow(): View {
     val pages = home.pageLayout.pages
     val enabled = pages > 1
     val current1Based = (home.pageLayout.defaultPage + 1).coerceIn(1, pages.coerceAtLeast(1))
-    val summary =
-        if (enabled) getString(R.string.pages_default_summary, current1Based, pages)
-        else getString(R.string.default_page_one)
+    val summary = if (enabled) getString(S.s.page_of, current1Based, pages) else getString(S.s.default_page_one)
     return stepperRow(
         getString(DEFAULT_PAGE_CHOICE.title),
         summary,
@@ -1483,11 +1478,11 @@ fun SettingsActivity.homeIndicatorRow(): View {
     fun indicatorInfo(key: String): String =
         getString(
             when (key) {
-                "plain" -> R.string.indicator_plain_info
-                "signal" -> R.string.indicator_signal_info
-                "dots" -> R.string.indicator_dots_info
-                "line" -> R.string.indicator_line_info
-                else -> R.string.indicator_none_info
+                "plain" -> S.s.indicator_plain_info
+                "signal" -> S.s.indicator_signal_info
+                "dots" -> S.s.indicator_dots_info
+                "line" -> S.s.indicator_line_info
+                else -> S.s.indicator_none_info
             },
         )
 
@@ -1501,7 +1496,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
 
         val caption =
             text(
-                    "\u2068${getString(R.string.indicator_tap_preview, activePage + 1, pageCount)}\u2069",
+                    "\u2068${getString(S.s.indicator_tap_preview, activePage + 1, pageCount)}\u2069",
                     12.5f,
                     withAlpha(Color.WHITE, 0xCC),
                 )
@@ -1618,8 +1613,8 @@ fun SettingsActivity.homeIndicatorRow(): View {
 
         fun updateIndicatorCaption() {
             caption.text =
-                if (selectedStyle == "none") getString(R.string.indicator_hidden_preview)
-                else "\u2068${getString(R.string.indicator_tap_preview, activePage + 1, pageCount)}\u2069"
+                if (selectedStyle == "none") getString(S.s.indicator_hidden_preview)
+                else "\u2068${getString(S.s.indicator_tap_preview, activePage + 1, pageCount)}\u2069"
         }
         updateIndicatorCaption()
 
@@ -1660,11 +1655,11 @@ fun SettingsActivity.homeIndicatorRow(): View {
             alignHolder.removeAllViews()
             alignHolder.addView(
                 segmentedRow(
-                    getString(R.string.set_indicatorAlign),
+                    getString(S.s.set_indicatorAlign),
                     alignChoice.values.indices.map { choiceName(alignChoice, it) },
                     alignChoice.values.indexOf(align).coerceAtLeast(0),
                     enabled = selectedStyle != "none",
-                    summary = if (selectedStyle == "none") getString(R.string.indicator_hidden_preview) else null,
+                    summary = if (selectedStyle == "none") getString(S.s.indicator_hidden_preview) else null,
                 ) { i ->
                     align = alignChoice.values[i]
                     applyChoice(alignChoice, align)
@@ -1679,10 +1674,9 @@ fun SettingsActivity.homeIndicatorRow(): View {
             autoHideHolder.removeAllViews()
             autoHideHolder.addView(
                 sheetToggle(
-                    getString(R.string.set_indicatorAutoHide),
+                    getString(S.s.set_indicatorAutoHide),
                     getString(
-                        if (selectedStyle == "none") R.string.indicator_hidden_preview
-                        else R.string.set_indicatorAutoHide_info,
+                        if (selectedStyle == "none") S.s.indicator_hidden_preview else S.s.set_indicatorAutoHide_info,
                     ),
                     checked = looks.on("indicatorAutoHide"),
                     enabled = selectedStyle != "none",
@@ -1714,7 +1708,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                     colorChoice,
                     looks[colorChoice],
                     enabled = selectedStyle != "none",
-                    disabledSummary = getString(R.string.indicator_hidden_preview),
+                    disabledSummary = getString(S.s.indicator_hidden_preview),
                 ) { picked ->
                     applyChoice(colorChoice, picked)
                     stageCanvas.invalidate()
@@ -1729,7 +1723,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
         val placement = sheetPanel(listOf(alignHolder, autoHideHolder))
 
         compositeSheet(
-            R.string.set_indicator,
+            S.s.set_indicator,
             sheetBody(stage, placement, radioHolder, sheetPanel(listOf(colorHolder))),
             staged = false,
         )
@@ -1952,7 +1946,7 @@ fun SettingsActivity.homeTransitionRow(): View {
                 dlg?.dismiss()
                 changed()
             }
-        dlg = compositeSheet(R.string.set_scrollEffect, list, staged = false)
+        dlg = compositeSheet(S.s.set_scrollEffect, list, staged = false)
     }
 }
 
@@ -1965,7 +1959,7 @@ private fun SettingsActivity.clockGraphic(big: Boolean, wDp: Float, hDp: Float):
         drawDuskBg(c, w, h, 7 * dp, p)
         p.textAlign = Paint.Align.CENTER
         val s = w / (72 * dp)
-        val date = getString(R.string.sample_clock_date)
+        val date = getString(S.s.sample_clock_date)
         if (big) {
             p.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             p.textSize = 22 * dp * s
@@ -2002,7 +1996,7 @@ fun SettingsActivity.homeClockStyleRow(): View {
             "date" -> false
             else -> m3.housing
         }
-    val themeNow = getString(if (m3.housing) R.string.glanceStyle_now_clock else R.string.glanceStyle_now_date)
+    val themeNow = getString(if (m3.housing) S.s.glanceStyle_now_clock else S.s.glanceStyle_now_date)
     return thumbRow(getString(c.title), valueName(c), clockGraphic(big(cur), 44f, 34f)) {
         var dlg: AlertDialog? = null
         val items =
@@ -2030,7 +2024,7 @@ fun SettingsActivity.homeWallpaperScrollRow(): View {
         getString(c.title),
         options,
         chosen,
-        summary = getString(R.string.set_wallpaperScroll_info),
+        summary = getString(S.s.set_wallpaperScroll_info),
     ) { i ->
         applyChoice(c, c.values[i])
         changed()
@@ -2051,9 +2045,8 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
     val summary = buildString {
         append("\u2068")
         append(
-            if (curRadius == 0)
-                "${getString(R.string.color_default)} · ${getString(R.string.widget_padding)} $curPadding%"
-            else getString(R.string.widget_frame_summary, curRadius, curPadding),
+            if (curRadius == 0) "${getString(S.s.color_default)} · ${getString(S.s.widget_padding)} $curPadding%"
+            else getString(S.s.widget_frame_summary, curRadius, curPadding),
         )
         append("\u2069")
         if (curOverlap) {
@@ -2101,7 +2094,7 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
             }
         }
 
-    return thumbRow(getString(R.string.sheet_widget_frame), summary, thumb) {
+    return thumbRow(getString(S.s.sheet_widget_frame), summary, thumb) {
         var radius = curRadius
         var padding = curPadding
         var overlap = curOverlap
@@ -2174,7 +2167,7 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
                     val cy = rect.centerY() - 2 * dp
                     canvas.drawText("11:08", cx, cy, clockPaint)
                     subPaint.color = m3.onSurfaceVariant
-                    canvas.drawText(getString(R.string.sample_clock_date), cx, cy + 16 * dp, subPaint)
+                    canvas.drawText(getString(S.s.sample_clock_date), cx, cy + 16 * dp, subPaint)
                     canvas.restore()
 
                     if (overlap) {
@@ -2194,8 +2187,7 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
 
         val radiusIdx = radiusChoice.values.indexOf(radius.toString()).coerceAtLeast(0)
         val paddingIdx = paddingChoice.values.indexOf(padding.toString()).coerceAtLeast(0)
-        fun radiusLabel(r: Int, idx: Int) =
-            if (r == 0) getString(R.string.color_default) else choiceName(radiusChoice, idx)
+        fun radiusLabel(r: Int, idx: Int) = if (r == 0) getString(S.s.color_default) else choiceName(radiusChoice, idx)
         val controls =
             sheetPanel(
                 listOf(
@@ -2230,7 +2222,7 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
             )
 
         compositeSheet(
-            R.string.sheet_widget_frame,
+            S.s.sheet_widget_frame,
             sheetBody(sheetPreviewStage(preview, wallpaper = false), controls),
             staged = true,
         ) {
@@ -2264,22 +2256,21 @@ fun SettingsActivity.homeStatusBarRow(): View {
 
     val summary =
         if (!curShown) {
-            getString(R.string.statusBar_hide)
+            getString(S.s.hide)
         } else {
             buildString {
                 append(
                     getString(
                         when (curIcons) {
                             "on" ->
-                                if (curSolid) R.string.status_bar_solid_dark
-                                else if (curShadow) R.string.status_bar_shadow_dark else R.string.status_bar_shown_dark
+                                if (curSolid) S.s.status_bar_solid_dark
+                                else if (curShadow) S.s.status_bar_shadow_dark else S.s.status_bar_shown_dark
                             "off" ->
-                                if (curSolid) R.string.status_bar_solid_light
-                                else if (curShadow) R.string.status_bar_shadow_light
-                                else R.string.status_bar_shown_light
+                                if (curSolid) S.s.status_bar_solid_light
+                                else if (curShadow) S.s.status_bar_shadow_light else S.s.status_bar_shown_light
                             else ->
-                                if (curSolid) R.string.status_bar_solid_auto
-                                else if (curShadow) R.string.status_bar_shadow_auto else R.string.status_bar_shown_auto
+                                if (curSolid) S.s.status_bar_solid_auto
+                                else if (curShadow) S.s.status_bar_shadow_auto else S.s.status_bar_shown_auto
                         },
                     ),
                 )
@@ -2287,7 +2278,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
                     append(" · ")
                     append(
                         getString(
-                            if (curClock == "page") R.string.status_bar_no_clock_page else R.string.status_bar_no_clock,
+                            if (curClock == "page") S.s.status_bar_no_clock_page else S.s.status_bar_no_clock,
                         ),
                     )
                 }
@@ -2332,7 +2323,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
             c.drawRoundRect(12 * dp, 18 * dp, w - 12 * dp, 24 * dp, 2 * dp, 2 * dp, p)
         }
 
-    return thumbRow(getString(R.string.sec_status), summary, thumb) {
+    return thumbRow(getString(S.s.sec_status), summary, thumb) {
         var shown = curShown
         var solid = curSolid
         var shadow = curShadow
@@ -2355,8 +2346,8 @@ fun SettingsActivity.homeStatusBarRow(): View {
             }
 
         fun updateCaption() {
-            val wallLabel = getString(if (lightWall) R.string.status_bar_wall_light else R.string.status_bar_wall_dark)
-            caption.text = getString(R.string.status_bar_tap_preview, wallLabel)
+            val wallLabel = getString(if (lightWall) S.s.status_bar_wall_light else S.s.status_bar_wall_dark)
+            caption.text = getString(S.s.status_bar_tap_preview, wallLabel)
             caption.setTextColor(if (lightWall) 0xFF2B313B.toInt() else withAlpha(Color.WHITE, 0xCC))
         }
         updateCaption()
@@ -2532,7 +2523,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
                 sheetPanel(
                     listOfNotNull(
                         sheetToggle(
-                            getString(R.string.status_bar_show_toggle),
+                            getString(S.s.status_bar_show_toggle),
                             checked = shown,
                         ) { checked ->
                             shown = checked
@@ -2540,10 +2531,10 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             rebuildControls()
                         },
                         sheetToggle(
-                            getString(R.string.status_bar_shadow_toggle),
+                            getString(S.s.status_bar_shadow_toggle),
                             summary =
                                 getString(
-                                    if (!shown) R.string.status_bar_hidden_unused else R.string.status_bar_shadow_info,
+                                    if (!shown) S.s.status_bar_hidden_unused else S.s.status_bar_shadow_info,
                                 ),
                             checked = shadow,
                             enabled = shown,
@@ -2555,10 +2546,10 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             rebuildControls()
                         },
                         sheetToggle(
-                            getString(R.string.status_bar_solid_toggle),
+                            getString(S.s.status_bar_solid_toggle),
                             summary =
                                 getString(
-                                    if (!shown) R.string.status_bar_hidden_unused else R.string.status_bar_solid_info,
+                                    if (!shown) S.s.status_bar_hidden_unused else S.s.status_bar_solid_info,
                                 ),
                             checked = solid,
                             enabled = shown,
@@ -2575,8 +2566,8 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             enabled = shown,
                             summary =
                                 when {
-                                    !shown -> getString(R.string.status_bar_hidden_unused)
-                                    icons == "auto" -> getString(R.string.status_bar_icons_auto_info)
+                                    !shown -> getString(S.s.status_bar_hidden_unused)
+                                    icons == "auto" -> getString(S.s.status_bar_icons_auto_info)
                                     else -> null
                                 },
                         ) { i ->
@@ -2593,8 +2584,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
                                 footer =
                                     text(
                                         getString(
-                                            if (!shown) R.string.status_bar_hidden_unused
-                                            else R.string.set_hideClock_info,
+                                            if (!shown) S.s.status_bar_hidden_unused else S.s.set_hideClock_info,
                                         ),
                                         13f,
                                         m3.onSurfaceVariant,
@@ -2613,7 +2603,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
         rebuildControls()
 
         compositeSheet(
-            R.string.sec_status,
+            S.s.sec_status,
             sheetBody(stageHolder, controlsHolder),
             staged = true,
         ) {
@@ -2634,18 +2624,17 @@ fun SettingsActivity.dockAfterLaunchRow(): View {
     val onePage = looks.dockPages < 2
     val info =
         when {
-            !looks.dockOn -> R.string.dock_off_unused
-            v == "close" && !togglesDock { looks.str(it) } -> R.string.dockAfterLaunch_needs_toggle
-            v == "first" && onePage -> R.string.dockAfterLaunch_first_one_page
-            v == "first" -> R.string.dockAfterLaunch_first_info
-            v == "close" -> R.string.dockAfterLaunch_close_info
-            else -> R.string.dockAfterLaunch_stay_info
+            !looks.dockOn -> S.s.dock_off_unused
+            v == "close" && !togglesDock { looks.str(it) } -> S.s.dockAfterLaunch_needs_toggle
+            v == "first" && onePage -> S.s.dockAfterLaunch_first_one_page
+            v == "first" -> S.s.dockAfterLaunch_first_info
+            v == "close" -> S.s.dockAfterLaunch_close_info
+            else -> S.s.dockAfterLaunch_stay_info
         }
     // Says why First page is greyed, unless the line above already does.
     val why =
         getString(info) +
-            if (onePage && looks.dockOn && v != "first") "\n\n" + getString(R.string.dockAfterLaunch_first_one_page)
-            else ""
+            if (onePage && looks.dockOn && v != "first") "\n\n" + getString(S.s.dockAfterLaunch_first_one_page) else ""
     return wrappingChipsRow(
         getString(c.title),
         c.values.indices.map { choiceName(c, it) },
@@ -2666,7 +2655,7 @@ fun SettingsActivity.homeOrientationRow(): View {
     val options = c.values.indices.map { choiceName(c, it) }
     val chosen = c.values.indexOf(effectiveOrientation()).coerceAtLeast(0)
     // Auto is SCREEN_ORIENTATION_UNSPECIFIED, which already obeys Android's rotation lock; this only says so.
-    val info = if (c.values[chosen] == "auto") getString(R.string.orientation_auto_info) else null
+    val info = if (c.values[chosen] == "auto") getString(S.s.orientation_auto_info) else null
     return segmentedRow(getString(c.title), options, chosen, summary = info) { i ->
         applyChoice(c, c.values[i])
         changed()
@@ -2764,8 +2753,8 @@ private fun SettingsActivity.drawDockBar(
 
 private fun SettingsActivity.dockLabelName(c: Choice, v: String) =
     when (v) {
-        "off" -> getString(R.string.off)
-        "on" -> getString(R.string.drawer_label_same_as_home)
+        "off" -> getString(S.s.off)
+        "on" -> getString(S.s.drawer_label_same_as_home)
         else -> choiceName(c, c.values.indexOf(v).coerceAtLeast(0))
     }
 
@@ -2786,34 +2775,34 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
 
     val summary =
         if (!enabled) {
-            getString(R.string.dock_off_unused)
+            getString(S.s.dock_off_unused)
         } else {
             buildString {
                 append("\u2068")
-                append(resources.getQuantityString(R.plurals.dock_icons_summary, curCols, curCols, curSize))
+                append(resources.getQuantityString(S.p.dock_icons_summary, curCols, curCols, curSize))
                 append("\u2069")
                 if (curPages > 1) {
                     append(" · ")
                     append("\u2068")
-                    append(resources.getQuantityString(R.plurals.review_pages, curPages, curPages))
+                    append(resources.getQuantityString(S.p.review_pages, curPages, curPages))
                     append("\u2069")
                 }
                 if (curPadX != 0 || curPadY != 0) {
                     append(" · ")
                     append("\u2066")
-                    append(getString(R.string.padding_value, curPadX, curPadY))
+                    append(getString(S.s.padding_value, curPadX, curPadY))
                     append("\u2069")
                 }
                 if (curLabels) {
                     append(" · ")
-                    append(getString(R.string.set_dockLabels))
+                    append(getString(S.s.set_labels))
                     if (looks[labelsChoice] != "on")
                         append(" ").append(dockLabelName(labelsChoice, looks[labelsChoice]))
                 } else {
                     append(" · ")
-                    append(getString(R.string.set_dockLabels))
+                    append(getString(S.s.set_labels))
                     append(" ")
-                    append(getString(R.string.off).lowercase(Locale.getDefault()))
+                    append(getString(S.s.off).lowercase(Locale.getDefault()))
                 }
             }
         }
@@ -2869,7 +2858,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
         }
 
     return thumbRow(
-        getString(R.string.sheet_dock_icons),
+        getString(S.s.sheet_dock_icons),
         summary,
         thumb,
         onClick =
@@ -2893,7 +2882,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                     fun fitDock() {
                         val shown = home.dockIconDp(dockIconSize, dockCols, padX, padY)
                         sizeHint.showFit(shown, dockIconSize) {
-                            getString(R.string.dock_icon_size_fits, shown, dockCols)
+                            getString(S.s.dock_icon_size_fits, shown, dockCols)
                         }
                     }
                     fitDock()
@@ -2915,15 +2904,15 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                 }
                             private val sampleLabels =
                                 listOf(
-                                    getString(R.string.sample_app_phone),
-                                    getString(R.string.sample_app_chat),
-                                    getString(R.string.sample_app_web),
-                                    getString(R.string.sample_app_camera),
-                                    getString(R.string.badge_sample_mail),
-                                    getString(R.string.sample_app_maps),
-                                    getString(R.string.sample_app_music),
-                                    getString(R.string.folder_sample_notes),
-                                    getString(R.string.sample_app_clock),
+                                    getString(S.s.tab_icon_phone),
+                                    getString(S.s.sample_app_chat),
+                                    getString(S.s.sample_app_web),
+                                    getString(S.s.sample_app_camera),
+                                    getString(S.s.badge_sample_mail),
+                                    getString(S.s.sample_app_maps),
+                                    getString(S.s.sample_app_music),
+                                    getString(S.s.folder_sample_notes),
+                                    getString(S.s.clock),
                                 )
 
                             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -3004,7 +2993,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         defaultDock = defaultDock.coerceIn(0, maxOf(0, dockPages - 1))
                         steppersHolder.removeAllViews()
                         val rows =
-                            buildList<View> {
+                            ArrayList<View>().apply {
                                 add(
                                     stepperRow(
                                         getString(colsChoice.title),
@@ -3036,7 +3025,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                 if (dockPages > 1) {
                                     add(
                                         stepperRow(
-                                            getString(R.string.set_defaultDockPage),
+                                            getString(S.s.set_defaultDockPage),
                                             null,
                                             value = defaultDock + 1,
                                             min = 1,
@@ -3104,7 +3093,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         sheetPanel(
                             listOf(
                                 sheetSlider(
-                                    getString(R.string.padding_sides),
+                                    getString(S.s.padding_sides),
                                     "$padX dp",
                                     DOCK_PAD_X_STEPS.lastIndex,
                                     DOCK_PAD_X_STEPS.indexOf(padX).coerceAtLeast(0),
@@ -3115,7 +3104,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                     preview.invalidate()
                                 },
                                 sheetSlider(
-                                    getString(R.string.padding_top_bottom),
+                                    getString(S.s.padding_top_bottom),
                                     "$padY dp",
                                     DOCK_PAD_Y_STEPS.lastIndex,
                                     DOCK_PAD_Y_STEPS.indexOf(padY).coerceAtLeast(0),
@@ -3136,7 +3125,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         tabsHolder.removeAllViews()
                         tabsHolder.addView(
                             sheetTabs(
-                                listOf(getString(R.string.sec_layout), getString(R.string.sheet_tab_padding)),
+                                listOf(getString(S.s.sec_layout), getString(S.s.sheet_tab_padding)),
                                 tab,
                             ) { next ->
                                 tab = next
@@ -3156,7 +3145,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                     rebuildTabs()
 
                     compositeSheet(
-                        R.string.sheet_dock_icons,
+                        S.s.sheet_dock_icons,
                         sheetBody(sheetPreviewStage(preview, wallpaper = true), tabsHolder, deckHolder),
                         staged = true,
                     ) {
@@ -3197,7 +3186,7 @@ fun SettingsActivity.dockBackgroundRow(): View {
 
     val summary =
         if (!enabled) {
-            getString(R.string.dock_off_unused)
+            getString(S.s.dock_off_unused)
         } else {
             buildString {
                 append(valueName(bgChoice))
@@ -3305,8 +3294,8 @@ fun SettingsActivity.dockBackgroundRow(): View {
                         )
 
                         val alphaDisabledText =
-                            if (bg == DockBg.NONE) getString(R.string.dock_shadow_no_bg)
-                            else getString(R.string.not_used_by_bg, bgLabel)
+                            if (bg == DockBg.NONE) getString(S.s.dock_shadow_no_bg)
+                            else getString(S.s.not_used_by_bg, bgLabel)
 
                         val alphaControl =
                             LinearLayout(this).apply {
@@ -3329,8 +3318,8 @@ fun SettingsActivity.dockBackgroundRow(): View {
 
                         val shadowSummary =
                             when {
-                                !bg.castsShadow && bg == DockBg.NONE -> getString(R.string.dock_shadow_no_bg)
-                                !bg.castsShadow -> getString(R.string.dock_shadow_housing)
+                                !bg.castsShadow && bg == DockBg.NONE -> getString(S.s.dock_shadow_no_bg)
+                                !bg.castsShadow -> getString(S.s.dock_shadow_housing)
                                 else -> null
                             }
 
@@ -3343,7 +3332,7 @@ fun SettingsActivity.dockBackgroundRow(): View {
                                         colorChoice,
                                         colorVal,
                                         enabled = bg.usesColor,
-                                        disabledSummary = getString(R.string.dock_shadow_no_bg),
+                                        disabledSummary = getString(S.s.dock_shadow_no_bg),
                                     ) { picked ->
                                         colorVal = picked
                                         preview.invalidate()
@@ -3366,7 +3355,7 @@ fun SettingsActivity.dockBackgroundRow(): View {
                     rebuildSheet()
 
                     compositeSheet(
-                        R.string.set_dockBg,
+                        S.s.set_dockBg,
                         sheetBody(sheetPreviewStage(preview, wallpaper = true), cardsHolder, controlsHolder),
                         staged = true,
                     ) {

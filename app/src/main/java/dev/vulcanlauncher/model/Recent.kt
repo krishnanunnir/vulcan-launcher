@@ -37,7 +37,14 @@ runCatching {
 }
     .getOrElse { JSONObject() }
     .let { o ->
-        o.keys().asSequence().map { it to o.optLong(it) }.filter { (_, at) -> at > 0 }.toMap()
+        LinkedHashMap<String, Long>().apply {
+            val ks = o.keys()
+            while (ks.hasNext()) {
+                val k = ks.next()
+                val at = o.optLong(k)
+                if (at > 0) put(k, at)
+            }
+        }
     }
 
 fun recentLaunchesJson(recents: Map<String, Long>): String =

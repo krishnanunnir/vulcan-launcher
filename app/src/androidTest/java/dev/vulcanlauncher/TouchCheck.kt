@@ -257,7 +257,7 @@ class TouchCheck(private val test: Instrumentation) {
             val label =
                 all(a.root).firstOrNull {
                     it is TextView &&
-                        it.text == a.getString(R.string.search) &&
+                        it.text == a.getString(S.s.search) &&
                         it.isShown &&
                         !all(a.drawer.root).contains(it)
                 }

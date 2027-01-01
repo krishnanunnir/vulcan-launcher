@@ -284,7 +284,7 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                         "forward boundary swipe: selected=${selected()}; expected All apps",
                     )
                     shot("36-$style-last-after")
-                    tap(text(tabs(), a.getString(R.string.tab_all)))
+                    tap(text(tabs(), a.getString(S.s.tab_all)))
                     swipeTabs(false)
                     note(
                         "#36/$style/first",
@@ -562,11 +562,11 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                 ui { a.showOverview() }
                 settle(700)
                 val panel = a.overlay?.view ?: error("No page editor")
-                val title = text(panel, a.getString(R.string.pages))
-                val tile = all(panel).first { it.contentDescription == a.getString(R.string.page_n, 1) }
+                val title = text(panel, a.getString(S.s.pages))
+                val tile = all(panel).first { it.contentDescription == a.getString(S.s.page_n, 1) }
                 val r = bounds(tile)
                 drag(r, r, ViewConfiguration.getLongPressTimeout() + 200L) {
-                    val remove = text(panel, a.getString(R.string.page_remove))
+                    val remove = text(panel, a.getString(S.s.page_remove))
                     val tr = bounds(title)
                     val rr = bounds(remove)
                     note(
@@ -945,7 +945,7 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                             .isNotificationListenerAccessGranted(cn)
                     val hasBanner =
                         all(act.window.decorView).filterIsInstance<TextView>().any {
-                            it.isShown && it.text?.toString() == act.getString(R.string.badges_perm_title)
+                            it.isShown && it.text?.toString() == act.getString(S.s.badges_perm_title)
                         }
                     detail =
                         "listenerGranted=$granted bannerShown=$hasBanner serviceConnected=${BadgeService.instance != null}"

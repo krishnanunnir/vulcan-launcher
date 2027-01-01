@@ -77,8 +77,9 @@ class InsetsTest {
         val raw = RawInsets(33, 0, status, 0, handle, cutoutTop = 90)
         assertEquals(90, resolveInsets(raw).top)
         assertEquals(90, resolveInsets(raw, statusHidden = true).top)
-        assertEquals(0, resolveInsets(raw.copy(cutoutTop = 0), statusHidden = true).top)
-        assertEquals(status, resolveInsets(raw.copy(cutoutTop = 0)).top)
+        val noNotch = RawInsets(33, 0, status, 0, handle, cutoutTop = 0)
+        assertEquals(0, resolveInsets(noNotch, statusHidden = true).top)
+        assertEquals(status, resolveInsets(noNotch).top)
     }
 
     @Test

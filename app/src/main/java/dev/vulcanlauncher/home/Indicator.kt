@@ -7,7 +7,7 @@ import android.graphics.RectF
 import android.view.View
 import dev.vulcanlauncher.ui.blend
 
-internal data class IndicatorSpacing(val lineSeg: Float, val dotStep: Float, val pillGap: Float)
+internal class IndicatorSpacing(val lineSeg: Float, val dotStep: Float, val pillGap: Float)
 
 /** Clamps indicator geometry to [width] (with 16 dp side inset) so many-page drawers never clip or jump. */
 internal fun indicatorSpacing(width: Float, count: Int, d: Float): IndicatorSpacing {

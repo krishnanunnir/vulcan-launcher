@@ -18,6 +18,7 @@ import dev.vulcanlauncher.home.stackOffset
 import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.model.DOCK
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.layoutIn
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.withAlpha
 import org.junit.Assert.assertArrayEquals
@@ -91,7 +92,7 @@ class WidgetSpanTest {
         assertEquals(6 to 6, dropSpan(home.copy(w = 3), toDock = false, sub = 2, cols = 10, rows = 12))
         assertEquals(
             listOf(2 to 3, 6 to 12),
-            listOf(-2, 2).map { f -> scaleItems(listOf(home), f)[0].let { it.homeW to it.homeH } },
+            listOf(layoutIn(listOf(home), 2, 1)[0], scaleItems(listOf(home), 2)[0]).map { it.homeW to it.homeH },
         )
         // With the dock off it takes that size on home, or one row where only that fits.
         fun undocked(rows: Int) = fitItems(listOf(home), 1, 10, rows, dockCols = 0, dockPages = 0, sub = 2)[0]

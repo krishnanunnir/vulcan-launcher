@@ -4,9 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
-import android.text.InputType
-import android.widget.LinearLayout
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.home.REQ_PERMISSION
 import dev.vulcanlauncher.home.granted
@@ -25,8 +23,6 @@ import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.ui.COLOR_ROLES
 import dev.vulcanlauncher.ui.SURFACE_ROLES
 import dev.vulcanlauncher.ui.colorKey
-import dev.vulcanlauncher.ui.field
-import dev.vulcanlauncher.ui.text
 import java.util.Base64
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -52,15 +48,11 @@ private val CUSTOM_COLOR_BY_KEY: Map<String, Pair<Int, Boolean>> = CUSTOM_COLOR_
 }
 
 /** Counts how many portable settings differ from their defaults and would be encoded in [styleLink]. */
-fun shareableStyleCount(value: (Choice) -> String): Int = shareableStyleCount(value) { null }
-
 fun shareableStyleCount(value: (Choice) -> String, customColor: (String) -> String?): Int =
     LOOKS.count { choice -> value(choice).let { v -> v != choice.default && choice.shareable(v) } } +
         CUSTOM_COLOR_KEYS.count { (k, _, _) -> customColor(k)?.let { validCustomHex(k, it) } == true }
 
 /** A Designer #s link holds a UTF-8 JSON object encoded as unpadded URL-safe Base64. */
-fun styleLink(value: (Choice) -> String): String = styleLink(value) { null }
-
 fun styleLink(value: (Choice) -> String, customColor: (String) -> String?): String {
     val settings = JSONObject()
     for (choice in LOOKS) {
@@ -101,7 +93,7 @@ fun readStyleLink(text: String): Map<String, String>? {
             (parser.nextValue() as? JSONObject)?.takeIf { parser.nextClean() == '\u0000' }
         }
             .getOrNull() ?: return null
-    return buildMap {
+    return LinkedHashMap<String, String>().apply {
         for (choice in LOOKS) {
             val value =
                 normalizeSettingValue(
@@ -125,25 +117,14 @@ fun readStyleLink(text: String): Map<String, String>? {
 
 internal fun SettingsActivity.copyStyleLink(url: String) {
     getSystemService(ClipboardManager::class.java)
-        .setPrimaryClip(ClipData.newPlainText(getString(R.string.share_style_link), url))
-    if (Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+        .setPrimaryClip(ClipData.newPlainText(getString(S.s.share_style_link), url))
+    if (Build.VERSION.SDK_INT < 33) toast(S.s.copied)
 }
 
 internal fun SettingsActivity.sendStyleLink(url: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-    runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_style_link))) }
-        .onFailure { toast(R.string.no_app_handles) }
-}
-
-fun SettingsActivity.shareStyle() {
-    val url = styleLink({ looks[it] }, { looks.raw(it) })
-    dialog()
-        .setTitle(R.string.share_style_link)
-        .setMessage(R.string.share_style_message)
-        .setPositiveButton(R.string.share_style_send) { _, _ -> sendStyleLink(url) }
-        .setNeutralButton(R.string.share_style_copy) { _, _ -> copyStyleLink(url) }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
+    runCatching { startActivity(Intent.createChooser(send, getString(S.s.share_style_link))) }
+        .onFailure { toast(S.s.no_app_handles) }
 }
 
 /**
@@ -158,7 +139,7 @@ internal fun SettingsActivity.reviewStyleLink(
 ) {
     val settings = readStyleLink(raw)
     if (settings == null) {
-        onInvalid(getString(R.string.apply_style_invalid))
+        onInvalid(getString(S.s.apply_style_invalid))
         return
     }
     onProceed()
@@ -167,18 +148,18 @@ internal fun SettingsActivity.reviewStyleLink(
         !cur.equals(value, ignoreCase = value.startsWith("#"))
     }
     if (changes.isEmpty()) {
-        toast(R.string.apply_style_no_changes)
+        toast(S.s.apply_style_no_changes)
         return
     }
     dialog()
-        .setTitle(R.string.apply_style_link)
+        .setTitle(S.s.apply_style_link)
         // Each change by name: a link from anyone can change the grid, orientation or gestures, not just colours.
         .setMessage(
-            resources.getQuantityString(R.plurals.apply_style_confirm, changes.size, changes.size) +
+            resources.getQuantityString(S.p.apply_style_confirm, changes.size, changes.size) +
                 "\n\n" +
                 changes.entries.joinToString("\n") { (k, v) ->
                     CUSTOM_COLOR_BY_KEY[k]?.let { (roleTitle, dark) ->
-                        val mode = getString(if (dark) R.string.night_dark_label else R.string.night_day_label)
+                        val mode = getString(if (dark) S.s.night_dark_label else S.s.night_day_label)
                         return@joinToString "${getString(roleTitle)} ($mode): $v"
                     }
                     LOOKS.first { it.key == k }
@@ -189,14 +170,15 @@ internal fun SettingsActivity.reviewStyleLink(
                                         val (logo, buttons) = searchIconsOf(v)
                                         val logoName =
                                             when (logo) {
-                                                "search" -> getString(R.string.search_logo_search)
-                                                "vulcan" -> getString(R.string.app_name)
-                                                else -> getString(R.string.none)
+                                                "search" -> getString(S.s.search_logo_search)
+                                                "vulcan" -> getString(S.s.app_name)
+                                                else -> getString(S.s.none)
                                             }
-                                        val parts = buildList {
-                                            add(logoName)
-                                            buttons.forEach { add(actionName(it, home.repo::appLabel)) }
-                                        }
+                                        val parts =
+                                            ArrayList<String>().apply {
+                                                add(logoName)
+                                                buttons.forEach { add(actionName(it, home.repo::appLabel)) }
+                                            }
                                         parts.joinToString(" · ")
                                     }
                                     c.action -> actionName(v, home.repo::appLabel)
@@ -207,93 +189,31 @@ internal fun SettingsActivity.reviewStyleLink(
                         }
                 },
         )
-        .setPositiveButton(R.string.apply_style_apply) { _, _ ->
+        .setPositiveButton(S.s.apply_style_apply) { _, _ ->
             looks.applyStyle(changes)
             changed()
-            toast(R.string.apply_style_done)
-            val perms = buildList {
-                if (changes["contactSearch"] == "on" || changes["nowContacts"] == "on")
-                    add(android.Manifest.permission.READ_CONTACTS)
-                if (changes["nowCalendar"] == "on" || changes["calendarSearch"] == "on")
-                    add(android.Manifest.permission.READ_CALENDAR)
-                if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
-                .filterNot(::granted)
+            toast(S.s.apply_style_done)
+            val perms =
+                ArrayList<String>()
+                    .apply {
+                        if (changes["contactSearch"] == "on" || changes["nowContacts"] == "on")
+                            add(android.Manifest.permission.READ_CONTACTS)
+                        if (changes["nowCalendar"] == "on" || changes["calendarSearch"] == "on")
+                            add(android.Manifest.permission.READ_CALENDAR)
+                        if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                    }
+                    .filterNot(::granted)
             if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), REQ_PERMISSION)
             if (
                 changes["hideClock"].let { it == "on" || it == "page" } &&
                     !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)
             )
                 dialog()
-                    .setTitle(R.string.setup_needed)
-                    .setMessage(getString(R.string.hide_clock_help, packageName))
-                    .setPositiveButton(R.string.ok, null)
+                    .setTitle(S.s.setup_needed)
+                    .setMessage(getString(S.s.hide_clock_help, packageName))
+                    .setPositiveButton(S.s.ok, null)
                     .show()
         }
-        .setNegativeButton(R.string.cancel, null)
+        .setNegativeButton(S.s.cancel, null)
         .show()
-}
-
-fun SettingsActivity.pasteStyle() {
-    val pad = (24 * dp).toInt()
-    val link =
-        field("", getString(R.string.apply_style_hint)).apply {
-            // field() is already single line; calling setSingleLine() again would reset its 56 dp height to one text
-            // line.
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        }
-    val err =
-        text("", 12f, m3.error).apply {
-            visibility = android.view.View.GONE
-            accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
-            setPaddingRelative((4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), 0)
-        }
-    fun showErr(msg: String?) {
-        err.text = msg.orEmpty()
-        err.visibility = if (msg.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
-    }
-    link.addTextChangedListener(
-        object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
-            override fun afterTextChanged(s: android.text.Editable?) = showErr(null)
-        },
-    )
-    val box =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, (8 * dp).toInt(), pad, 0)
-            addView(link, LinearLayout.LayoutParams(-1, -2))
-            addView(err, LinearLayout.LayoutParams(-1, -2))
-        }
-    val picker =
-        sheet()
-            .setTitle(R.string.apply_style_link)
-            .setView(box)
-            .setPositiveButton(R.string.apply_style_review, null)
-            .setNeutralButton(R.string.apply_style_paste, null)
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    picker.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-        val clip = getSystemService(ClipboardManager::class.java).primaryClip
-        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
-        if (text.isNullOrBlank()) showErr(getString(R.string.apply_style_empty_clipboard))
-        else {
-            showErr(null)
-            link.setText(text)
-            link.setSelection(link.length())
-        }
-    }
-    picker.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        reviewStyleLink(
-            link.text.toString(),
-            onInvalid = ::showErr,
-            onProceed = {
-                showErr(null)
-                picker.dismiss()
-            },
-        )
-    }
 }

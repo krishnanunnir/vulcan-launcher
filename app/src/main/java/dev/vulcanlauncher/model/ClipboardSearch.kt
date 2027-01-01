@@ -7,19 +7,19 @@ const val MAX_CLIPBOARD_QUERY_CHARS = 240
 
 /** Actionable classification of the user's current foreground clipboard text (never logged or persisted). */
 sealed class ClipboardHit(val rawText: String) {
-    data class ColorHit(val raw: String, val preview: ColorPreview) : ClipboardHit(raw)
+    class ColorHit(val raw: String, val preview: ColorPreview) : ClipboardHit(raw)
 
-    data class UrlHit(val raw: String, val url: String, val label: String) : ClipboardHit(raw)
+    class UrlHit(val raw: String, val url: String, val label: String) : ClipboardHit(raw)
 
-    data class PhoneHit(val raw: String, val number: String) : ClipboardHit(raw)
+    class PhoneHit(val raw: String, val number: String) : ClipboardHit(raw)
 
-    data class UnitHit(val raw: String, val conversion: String) : ClipboardHit(raw)
+    class UnitHit(val raw: String, val conversion: String) : ClipboardHit(raw)
 
-    data class CalcHit(val raw: String, val result: String) : ClipboardHit(raw)
+    class CalcHit(val raw: String, val result: String) : ClipboardHit(raw)
 
-    data class DateHit(val raw: String, val result: DateCalcResult) : ClipboardHit(raw)
+    class DateHit(val raw: String, val result: DateCalcResult) : ClipboardHit(raw)
 
-    data class ClockHit(val raw: String, val result: WorldClockResult) : ClipboardHit(raw)
+    class ClockHit(val raw: String, val result: WorldClockResult) : ClipboardHit(raw)
 }
 
 /**

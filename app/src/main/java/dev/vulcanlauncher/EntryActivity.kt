@@ -1,6 +1,5 @@
 package dev.vulcanlauncher
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -20,7 +19,7 @@ import java.io.IOException
  * and a backup opened or shared from another app. It shows nothing and passes on nothing it was sent: it leaves home a
  * request ([take]) and brings it up, and home opens settings over itself, as settings reads home's live state.
  */
-class EntryActivity : Activity() {
+class EntryActivity : RootActivity() {
     companion object {
         /** The icon shortcut "Default home app" (shortcuts.xml). */
         const val HOME_SETTINGS = "dev.vulcanlauncher.action.HOME_SETTINGS"
@@ -31,10 +30,10 @@ class EntryActivity : Activity() {
         private val clearedOnStart = java.util.concurrent.atomic.AtomicBoolean(false)
 
         /** One incoming backup open request handed from [EntryActivity] to [MainActivity] -> [SettingsActivity]. */
-        data class Pending(val page: String, val name: String?, val file: String?)
+        class Pending(val page: String, val name: String?, val file: String?)
 
         /** One incoming search request handed from [EntryActivity] to [MainActivity] -> [Drawer]. */
-        data class PendingSearch(val query: String)
+        class PendingSearch(val query: String)
 
         /** The settings page to open and the backup opened (display name + cache filename), until home next shows. */
         @Volatile private var pending: Pending? = null
@@ -81,8 +80,6 @@ class EntryActivity : Activity() {
         }
     }
 
-    private val l10n = L10n.Holder()
-    private var localeOverride: String? = null
     private var left = false
 
     override fun onStart() {
@@ -95,14 +92,6 @@ class EntryActivity : Activity() {
         super.onStop()
     }
 
-    // As VulcanActivity: Android 12 and older keep the app language in Vulcan's own data.
-    override fun attachBaseContext(newBase: Context) {
-        localeOverride = L10n.legacyOverride(newBase)
-        super.attachBaseContext(L10n.applyLocaleContext(newBase))
-    }
-
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog.install(applicationContext)
@@ -111,7 +100,7 @@ class EntryActivity : Activity() {
         when (intent.action) {
             Intent.ACTION_APPLICATION_PREFERENCES -> openSettings(applicationContext, "", null)
             HOME_SETTINGS -> {
-                if (!startFirst(*homeSettingsIntents())) toast(getString(R.string.no_app_handles))
+                if (!startFirst(*homeSettingsIntents())) toast(getString(S.s.no_app_handles))
                 finish()
             }
             OPEN_SEARCH,
@@ -153,13 +142,13 @@ class EntryActivity : Activity() {
                 authority.isNullOrEmpty() ||
                 packageManager.resolveContentProvider(authority, 0)?.packageName == packageName
         ) {
-            toast(getString(R.string.not_vulcan_backup))
+            toast(getString(S.s.not_vulcan_backup))
             return finish()
         }
         // ponytail: nothing shows while a slow app (a cloud drive) sends the file, and a rotation meanwhile drops it;
         // a small progress dialog would cover both if people open big backups from the cloud.
         val app = applicationContext
-        val tooLarge = getString(R.string.backup_too_large)
+        val tooLarge = getString(S.s.backup_too_large)
         val fileName = "open-${java.util.UUID.randomUUID()}.tmp"
         Thread {
             val name =
@@ -188,7 +177,7 @@ class EntryActivity : Activity() {
                     .onSuccess { openSettings(app, BACKUP, name, fileName) }
                     .onFailure {
                         deleteAsync(app, fileName)
-                        toast(getString(R.string.restore_failed, it.message.orEmpty()))
+                        toast(getString(S.s.restore_failed, it.message.orEmpty()))
                         finish()
                     }
             }

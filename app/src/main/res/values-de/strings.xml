@@ -14,7 +14,6 @@
     <string name="action_lock">Bildschirmsperre</string>
     <string name="action_none">Nichts</string>
     <string name="action_notifications">Benachrichtigungen ausklappen</string>
-    <string name="action_now">Jetzt-Seite</string>
     <string name="action_open_app">%1$s öffnen</string>
     <string name="action_power">Ein/Aus-Menü</string>
     <string name="action_previews">Startbildschirm-Vorschauen</string>
@@ -115,7 +114,6 @@
     <string name="effect_cube">Würfel</string>
     <string name="effect_flip">Umblättern</string>
     <string name="effect_flipvertical">Vertikal umblättern</string>
-    <string name="effect_glass">Glas</string>
     <string name="effect_inout">Rein und raus</string>
     <string name="effect_revolvingdoor">Drehtür</string>
     <string name="effect_simple">Einfach</string>
@@ -159,7 +157,6 @@
     <string name="group_gestures">Gesten &amp; Eingaben</string>
     <string name="group_home">Startbildschirm</string>
     <string name="group_look">Aussehen &amp; Bedienung</string>
-    <string name="group_night">Nachtmodus</string>
     <string name="group_now">Jetzt-Seite</string>
     <string name="hidden_apps">Versteckte Apps</string>
     <string name="hidden_apps_info">Blendet Apps aus der Übersicht aus</string>
@@ -186,7 +183,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="copy_diagnostics">Diagnosedaten kopieren</string>
     <string name="import_">Importieren</string>
     <string name="import_failed">Import fehlgeschlagen: %1$s</string>
-    <string name="indicator_dots">Punkte</string>
     <string name="indicator_line">Linie</string>
     <string name="set_indicatorAlign">Ausrichtung</string>
     <string name="indicatorAlign_center">Mitte</string>
@@ -217,7 +213,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="launchAnim_system">Systemstandard</string>
     <string name="launchAnim_zoom">Zoom</string>
     <string name="launcher_action">Launcher-Aktion</string>
-    <string name="launcher_settings">Launcher-Einstellungen</string>
     <string name="layout_locked">Layout gesperrt</string>
     <string name="layout_unlocked">Layout entsperrt</string>
     <string name="letter_index">Buchstabenindex</string>
@@ -283,7 +278,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="permissions_info">Worauf der Launcher zugreifen kann</string>
     <string name="picker_restarted">Vulcan wurde neu gestartet, während die Auswahl geöffnet war. Bitte versuche es erneut</string>
     <string name="preview_fan">Fächer</string>
-    <string name="preview_grid">Raster</string>
     <string name="preview_line">Linie</string>
     <string name="preview_radial">Radial</string>
     <string name="preview_stack">Stapel</string>
@@ -297,11 +291,9 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="tab_icon_apps">Apps</string>
     <string name="tab_icon_star">Stern</string>
     <string name="tab_icon_home">Start</string>
-    <string name="tab_icon_briefcase">Arbeit</string>
     <string name="tab_icon_folder">Ordner</string>
     <string name="tab_icon_globe">Globus</string>
     <string name="tab_icon_music">Musik</string>
-    <string name="tab_icon_camera">Kamera</string>
     <string name="tab_icon_chat">Chat</string>
     <string name="tab_icon_phone">Telefon</string>
     <string name="tab_icon_mail">E-Mail</string>
@@ -312,7 +304,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="tab_icon_palette">Kunst</string>
     <string name="tab_icon_book">Bücher</string>
     <string name="tab_icon_tool">Werkzeuge</string>
-    <string name="tab_icon_settings">Einstellungen</string>
     <string name="tab_icon_lock">Privat</string>
     <string name="reset">Zurücksetzen</string>
     <string name="reset_confirm">Alle Einstellungen und das gesamte Startbildschirm-Layout entfernen?</string>
@@ -344,34 +335,24 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_accent">Theme-Farbe</string>
     <string name="set_autoAdd">Neue Apps zum Startbildschirm hinzufügen</string>
     <string name="set_autogen">"Symbole themen, die nicht im Symbolpaket enthalten sind"</string>
-    <string name="set_badgeColor">Farbe</string>
     <string name="set_badgePos">Position</string>
-    <string name="set_badgeSize">Größe</string>
     <string name="set_badges">Badge-Stil</string>
     <string name="set_blur">Startbildschirm hinter Panels weichzeichnen</string>
     <string name="set_blur_info">Benötigt Android 12+</string>
     <string name="set_closeAfterLaunch">Nach dem Starten einer App schließen</string>
-    <string name="set_cols">Spalten</string>
     <string name="set_contactSearch">Kontakte durchsuchen</string>
-    <string name="set_contactSearch_info">Fragt nach Kontaktberechtigung</string>
     <string name="set_darkStatusIcons">Dunkle Symbole in der Statusleiste</string>
     <string name="set_defaultPage">Standardseite</string>
-    <string name="set_dock">Dock</string>
-    <string name="set_dockAlpha">Hintergrunddeckkraft</string>
     <string name="set_dockBehindNav">Hinter der Navigationsleiste zeichnen</string>
     <string name="set_dockBg">Hintergrund</string>
     <string name="set_dockColor">Hintergrundfarbe</string>
     <string name="set_dockCols">Dock-Symbole</string>
-    <string name="set_dockIconSize">Symbolgröße</string>
-    <string name="set_dockLabels">Beschriftungen</string>
     <string name="set_dockOverlay">Dock über dem Raster</string>
     <string name="set_dockOverlay_info">Startbildschirm-Raster läuft hinter dem Dock weiter</string>
     <string name="set_dockPages">Dock-Seiten</string>
     <string name="set_dockShadow">Hintergrundschatten</string>
     <string name="set_drawerAlpha">Hintergrunddeckkraft</string>
     <string name="set_drawerCols">Spalten</string>
-    <string name="set_drawerIconSize">Symbolgröße</string>
-    <string name="set_drawerLabels">Beschriftungen</string>
     <string name="set_drawerRows">Zeilen</string>
     <string name="set_drawerSort">Apps sortieren</string>
     <string name="set_drawerStyle">Stil der App-Übersicht</string>
@@ -382,8 +363,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_folderColor">Ordner-Hintergrundfarbe</string>
     <string name="set_folderFirstBig">Erstes Symbol priorisieren</string>
     <string name="set_folderNames">Ordnernamen anzeigen</string>
-    <string name="set_folderCols">Spalten</string>
-    <string name="set_folderRows">Zeilen</string>
     <string name="folderGrid_auto">Automatisch</string>
     <string name="set_folderPreview">Ordner-Vorschau</string>
     <string name="set_folderRadius">Eckenradius des Ordnerfensters</string>
@@ -430,7 +409,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_nowContacts_info">Fragt nach Kontaktberechtigung</string>
     <string name="set_nowMedia">Mediensteuerung</string>
     <string name="set_nowMedia_info">Nutzt Benachrichtigungszugriff</string>
-    <string name="set_nowPage">Jetzt-Seite</string>
     <string name="set_nowPage_info">Aus: die Aktion „Jetzt-Seite“ bewirkt nichts</string>
     <string name="set_orientation">Bildschirmausrichtung</string>
     <string name="set_pages">Seiten</string>
@@ -440,7 +418,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_pullToSearch_info">Statt zu schließen</string>
     <string name="set_rememberPosition">Tab- und Scrollposition merken</string>
     <string name="set_reshape">Alte Symbole umformen</string>
-    <string name="set_rows">Zeilen</string>
     <string name="set_scrollEffect">Übergangseffekt</string>
     <string name="set_searchBar">Suchleiste</string>
     <string name="set_searchColor">Farbe der Suchleiste</string>
@@ -482,13 +459,11 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="shape_teardrop">Tropfen</string>
     <string name="shape_vessel">Gefäß</string>
     <string name="shortcut_unavailable">"Verknüpfung ist nicht verfügbar (lege Vulcan als Standard-Launcher fest)"</string>
-    <string name="shortcuts">Verknüpfungen</string>
     <string name="skipped_settings">"Übersprungene Einstellungen mit Werten, die Vulcan nicht nutzen kann: %1$s"</string>
     <string name="sort_az">Titel (A–Z)</string>
     <string name="sort_installed">Zuletzt installierte Apps zuerst</string>
     <string name="sort_used">Meistgenutzt</string>
     <string name="sort_za">Titel (Z–A)</string>
-    <string name="statusBar_hide">Ausblenden</string>
     <string name="statusBar_show">Anzeigen</string>
     <string name="swipe_up_action">Aktion beim Hochwischen</string>
     <string name="tab_all">Alle Apps</string>
@@ -503,7 +478,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="uninstall">Deinstallieren</string>
     <string name="unlock">Entsperren</string>
     <string name="version">Version %1$s</string>
-    <string name="voice_search">Sprachsuche</string>
     <string name="wallpaper">Hintergrundbild</string>
     <string name="wallpaperScroll_off">Aus</string>
     <string name="wallpaperScroll_on">An</string>
@@ -518,7 +492,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
         <item quantity="one">%1$d Ordner erstellt</item>
         <item quantity="other">%1$d Ordner erstellt</item>
     </plurals>
-    <string name="set_drawerSearch">Suchleiste</string>
     <string name="drawerSearch_style">Wo der Stil sie platziert</string>
     <string name="labelSize_home">Wie Startbildschirm</string>
     <string name="size_own">Eigene Größe</string>
@@ -556,7 +529,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     </plurals>
     <string name="custom_colors">Eigene Farben</string>
     <string name="role_accent">Akzent</string>
-    <string name="role_surface">Hintergrund</string>
     <string name="role_text">Text</string>
     <string name="role_text2">Sekundärtext</string>
     <string name="role_raised">Karten und Menüs</string>
@@ -575,7 +547,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="hsv_brightness">Helligkeit</string>
     <string name="step_less">Weniger %1$s</string>
     <string name="step_more">Mehr %1$s</string>
-    <string name="reset_colors">Alle Farben zurücksetzen</string>
     <string name="low_contrast">Schwer lesbar</string>
     <string name="low_contrast_info">Mit dieser Farbe erreicht der Text nur einen Kontrast von %1$s:1 statt der für gute Lesbarkeit erforderlichen %2$s:1.</string>
     <string name="save_anyway">Trotzdem speichern</string>
@@ -622,7 +593,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="page_sound">Töne</string>
     <string name="page_storage">Speicher</string>
     <string name="page_wifi">WLAN</string>
-    <string name="panel_style">Stil</string>
     <string name="persona_architect">Der Architekt</string>
     <string name="persona_architect_signature">Macht aus einem leeren Bildschirm ein Zuhause.</string>
     <string name="persona_bug_hunter">Der Fehlerjäger</string>
@@ -639,24 +609,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_alarm">Wecker %1$s</string>
     <string name="search_timer">Timer %1$s</string>
     <string name="sec_advanced">Erweitert</string>
-    <string name="sec_animation">Animation</string>
-    <string name="sec_apps">Apps</string>
-    <string name="sec_background">Hintergrund</string>
     <string name="sec_buttons">Tastenaktionen</string>
-    <string name="sec_colors">Farben</string>
     <string name="sec_folder_icon">Ordnersymbol</string>
     <string name="sec_gestures">Gesten</string>
     <string name="sec_icons">Symbole</string>
-    <string name="sec_labels">Beschriftungen</string>
     <string name="sec_layout">Layout</string>
-    <string name="sec_new_apps">Neue Apps</string>
     <string name="sec_popups">Menüs &amp; Pop-ups</string>
-    <string name="sec_results">Ergebnisse</string>
-    <string name="sec_scroll">Scrollen</string>
-    <string name="sec_search">Suche</string>
-    <string name="sec_search_bar">Suchleiste</string>
     <string name="sec_status">Statusleiste</string>
-    <string name="sec_widgets">Widgets &amp; Uhr</string>
     <string name="sec_window">Ordnerfenster</string>
     <string name="set_themedIcons">Thematische Symbole</string>
     <string name="set_themedIcons_info">Einfarbige Symbole in den Farben deines Hintergrundbilds – für Apps, die ein thematisches Symbol bereitstellen (Android 13+)</string>
@@ -699,9 +658,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="review_stays_behind">Bleibt zurück</string>
     <string name="review_row_home">Startbildschirm</string>
     <string name="review_where">%1$s, an ihrem alten Platz</string>
-    <string name="review_row_dock">Dock</string>
     <string name="review_widgets_later">%1$d, sobald Android es erlaubt</string>
-    <string name="review_row_grid">Raster</string>
     <string name="review_row_drawer">App-Übersicht</string>
     <string name="review_only_in">Funktioniert nur in %1$s</string>
     <string name="review_not_installed">Nicht auf diesem Telefon installiert</string>
@@ -768,13 +725,11 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
         <item quantity="other">%1$d dieser Apps sind auch in anderen Gruppen.</item>
     </plurals>
     <string name="share_style_link">Als Link teilen</string>
-    <string name="share_style_message">Der Link enthält nur unterstützte Einstellungen, deren Werte du gegenüber den Standardwerten geändert hast. Apps, Widgets und Elemente des Startbildschirms sind nicht enthalten.</string>
     <string name="share_style_copy">Link kopieren</string>
     <string name="share_style_send">Teilen</string>
     <string name="apply_style_link">Aus einem Link importieren</string>
     <string name="apply_style_hint">Stil-Link einfügen</string>
     <string name="apply_style_paste">Einfügen</string>
-    <string name="apply_style_review">Prüfen</string>
     <string name="apply_style_invalid">Füge einen gültigen Designer-Stil-Link ein.</string>
     <string name="apply_style_empty_clipboard">In der Zwischenablage ist kein Link.</string>
     <string name="apply_style_no_changes">Keine Änderungen zum Anwenden</string>
@@ -858,13 +813,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     </plurals>
     <string name="no_voice_app">Keine Spracherkennungs-App installiert. Installiere eine, um per Sprache zu suchen.</string>
     <string name="search_call">%1$s anrufen</string>
-    <string name="search_event">%1$s, %2$s</string>
-    <string name="search_message">Nachricht an %1$s senden</string>
-    <string name="search_open">%1$s öffnen</string>
-    <string name="search_store">In %1$s nach „%2$s“ suchen</string>
-    <string name="search_store_any">einem App-Store</string>
     <string name="search_tab">Tab „%1$s“</string>
-    <string name="search_vulcan_setting">%1$s (Einstellung)</string>
     <string name="set_calendarSearch">Kalender durchsuchen</string>
     <string name="set_calendarSearch_info">Bevorstehende Termine. Fragt nach der Kalenderberechtigung</string>
     <string name="set_hiddenSearch">Versteckte Apps einbeziehen</string>
@@ -909,7 +858,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="indicator_plain_info">Gleich große Punkte; die aktuelle Seite wird hervorgehoben</string>
     <string name="indicator_signal_info">Der Punkt der aktuellen Seite wird in der Signalfarbe hervorgehoben</string>
     <string name="indicator_tap_preview">Tippe auf die Vorschau, um durch die Seiten zu blättern · Seite %1$d von %2$d</string>
-    <string name="pages_default_summary">Seite %1$d von %2$d</string>
     <string name="sec_dock_behavior">Verhalten</string>
     <string name="sec_pages_scrolling">Seiten und Scrollen</string>
     <string name="sec_widgets_status">Widgets und Statusleiste</string>
@@ -932,7 +880,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="drawer_fast_scroll_pages">Im Modus „Horizontale Seiten“ nicht verwendet</string>
     <string name="drawer_label_same_as_home">Wie auf dem Startbildschirm</string>
     <string name="drawer_opacity_fixed">Vom Stil vorgegeben</string>
-    <string name="drawer_search_off_unused">Wird bei deaktivierter Suchleiste nicht verwendet</string>
     <string name="sec_drawer_appearance">Aussehen und Layout</string>
     <string name="sec_drawer_browsing">Navigation und Sortierung</string>
     <string name="sec_drawer_groups">Gruppen und Apps</string>
@@ -973,7 +920,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sec_folder_appearance">Aussehen</string>
     <string name="sec_folder_interaction">Interaktion</string>
     <string name="sheet_folder_grid">Spalten und Zeilen</string>
-    <string name="sheet_folder_labels">Beschriftungen</string>
     <string name="search_bar_off_unused">Wird bei deaktivierter Suchleiste nicht verwendet</string>
     <string name="search_engine_unused">Aktiviere die Websuche, um eine Suchmaschine auszuwählen</string>
     <string name="search_widgets">Widgets suchen</string>
@@ -984,8 +930,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="action_picker_clear">Zurücksetzen</string>
     <string name="action_picker_none_assigned">Keine Aktion zugewiesen</string>
     <string name="action_shortcut_info">Direktwahl, neuer Tab, Nachricht verfassen usw.</string>
-    <string name="action_tab_apps">Apps</string>
-    <string name="action_tab_launcher">Launcher</string>
     <string name="action_tab_system">System</string>
     <string name="gesture_rotateccw_short">Gegen den Uhrzeigersinn drehen</string>
     <string name="gesture_rotatecw_short">Im Uhrzeigersinn drehen</string>
@@ -1044,13 +988,11 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="reshape_unthemed_short">Nur themenlose Symbole</string>
     <string name="shape_summary_reshape">Formänderung: %1$s</string>
     <string name="shape_summary_normalized">Normalisiert</string>
-    <string name="shape_summary_shadow">Schatten</string>
     <string name="sec_layout_appearance">Layout und Darstellung</string>
     <string name="sec_behavior_orientation">Verhalten und Ausrichtung</string>
     <string name="sec_on_device">Auf dem Gerät</string>
     <string name="sheet_home_search_bar">Suchleiste auf dem Startbildschirm</string>
     <string name="sheet_icons_labels">Symbole und Beschriftungen</string>
-    <string name="sheet_tab_background">Hintergrund</string>
     <string name="sheet_tab_font_color">Schrift und Farbe</string>
     <string name="sheet_tab_grid">Raster</string>
     <string name="sheet_tab_padding">Abstände</string>
@@ -1059,10 +1001,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="tab_icon_shape">Form</string>
     <string name="sample_app_camera">Kamera</string>
     <string name="sample_app_chat">Chat</string>
-    <string name="sample_app_clock">Uhr</string>
     <string name="sample_app_maps">Karten</string>
     <string name="sample_app_music">Musik</string>
-    <string name="sample_app_phone">Telefon</string>
     <string name="sample_app_recorder">Diktiergerät</string>
     <string name="sample_app_web">Browser</string>
     <string name="sample_clock_date">Mo., 7. Dez.</string>
@@ -1141,18 +1081,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="color_on_dark">%1$s · für dunklen Hintergrund</string>
     <string name="color_on_light">%1$s · für hellen Hintergrund</string>
     <string name="quick_start">Schnelleinrichtung</string>
-    <string name="quick_start_info">Wähle Farben, den Hell- oder Dunkelmodus und die Ansicht der App-Übersicht</string>
     <string name="quick_start_title">Gestalte Vulcan nach deinem Geschmack</string>
     <string name="quick_start_body">Du kannst alles später in den Einstellungen ändern.</string>
     <string name="quick_colors">Farben</string>
-    <string name="quick_vulcan">Vulcan</string>
     <string name="quick_wallpaper">Hintergrundbild</string>
     <string name="quick_black">Schwarz</string>
     <string name="quick_mode">Hell oder dunkel</string>
     <string name="quick_light">Hell</string>
     <string name="quick_dark">Dunkel</string>
     <string name="quick_system">System</string>
-    <string name="quick_grid">Raster</string>
     <string name="quick_pages">Seiten</string>
     <string name="drawerStyle_pages_info">Seitlich blätterbare Seiten wie auf dem Startbildschirm</string>
     <string name="drawer_grid_portrait">Hochformat</string>
@@ -1236,7 +1173,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="night_surface_hint">Damit die App-Übersicht oder die Seite „Jetzt“ im Nachtmodus hell bleibt, weise der jeweiligen Ansicht in den Farbeinstellungen eine Nachtfarbe zu.</string>
     <string name="widget_padding">Innenabstand</string>
     <string name="widget_pad_same">Wie bei anderen Widgets (%1$s)</string>
-    <string name="menu_color">Farbe</string>
     <string name="widget_color">Widget-Farbe</string>
     <string name="widget_color_phone">Farben des Smartphones</string>
     <string name="widget_color_sample">Widgets mit dem Android-Farbschema verwenden diese Palette</string>
@@ -1260,13 +1196,10 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_isolateTabs_info">Tabs nur durch Tippen auf die Tab-Leiste wechseln, nicht durch seitliches Wischen</string>
     <string name="search_logo">Logo</string>
     <string name="search_logo_search">Lupe</string>
-    <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Schaltflächen</string>
     <string name="search_buttons_info">Du kannst bis zu zwei Schaltflächen am Ende der Suchleiste hinzufügen; ihre Reihenfolge entspricht der Reihenfolge, in der du sie auswählst</string>
     <string name="search_tab_place">Position &amp; Form</string>
     <string name="search_tab_inside">Logo &amp; Schaltflächen</string>
-    <string name="search_maps_any">Karten-App</string>
-    <string name="search_video_any">Video-App</string>
     <string name="set_searchIcons">Symbole der Suchleiste</string>
     <string name="set_legacyIcons">Android-7.1-Symbole</string>
     <string name="set_legacyIcons_info">Das ältere quadratische oder runde App-Symbol verwenden, falls vorhanden</string>
@@ -1320,7 +1253,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_popupItems">Aktionen im Popup-Menü</string>
     <string name="set_longMenu">Menütaste gedrückt halten</string>
     <string name="app_notification_settings">Benachrichtigungseinstellungen der App</string>
-    <string name="add_apps">Apps</string>
     <string name="more_apps">Weitere Apps</string>
     <string name="action_first_in_folder">Erster Eintrag im Ordner</string>
     <string name="set_folderIconSize">Größe der Ordnersymbole</string>
@@ -1383,7 +1315,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="backup_folder_node_phone">Dieses Gerät</string>
     <string name="backup_folder_none">Kein Ordner</string>
     <string name="backup_folder_stage_tap">Tippen zum Wählen</string>
-    <string name="backup_folder_stage_pending">Bereit</string>
     <string name="backup_folder_stage_err">Schreibfehler</string>
     <string name="backup_folder_stage_note">Unverschlüsseltes JSON · Für Sync-Apps</string>
     <string name="backup_status_synced">Synchronisiert</string>
@@ -1464,19 +1395,14 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_clear">Suche löschen</string>
     <string name="search_filter">Ergebnisse filtern</string>
     <string name="search_scope_all">Alle Ergebnisse</string>
-    <string name="search_scope_apps">Apps</string>
     <string name="search_scope_contacts">Kontakte</string>
-    <string name="search_scope_settings">Einstellungen</string>
     <string name="search_scope_calendar">Kalender</string>
     <string name="search_scope_bookmarks">Lesezeichen</string>
     <string name="search_scope_notes">Notizen</string>
     <string name="search_scope_shortcuts">Verknüpfungen</string>
     <string name="search_scope_clock">Weltuhr</string>
     <string name="search_cat_engine">Suchen mit</string>
-    <string name="search_cat_shortcuts">Verknüpfungen</string>
-    <string name="search_cat_contacts">Kontakte</string>
     <string name="search_cat_calendar">Kalender</string>
-    <string name="search_cat_bookmarks">Lesezeichen</string>
     <string name="search_cat_notes">Notizen</string>
     <string name="search_cat_folders">Ordner &amp; Tabs</string>
     <string name="search_cat_settings">Geräteeinstellungen</string>
@@ -1484,8 +1410,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_badge_calc">Rechner</string>
     <string name="search_badge_convert">Einheitenumrechnung</string>
     <string name="search_badge_date">Datum &amp; Uhrzeit</string>
-    <string name="search_badge_clock">Weltuhr</string>
-    <string name="search_badge_color">Farbe</string>
     <string name="search_badge_phone">Telefonnummer</string>
     <string name="search_badge_link">Weblink</string>
     <string name="search_badge_timer">Timer</string>
@@ -1504,7 +1428,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_action_meet">Meet</string>
     <string name="search_action_open">Öffnen</string>
     <string name="search_action_save_bookmark">Lesezeichen speichern</string>
-    <string name="search_action_save_note">Notiz speichern</string>
     <string name="search_action_start_timer">Timer starten</string>
     <string name="search_action_set_alarm">Wecker stellen</string>
     <string name="search_open_browser">Im Browser öffnen</string>
@@ -1545,12 +1468,10 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sec_search_section_aliases">Bereichs- &amp; Werkzeug-Aliasse</string>
     <string name="sec_search_behavior">Ranking &amp; Verlauf</string>
     <string name="sec_search_nicknames">Spitznamen &amp; Sofort-Auslöser</string>
-    <string name="sec_search_bookmarks">Lesezeichen</string>
     <string name="sec_search_notes">Schnelle Notizen</string>
     <string name="search_add_engine">Eigene Suchmaschine hinzufügen</string>
     <string name="search_edit_engine">Eigene Suchmaschine bearbeiten</string>
     <string name="search_engine_name_hint">Name der Suchmaschine (z. B. MDN, GitHub)</string>
-    <string name="search_engine_url_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="search_engine_aliases_hint">Aliasse (durch Kommas getrennt, z. B. gh, code)</string>
     <string name="search_engine_browser">Mit Browser öffnen</string>
     <string name="search_engine_browser_default">Systemstandard</string>
@@ -1610,19 +1531,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="page_usage_access">Zugriff auf Nutzungsdaten</string>
     <string name="page_overlay">Über anderen Apps einblenden</string>
     <string name="page_unknown_apps">Unbekannte Apps installieren</string>
-    <string name="page_android_settings">Android-Einstellungen</string>
     <string name="clipboard_label">Zwischenablage</string>
     <string name="clipboard_open_url">%1$s öffnen</string>
     <string name="clipboard_call_number">%1$s anrufen</string>
-    <string name="clipboard_action_save">Speichern</string>
-    <string name="clipboard_action_sms">SMS</string>
     <string name="clipboard_action_inspect">Prüfen</string>
     <string name="clipboard_dismiss">Vorschlag aus der Zwischenablage schließen</string>
     <string name="clipboard_copied">%1$s kopiert</string>
     <string name="now_notes_bookmarks">Notizen &amp; Lesezeichen</string>
     <string name="now_notes_hide">Notizen &amp; Lesezeichen ausblenden</string>
     <string name="now_add_note">Notiz hinzufügen</string>
-    <string name="search_cat_commands">Befehle</string>
     <string name="search_commands_page">Befehle</string>
     <string name="search_commands_page_info">Links und App-Bildschirme aus der Suche öffnen</string>
     <string name="search_commands_info" formatted="false">Ein Befehl öffnet einen Link oder einen Bildschirm in einer App. Gib sein Wort in die Suche ein, dann das Gesuchte: „mail ann@example.com“. In einem Link steht %s für deine Eingabe.</string>
@@ -1666,7 +1583,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="nightIconPack_same">Wie tagsüber</string>
     <string name="nightIconPack_short">Nacht: %1$s</string>
     <string name="tab_icon_calendar">Kalender</string>
-    <string name="tab_icon_clock">Uhr</string>
     <string name="tab_icon_search">Suche</string>
     <string name="tab_icon_mic">Stimme</string>
     <string name="tab_icon_person">Kontakte</string>
@@ -1683,7 +1599,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="tab_icon_note">Notizen</string>
     <string name="tab_icon_image">Fotos</string>
     <string name="tab_icon_sun">Tag</string>
-    <string name="tab_icon_moon">Nacht</string>
     <string name="tab_icon_sparkle">KI</string>
     <string name="tab_icon_widgets">Widgets</string>
     <string name="tab_icon_layers">Ebenen</string>

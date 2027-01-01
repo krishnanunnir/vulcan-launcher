@@ -3,7 +3,7 @@ package dev.vulcanlauncher.settings
 import android.view.View
 import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.home.NOW_MEDIA_HIDDEN
@@ -36,9 +36,9 @@ fun SettingsActivity.searchEngineRow(): View {
     val custom = searchTemplate(looks[c])
     val options =
         c.values.indices.map { choiceName(c, it) } +
-            (custom?.let { android.net.Uri.parse(it).host?.removePrefix("www.") } ?: getString(R.string.engine_custom))
+            (custom?.let { android.net.Uri.parse(it).host?.removePrefix("www.") } ?: getString(S.s.engine_custom))
     val chosen = if (custom != null) c.values.size else c.values.indexOf(looks[c]).coerceAtLeast(0)
-    val gateNote = if (!webOn) text(getString(R.string.search_engine_unused), 13f, m3.onSurfaceVariant) else null
+    val gateNote = if (!webOn) text(getString(S.s.search_engine_unused), 13f, m3.onSurfaceVariant) else null
     return wrappingChipsRow(
             title = getString(c.title),
             options = options,
@@ -69,7 +69,7 @@ fun SettingsActivity.searchEngineRow(): View {
 /** Asks for a custom engine's web address, with %s where the query goes. One that can't be used stays to be fixed. */
 private fun SettingsActivity.askSearchTemplate(current: String, onPicked: (String) -> Unit) {
     val input =
-        field(current, getString(R.string.engine_custom_hint)).apply {
+        field(current, getString(S.s.engine_custom_hint)).apply {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             setSelection(length())
         }
@@ -80,20 +80,20 @@ private fun SettingsActivity.askSearchTemplate(current: String, onPicked: (Strin
             setPadding(p, (12 * dp).roundToInt(), p, (4 * dp).roundToInt())
             addView(input, LinearLayout.LayoutParams(-1, -2))
             addView(
-                text(getString(R.string.engine_custom_info), 13f, m3.onSurfaceVariant),
+                text(getString(S.s.engine_custom_info), 13f, m3.onSurfaceVariant),
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).roundToInt() },
             )
         }
     val d =
         sheet()
-            .setTitle(R.string.engine_custom_title)
+            .setTitle(S.s.engine_custom_title)
             .setView(box)
-            .setPositiveButton(R.string.ok, null)
-            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(S.s.ok, null)
+            .setNegativeButton(S.s.cancel, null)
             .show()
     d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
         val code = normalizeUrlInput(input.text.toString())?.let { "url:$it" }
-        if (code == null || searchTemplate(code) == null) toast(getString(R.string.engine_custom_invalid))
+        if (code == null || searchTemplate(code) == null) toast(getString(S.s.engine_custom_invalid))
         else {
             d.dismiss()
             onPicked(code)
@@ -110,7 +110,7 @@ fun SettingsActivity.nowPage(list: LinearLayout) {
     val masterRow =
         sheetToggle(
                 title = getString(master.title),
-                summary = getString(if (nowOn) R.string.now_page_on_info else R.string.set_nowPage_info),
+                summary = getString(if (nowOn) S.s.now_page_on_info else S.s.set_nowPage_info),
                 checked = nowOn,
                 enabled = true,
             ) { on ->
@@ -138,10 +138,10 @@ fun SettingsActivity.nowPage(list: LinearLayout) {
     }
 
     if (nowOn) {
-        panel(list, getString(R.string.sec_cards), cardRows)
+        panel(list, getString(S.s.sec_cards), cardRows)
     } else {
         list.addView(
-            legend(getString(R.string.sec_cards), 12f).apply {
+            legend(getString(S.s.sec_cards), 12f).apply {
                 setPaddingRelative((32 * dp).toInt(), (20 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
             },
         )
@@ -154,7 +154,7 @@ fun SettingsActivity.nowPage(list: LinearLayout) {
                 clipToOutline = true
                 setPadding(0, (4 * dp).roundToInt(), 0, (4 * dp).roundToInt())
                 addView(
-                    text(getString(R.string.now_cards_unused), 13f, m3.onSurfaceVariant).apply {
+                    text(getString(S.s.now_cards_unused), 13f, m3.onSurfaceVariant).apply {
                         setPaddingRelative(
                             (16 * dp).roundToInt(),
                             (10 * dp).roundToInt(),
@@ -183,7 +183,7 @@ fun SettingsActivity.nowPage(list: LinearLayout) {
     }
 
     list.addView(
-        text(getString(R.string.now_cards_info), 13f, m3.onSurfaceVariant).apply {
+        text(getString(S.s.now_cards_info), 13f, m3.onSurfaceVariant).apply {
             setPaddingRelative(
                 (24 * dp).roundToInt(),
                 (6 * dp).roundToInt(),
@@ -203,8 +203,8 @@ private fun SettingsActivity.hiddenMediaRow(enabled: Boolean): View? {
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
             .getOrDefault(pkg)
     }
-    val footer = text(getString(R.string.now_media_hidden_info), 13f, m3.onSurfaceVariant)
-    return wrappingChipsRow(getString(R.string.now_media_hidden), names, -1, enabled, footer) { i ->
+    val footer = text(getString(S.s.now_media_hidden_info), 13f, m3.onSurfaceVariant)
+    return wrappingChipsRow(getString(S.s.now_media_hidden), names, -1, enabled, footer) { i ->
         store.edit { data.putString(NOW_MEDIA_HIDDEN, (hidden - hidden[i]).joinToString(",")) }
         refresh()
     }

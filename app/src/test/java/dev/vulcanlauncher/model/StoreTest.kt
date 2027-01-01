@@ -13,13 +13,13 @@ import org.junit.Test
 class StoreTest {
     @Test
     fun refusedBackupsSayWhy() {
-        assertEquals(dev.vulcanlauncher.R.string.backup_empty, notBackupReason(" \n"))
-        assertEquals(dev.vulcanlauncher.R.string.backup_empty, notBackupReason("\uFEFF"))
-        assertEquals(dev.vulcanlauncher.R.string.backup_other_launcher, notBackupReason("PK\u0003\u0004rest"))
-        assertEquals(dev.vulcanlauncher.R.string.backup_newer, notBackupReason("""{"format":"vulcan-backup-9"}"""))
-        assertEquals(dev.vulcanlauncher.R.string.not_vulcan_backup, notBackupReason("""{"format":"vulcan-backup-2"}"""))
-        assertEquals(dev.vulcanlauncher.R.string.not_vulcan_backup, notBackupReason("""{"a":1}"""))
-        assertEquals(dev.vulcanlauncher.R.string.not_vulcan_backup, notBackupReason("<html>"))
+        assertEquals(dev.vulcanlauncher.S.s.backup_empty, notBackupReason(" \n"))
+        assertEquals(dev.vulcanlauncher.S.s.backup_empty, notBackupReason("\uFEFF"))
+        assertEquals(dev.vulcanlauncher.S.s.backup_other_launcher, notBackupReason("PK\u0003\u0004rest"))
+        assertEquals(dev.vulcanlauncher.S.s.backup_newer, notBackupReason("""{"format":"vulcan-backup-9"}"""))
+        assertEquals(dev.vulcanlauncher.S.s.not_vulcan_backup, notBackupReason("""{"format":"vulcan-backup-2"}"""))
+        assertEquals(dev.vulcanlauncher.S.s.not_vulcan_backup, notBackupReason("""{"a":1}"""))
+        assertEquals(dev.vulcanlauncher.S.s.not_vulcan_backup, notBackupReason("<html>"))
     }
 
     @Test
@@ -874,11 +874,11 @@ class StoreTest {
                     "s$it"
                 }
                 .toString()
-        val recovered = blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", backup))
+        val recovered = blankStoreRecovery(hasItems = false, userReset = false, backups = listOf("", backup))
         assertTrue(recovered != null && "layout" in recovered && recovered["looks"]?.get("cols") == "6")
-        assertEquals(null, blankStoreRecovery(hasItems = true, userReset = false, backups = sequenceOf(backup)))
-        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = true, backups = sequenceOf(backup)))
-        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", "{bad")))
+        assertEquals(null, blankStoreRecovery(hasItems = true, userReset = false, backups = listOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = true, backups = listOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = false, backups = listOf("", "{bad")))
         assertTrue(USER_RESET in PASSING_STATE)
         assertFalse(restoredKey("data", USER_RESET))
     }

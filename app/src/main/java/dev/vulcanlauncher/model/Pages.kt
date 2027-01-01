@@ -118,3 +118,16 @@ fun withoutCustomIcons(items: List<Item>): Pair<List<Item>, Int> {
  * this build reads.
  */
 fun savesNow(automatic: Boolean, readable: () -> Boolean) = !automatic || readable()
+
+/** [this] split into consecutive lists of at most [size] items (avoiding stdlib `chunked` coroutine machinery). */
+fun <T> List<T>.chunks(size: Int): List<List<T>> {
+    require(size > 0)
+    if (isEmpty()) return emptyList()
+    val out = ArrayList<List<T>>((this.size + size - 1) / size)
+    var i = 0
+    while (i < this.size) {
+        out += ArrayList(subList(i, minOf(i + size, this.size)))
+        i += size
+    }
+    return out
+}

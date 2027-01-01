@@ -62,6 +62,7 @@ import dev.vulcanlauncher.model.isNight
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.layoutIn
 import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.pinsByApp
 import dev.vulcanlauncher.model.profileOf
@@ -151,13 +152,13 @@ class ParityTest {
         assertTrue(GESTURE_DEFAULTS.all { it in ACTIONS })
         // A fake string lookup that shows which resource and arguments were used.
         val t = { id: Int, args: Array<Any> -> "$id:" + args.joinToString() }
-        assertEquals("${R.string.action_jump_to_page}:3", actionName("page:2", t))
-        assertEquals("${R.string.action_open_app}:Clock", actionName("app:a/b/0", t) { "Clock" })
-        assertEquals("${R.string.action_lock}:", actionName("lock", t))
-        assertEquals("${R.string.action_none}:", actionName("bogus", t))
+        assertEquals("${S.s.action_jump_to_page}:3", actionName("page:2", t))
+        assertEquals("${S.s.action_open_app}:Clock", actionName("app:a/b/0", t) { "Clock" })
+        assertEquals("${S.s.action_lock}:", actionName("lock", t))
+        assertEquals("${S.s.action_none}:", actionName("bogus", t))
         assertEquals(13, GESTURE_KEYS.size) // 13 home gestures
-        assertEquals("${R.string.action_open_folder}:", actionName("folder", t))
-        assertEquals("${R.string.action_first_in_folder}:", actionName("first", t))
+        assertEquals("${S.s.action_open_folder}:", actionName("folder", t))
+        assertEquals("${S.s.action_first_in_folder}:", actionName("first", t))
     }
 
     @Test
@@ -168,7 +169,7 @@ class ParityTest {
             .forEach { assertNull(it, shortcutAction(it)) }
         val t = { id: Int, args: Array<Any> -> "$id:" + args.joinToString() }
         assertEquals("Mom", actionName(code, t) { if (it == code) "Mom" else null })
-        assertEquals("${R.string.app_shortcut}:", actionName(code, t))
+        assertEquals("${S.s.app_shortcut}:", actionName(code, t))
         // Kept pinned: home's own, a folder's, an icon swipe's (up or down) and a gesture's; never an unrelated app's.
         val items =
             listOf(
@@ -576,8 +577,8 @@ class ParityTest {
         val dock = Item(DOCK, 2, 0, pkg = "d")
         val up = scaleItems(listOf(icon, widget, dock), 2)
         assertEquals(listOf(Item(0, 4, 6, 2, 2, pkg = "a"), Item(0, 2, 0, 6, 4, widgetId = 4), dock), up)
-        assertEquals(listOf(icon, widget, dock), scaleItems(up, -2))
-        assertEquals(Item(0, 1, 1, 1, 1, pkg = "x"), scaleItems(listOf(Item(0, 3, 3, 1, 1, pkg = "x")), -2)[0])
+        assertEquals(listOf(icon, widget, dock), layoutIn(up, 2, 1))
+        assertEquals(Item(0, 1, 1, 1, 1, pkg = "x"), layoutIn(listOf(Item(0, 3, 3, 1, 1, pkg = "x")), 2, 1)[0])
     }
 
     @Test

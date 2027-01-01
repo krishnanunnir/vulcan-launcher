@@ -40,8 +40,17 @@ fun cellEdge(index: Int, count: Int, spanPx: Int): Int =
     if (count <= 0) 0 else ((index.toLong() * spanPx) / count).toInt()
 
 /** [items] with [item] moved last, so it draws over the others ([front]), or first, under them. */
-fun restacked(items: List<Item>, item: Item, front: Boolean): List<Item> =
-    if (item !in items) items else (items - item).let { if (front) it + item else listOf(item) + it }
+fun restacked(items: List<Item>, item: Item, front: Boolean): List<Item> {
+    val idx = items.indexOfFirst { it === item }.takeIf { it >= 0 } ?: items.indexOf(item)
+    if (idx < 0) return items
+    val target = if (front) items.lastIndex else 0
+    if (idx == target) return items
+    return ArrayList<Item>(items.size).apply {
+        if (!front) add(items[idx])
+        for (i in items.indices) if (i != idx) add(items[i])
+        if (front) add(items[idx])
+    }
+}
 
 /**
  * A grid span set up for portrait, scaled to the screen's current length [now] along that axis ([portrait] is that
@@ -93,15 +102,23 @@ fun fitItems(
                 }
             else emptyList()
         val pageOrder = (listOf(item.page) + (0 until pages)).filter { it in 0 until pages }.distinct()
-        val homeSpots =
-            homeSizes.asSequence().flatMap { (w, h) ->
-                pageOrder.asSequence().flatMap { p ->
-                    (0 until rows).asSequence().flatMap { y ->
-                        (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = w, h = h) }
+        var chosen: Item? = dockSpots.firstOrNull(::free)
+        if (chosen == null) {
+            outer@ for ((w, h) in homeSizes) {
+                for (p in pageOrder) {
+                    for (y in 0 until rows) {
+                        for (x in 0 until cols) {
+                            val cand = item.copy(page = p, x = x, y = y, w = w, h = h)
+                            if (free(cand)) {
+                                chosen = cand
+                                break@outer
+                            }
+                        }
                     }
                 }
             }
-        placed += (dockSpots.asSequence() + homeSpots).firstOrNull(::free) ?: item
+        }
+        placed += chosen ?: item
     }
     return placed
 }
@@ -159,37 +176,10 @@ fun movePage(items: List<Item>, from: Int, to: Int): List<Item> = items.map {
     }
 }
 
-/** Converts home items between normal and subgrid (half-cell) coordinates. [factor] is 2 to enable, -2 to disable. */
-fun scaleItems(items: List<Item>, factor: Int): List<Item> {
-    if (factor > 0)
-        return items.map {
-            if (isDock(it.page)) it.copy(homeW = it.homeW * factor, homeH = it.homeH * factor)
-            else it.copy(x = it.x * factor, y = it.y * factor, w = it.w * factor, h = it.h * factor)
-        }
-    val f = -factor
-    val out = ArrayList<Item>(items.size)
-    for (it in items) {
-        if (isDock(it.page)) {
-            // Rounded up: a size that was set stays set.
-            out += it.copy(homeW = (it.homeW + f - 1) / f, homeH = (it.homeH + f - 1) / f)
-            continue
-        }
-        val (w, h) = maxOf(1, it.w / f) to maxOf(1, it.h / f)
-        // Rounding down can stack two items that shared one big cell; one that would rounds up instead. An overlap that
-        // was already there (widget overlap) stays, and a spot rounded off the grid is moved by fitItems.
-        fun clash(c: Item) =
-            out.indices.any { j ->
-                val o = out[j]
-                val was = items[j]
-                o.page == c.page &&
-                    overlaps(c.x, c.y, w, h, o.x, o.y, o.w, o.h) &&
-                    !overlaps(it.x, it.y, it.w, it.h, was.x, was.y, was.w, was.h)
-            }
-        val (fx, fy, cx, cy) = listOf(it.x / f, it.y / f, (it.x + f - 1) / f, (it.y + f - 1) / f)
-        val spots = listOf(fx to fy, cx to fy, fx to cy, cx to cy).map { (x, y) -> it.copy(x = x, y = y, w = w, h = h) }
-        out += spots.firstOrNull { c -> !clash(c) } ?: spots[0]
-    }
-    return out
+/** Scales home items up into subgrid coordinates by positive [factor] (scale-down uses `Store.layoutIn`). */
+fun scaleItems(items: List<Item>, factor: Int): List<Item> = items.map {
+    if (isDock(it.page)) it.copy(homeW = it.homeW * factor, homeH = it.homeH * factor)
+    else it.copy(x = it.x * factor, y = it.y * factor, w = it.w * factor, h = it.h * factor)
 }
 
 /**

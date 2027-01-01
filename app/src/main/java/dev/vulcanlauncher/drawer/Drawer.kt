@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.GroupChild
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeRoot
@@ -69,6 +70,7 @@ import dev.vulcanlauncher.model.allAt
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabIcon
 import dev.vulcanlauncher.model.allTabName
+import dev.vulcanlauncher.model.chunks
 import dev.vulcanlauncher.model.drawerList
 import dev.vulcanlauncher.model.drawerListWithShortcuts
 import dev.vulcanlauncher.model.drawerOrdering
@@ -132,7 +134,7 @@ import kotlin.math.abs
 
 internal data class TabChipBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
-internal data class TabStripLayout(val width: Int, val height: Int, val chips: List<TabChipBounds>)
+internal class TabStripLayout(val width: Int, val height: Int, val chips: List<TabChipBounds>)
 
 /**
  * Responsive typography and spacing for the drawer's tab strip across phones and tablets (#214): keeps breathing room
@@ -221,7 +223,7 @@ internal fun layoutTabChips(
         val nextWidth = if (line.isEmpty()) w else lineWidth + gap + w
         if (line.isNotEmpty() && nextWidth > rowWidth) {
             lines += line to lineWidth
-            line = mutableListOf(w)
+            line = ArrayList<Int>(4).apply { add(w) }
             lineWidth = w
         } else {
             line += w
@@ -686,7 +688,7 @@ class Drawer(private val a: MainActivity) {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
     private val filterButton =
-        a.iconButton("filter", a.getString(R.string.search_filter), barInk2) { showScopeMenu() }
+        a.iconButton("filter", a.getString(S.s.search_filter), barInk2) { showScopeMenu() }
             .apply { visibility = View.GONE }
     /**
      * The pinned filter: a soft pill in sentence case with a round ×. It fills the bar's height, so the whole height is
@@ -765,7 +767,7 @@ class Drawer(private val a: MainActivity) {
         else null
     private val search: EditText =
         EditText(a).apply {
-            hint = a.getString(R.string.search_apps)
+            hint = a.getString(S.s.search_apps)
             textSize = if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) 15f else 16f
             setSingleLine()
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -945,7 +947,7 @@ class Drawer(private val a: MainActivity) {
                         },
                     )
                     addView(
-                        a.text(a.getString(R.string.private_locked), 16f, m3.onSurface).apply {
+                        a.text(a.getString(S.s.private_locked), 16f, m3.onSurface).apply {
                             gravity = Gravity.CENTER
                         },
                         LinearLayout.LayoutParams(-2, -2).apply {
@@ -954,7 +956,7 @@ class Drawer(private val a: MainActivity) {
                         },
                     )
                     addView(
-                        a.tonalButton(a.getString(R.string.unlock), m3) { a.repo.spaces.setPrivateLocked(false) },
+                        a.tonalButton(a.getString(S.s.unlock), m3) { a.repo.spaces.setPrivateLocked(false) },
                         LinearLayout.LayoutParams(-2, -2),
                     )
                 }
@@ -1092,7 +1094,7 @@ class Drawer(private val a: MainActivity) {
                     LinearLayout.LayoutParams((16 * a.dp).toInt(), (16 * a.dp).toInt()),
                 )
                 addView(
-                    a.text(a.getString(R.string.private_space), 14f, m3.onSurface, medium = true).apply {
+                    a.text(a.getString(S.s.private_space), 14f, m3.onSurface, medium = true).apply {
                         setSingleLine()
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     },
@@ -1100,18 +1102,18 @@ class Drawer(private val a: MainActivity) {
                 )
                 if (locked)
                     addView(
-                        a.tonalButton(a.getString(R.string.unlock), m3) { a.repo.spaces.setPrivateLocked(false) },
+                        a.tonalButton(a.getString(S.s.unlock), m3) { a.repo.spaces.setPrivateLocked(false) },
                     )
                 else {
                     privateMarketIntent()?.let { market ->
                         addView(
-                            a.iconButton("download", a.getString(R.string.private_install), m3.onSurfaceVariant) {
+                            a.iconButton("download", a.getString(S.s.private_install), m3.onSurfaceVariant) {
                                 installInPrivateSpace(market)
                             },
                         )
                     }
                     addView(
-                        a.iconButton("lock", a.getString(R.string.private_lock), m3.onSurfaceVariant) {
+                        a.iconButton("lock", a.getString(S.s.private_lock), m3.onSurfaceVariant) {
                             a.repo.spaces.setPrivateLocked(true)
                         },
                     )
@@ -1123,15 +1125,15 @@ class Drawer(private val a: MainActivity) {
             val shown =
                 oneRow(apps.map { Entry.AppE(it) }, gridCols * 2, false) { more ->
                     Entry.ActionE(
-                        a.getString(R.string.more_apps),
+                        a.getString(S.s.more_apps),
                         GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = "+$more"),
-                        a.resources.getQuantityString(R.plurals.more_apps_count, more, more),
+                        a.resources.getQuantityString(S.p.more_apps_count, more, more),
                     ) {
                         showTab(PRIVATE_TAB)
                     }
                 }
             // Empty slots keep each icon in its grid column, as the frequent row does.
-            for (row in shown.chunked(gridCols)) card.addView(
+            for (row in shown.chunks(gridCols)) card.addView(
                 LinearLayout(a).apply {
                     for (i in 0 until gridCols) addView(
                         row.getOrNull(i)?.let { e ->
@@ -1190,7 +1192,7 @@ class Drawer(private val a: MainActivity) {
         val locked = a.repo.spaces.privateLocked
         privateBar.addView(
             a.text(
-                a.getString(if (locked) R.string.private_locked else R.string.private_space),
+                a.getString(if (locked) S.s.private_locked else S.s.private_space),
                 14f,
                 m3.onSurfaceVariant,
                 medium = true,
@@ -1201,14 +1203,14 @@ class Drawer(private val a: MainActivity) {
         val market = if (locked) null else privateMarketIntent()
         if (market != null)
             privateBar.addView(
-                a.iconButton("download", a.getString(R.string.private_install), m3.onSurfaceVariant) {
+                a.iconButton("download", a.getString(S.s.private_install), m3.onSurfaceVariant) {
                     installInPrivateSpace(market)
                 },
             )
         privateBar.addView(
             a.iconButton(
                 if (locked) "unlock" else "lock",
-                a.getString(if (locked) R.string.private_unlock else R.string.private_lock),
+                a.getString(if (locked) S.s.private_unlock else S.s.private_lock),
                 m3.onSurfaceVariant,
             ) {
                 a.repo.spaces.setPrivateLocked(!locked)
@@ -1221,7 +1223,7 @@ class Drawer(private val a: MainActivity) {
         val paused = a.repo.spaces.workPaused
         workBar.addView(
             a.text(
-                a.getString(if (paused) R.string.work_paused else R.string.work_resumed),
+                a.getString(if (paused) S.s.work_paused else S.s.work_resumed),
                 14f,
                 m3.onSurfaceVariant,
                 medium = true,
@@ -1231,7 +1233,7 @@ class Drawer(private val a: MainActivity) {
         workBar.addView(
             a.iconButton(
                 if (paused) "play" else "pause",
-                a.getString(R.string.action_work),
+                a.getString(S.s.action_work),
                 m3.onSurfaceVariant,
             ) {
                 a.homeMenus.perform("work")
@@ -1386,7 +1388,7 @@ class Drawer(private val a: MainActivity) {
                         // The bar's full height, so the field TalkBack focuses is a 48 dp target too.
                         addView(search, LinearLayout.LayoutParams(0, -1, 1f))
                         clearButton =
-                            a.iconButton("close", a.getString(R.string.search_clear), barInk2) {
+                            a.iconButton("close", a.getString(S.s.search_clear), barInk2) {
                                     unpin()
                                     allAppsFor = null
                                     search.text.clear()
@@ -1395,13 +1397,13 @@ class Drawer(private val a: MainActivity) {
                                 .apply { visibility = View.GONE }
                         addView(clearButton)
                         micButton =
-                            a.iconButton("mic", a.getString(R.string.voice_search), barInk2) {
+                            a.iconButton("mic", a.getString(S.s.action_voice), barInk2) {
                                     a.homeMenus.perform("voice")
                                 }
                                 .apply { visibility = View.GONE }
                         addView(micButton)
                         addView(filterButton)
-                        menuButton = a.iconButton("more", a.getString(R.string.more_options), barInk2) { menu() }
+                        menuButton = a.iconButton("more", a.getString(S.s.more_options), barInk2) { menu() }
                         addView(menuButton)
                         setOnClickListener { focusSearch() }
                         if (barOff) visibility = View.GONE
@@ -2211,13 +2213,13 @@ class Drawer(private val a: MainActivity) {
                 if (a.looks.str("frequent") != "shortcuts") emptyList()
                 else
                     frequentShortcuts(
-                            launches
-                                .keys()
-                                .asSequence()
-                                .filter { it.startsWith("shortcut:") }
-                                .associateWith {
-                                    launches.optInt(it)
-                                },
+                            LinkedHashMap<String, Int>().apply {
+                                val ks = launches.keys()
+                                while (ks.hasNext()) {
+                                    val k = ks.next()
+                                    if (k.startsWith("shortcut:")) put(k, launches.optInt(k))
+                                }
+                            },
                             { pkg, user ->
                                 snapshot.values.any {
                                     it.pkg == pkg && it.serial == user && spaces.shows(it, Surface.SUGGEST, hidden)
@@ -2358,15 +2360,15 @@ class Drawer(private val a: MainActivity) {
     private fun scopeName(scope: SearchScope): String =
         a.getString(
             when (scope) {
-                SearchScope.ALL -> R.string.search_scope_all
-                SearchScope.APPS -> R.string.search_scope_apps
-                SearchScope.CONTACTS -> R.string.search_scope_contacts
-                SearchScope.SETTINGS -> R.string.search_scope_settings
-                SearchScope.CALENDAR -> R.string.search_scope_calendar
-                SearchScope.BOOKMARKS -> R.string.search_scope_bookmarks
-                SearchScope.NOTES -> R.string.search_scope_notes
-                SearchScope.SHORTCUTS -> R.string.search_scope_shortcuts
-                SearchScope.WORLD_CLOCK -> R.string.search_scope_clock
+                SearchScope.ALL -> S.s.search_scope_all
+                SearchScope.APPS -> S.s.now_card_apps
+                SearchScope.CONTACTS -> S.s.search_scope_contacts
+                SearchScope.SETTINGS -> S.s.settings
+                SearchScope.CALENDAR -> S.s.search_scope_calendar
+                SearchScope.BOOKMARKS -> S.s.search_scope_bookmarks
+                SearchScope.NOTES -> S.s.search_scope_notes
+                SearchScope.SHORTCUTS -> S.s.search_scope_shortcuts
+                SearchScope.WORLD_CLOCK -> S.s.search_scope_clock
             },
         )
 
@@ -2454,7 +2456,7 @@ class Drawer(private val a: MainActivity) {
         menuButton.visibility = if (!hasText && !hasScope && !live) View.VISIBLE else View.GONE
         if (chipName != null) {
             scopeChip.text = chipName
-            scopeChip.contentDescription = a.getString(R.string.search_clear_filter, chipName)
+            scopeChip.contentDescription = a.getString(S.s.search_clear_filter, chipName)
             scopeChip.visibility = View.VISIBLE
             searchIcon.visibility = View.GONE
         } else {
@@ -2464,8 +2466,8 @@ class Drawer(private val a: MainActivity) {
         // The empty field names what a pinned filter searches: "Search YouTube", "Search Notes".
         val pinnedName = explicitEngine?.name ?: explicitScope.takeIf { it != SearchScope.ALL }?.let(::scopeName)
         search.hint =
-            if (pinnedName != null) a.getString(R.string.search_scope_hint, pinnedName)
-            else if (live) a.getString(R.string.search_hint_live) else a.getString(R.string.search_apps)
+            if (pinnedName != null) a.getString(S.s.search_scope_hint, pinnedName)
+            else if (live) a.getString(S.s.search_hint_live) else a.getString(S.s.search_apps)
     }
 
     /**
@@ -2522,7 +2524,7 @@ class Drawer(private val a: MainActivity) {
             },
             onClearAll = {
                 a.store.clearSearchHistory()
-                a.toast(R.string.search_history_cleared)
+                a.toast(S.s.search_history_cleared)
                 updateHistoryStrip()
             },
         )
@@ -2572,7 +2574,7 @@ class Drawer(private val a: MainActivity) {
                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
                         }
-                            .onFailure { a.toast(R.string.no_app_handles) }
+                            .onFailure { a.toast(S.s.no_app_handles) }
                     }
                     is dev.vulcanlauncher.model.ClipboardHit.PhoneHit -> {
                         runCatching {
@@ -2585,7 +2587,7 @@ class Drawer(private val a: MainActivity) {
                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
                         }
-                            .onFailure { a.toast(R.string.no_app_handles) }
+                            .onFailure { a.toast(S.s.no_app_handles) }
                     }
                     is dev.vulcanlauncher.model.ClipboardHit.UnitHit -> copyResult(h.conversion)
                     is dev.vulcanlauncher.model.ClipboardHit.CalcHit -> copyResult(h.result)
@@ -2609,7 +2611,7 @@ class Drawer(private val a: MainActivity) {
                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
                         }
-                            .onFailure { a.toast(R.string.no_app_handles) }
+                            .onFailure { a.toast(S.s.no_app_handles) }
                     }
                     else -> inspectInSearch(h.rawText)
                 }
@@ -2834,9 +2836,9 @@ class Drawer(private val a: MainActivity) {
                 val apps =
                     oneRow(matchedApps, previewLimit, expandedApps) { more ->
                         Entry.ActionE(
-                            a.getString(R.string.more_apps),
+                            a.getString(S.s.more_apps),
                             GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = "+$more"),
-                            a.resources.getQuantityString(R.plurals.more_apps_count, more, more),
+                            a.resources.getQuantityString(S.p.more_apps_count, more, more),
                         ) {
                             allAppsFor = pq
                             refresh()
@@ -3002,14 +3004,13 @@ class Drawer(private val a: MainActivity) {
         empty.text =
             when {
                 // A filter with nothing found says why: its search is off or not allowed, or there's nothing in it.
-                scopeOff -> a.getString(R.string.search_scope_off, scopeName(scope))
-                scope != SearchScope.ALL && shown.isEmpty() ->
-                    a.getString(R.string.search_scope_empty, scopeName(scope))
-                else -> a.getString(R.string.no_apps_match, shown)
+                scopeOff -> a.getString(S.s.search_scope_off, scopeName(scope))
+                scope != SearchScope.ALL && shown.isEmpty() -> a.getString(S.s.search_scope_empty, scopeName(scope))
+                else -> a.getString(S.s.no_apps_match, shown)
             }
         // Nothing opened here yet on the Recent tab: it says what the tab is for instead of standing empty (#166).
         val recentEmpty = !activeSearch && tab == "recent" && entries.isEmpty()
-        if (recentEmpty) empty.text = a.getString(R.string.recent_empty)
+        if (recentEmpty) empty.text = a.getString(S.s.recent_empty)
         val awaitingEngineQuery = lastParsed?.engine != null && lastParsed?.query.isNullOrEmpty()
         empty.visibility =
             if (recentEmpty || activeSearch && !isBlankAlone && !awaitingEngineQuery && entries.isEmpty() && !hasRich)
@@ -3227,9 +3228,9 @@ class Drawer(private val a: MainActivity) {
             key to
                 when (key) {
                     "" -> a.allTabName()
-                    PRIVATE_TAB -> a.getString(R.string.tab_private)
-                    "work" -> a.getString(R.string.tab_work)
-                    "recent" -> a.getString(R.string.tab_recent)
+                    PRIVATE_TAB -> a.getString(S.s.tab_private)
+                    "work" -> a.getString(S.s.tab_work)
+                    "recent" -> a.getString(S.s.tab_recent)
                     else -> key
                 }
         }
@@ -3391,11 +3392,11 @@ class Drawer(private val a: MainActivity) {
             setOnLongClickListener { v ->
                 a.homeMenus.showMenu(a.homeMenus.screenRect(v), narrow = true) {
                     addView(
-                        a.listItem(a.symbol("close"), a.getString(R.string.dont_suggest), dense = true) {
+                        a.listItem(a.symbol("close"), a.getString(S.s.dont_suggest), dense = true) {
                             a.homeMenus.closeMenu()
                             a.store.suggest(code, false)
                             refresh()
-                            a.snackbar(a.getString(R.string.not_suggested, e.label)) {
+                            a.snackbar(a.getString(S.s.not_suggested, e.label)) {
                                 a.store.suggest(code, true)
                                 refresh()
                             }
@@ -3446,7 +3447,7 @@ class Drawer(private val a: MainActivity) {
                 ?: pager
                     .current // kept through a rebuild; forgetPosition() does the reset when positions aren't remembered
         pager.removeAllViews()
-        val chunks = entries.chunked(cols * rows).ifEmpty { listOf(emptyList()) }
+        val chunks = entries.chunks(cols * rows).ifEmpty { listOf(emptyList()) }
         val target = page.coerceIn(0, chunks.size - 1)
         val deferredLoads = ArrayList<Pair<IconView, App>>()
         chunks.forEachIndexed { pageIdx, chunk ->
@@ -3599,7 +3600,7 @@ class Drawer(private val a: MainActivity) {
                                 waiters += ref
                                 false
                             } else {
-                                shortcutWaiters[flightKey] = mutableListOf(ref)
+                                shortcutWaiters[flightKey] = ArrayList(listOf(ref))
                                 true
                             }
                         }
@@ -3644,7 +3645,7 @@ class Drawer(private val a: MainActivity) {
             is Entry.WebE ->
                 IconView(
                     a,
-                    a.getString(R.string.search_web_for, e.query),
+                    a.getString(S.s.search_web_for, e.query),
                     GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, symbol = "globe"),
                     iconStyle,
                     badgeStyle,
@@ -3727,8 +3728,7 @@ class Drawer(private val a: MainActivity) {
                     )
                 }
         view.contentDescription =
-            if (group.name.isEmpty()) a.getString(R.string.folder)
-            else a.getString(R.string.a11y_folder_item, group.name)
+            if (group.name.isEmpty()) a.getString(S.s.folder) else a.getString(S.s.a11y_folder_item, group.name)
         folderBound[view] = group to stamp
         if (showBadges) a.badges.show(view.image, keys)
         if (done) {
@@ -3819,21 +3819,22 @@ class Drawer(private val a: MainActivity) {
                     },
                     icon = (v as? IconView)?.image,
                     more = { anchorView ->
-                        val actions = buildList {
-                            if (apps.size > 1) {
+                        val actions =
+                            ArrayList<Triple<String, String, () -> Unit>>().apply {
+                                if (apps.size > 1) {
+                                    add(
+                                        Triple("sort", a.getString(S.s.folder_sort)) {
+                                            a.sortDrawerFolder(group)
+                                        },
+                                    )
+                                }
                                 add(
-                                    Triple("sort", a.getString(R.string.folder_sort)) {
-                                        a.sortDrawerFolder(group)
+                                    Triple("edit", a.getString(S.s.edit)) {
+                                        a.closeOverlay()
+                                        a.editGroup(group)
                                     },
                                 )
                             }
-                            add(
-                                Triple("edit", a.getString(R.string.edit)) {
-                                    a.closeOverlay()
-                                    a.editGroup(group)
-                                },
-                            )
-                        }
                         a.homeMenus.showMenu(a.homeMenus.screenRect(anchorView), narrow = true) {
                             with(a.homeMenus) { addActions(actions, 4, lead = setOf("sort", "edit")) }
                         }
@@ -3860,7 +3861,7 @@ class Drawer(private val a: MainActivity) {
                 }
                     .onFailure {
                         android.util.Log.w("Vulcan", "can't open contact", it)
-                        a.toast(R.string.cant_open, e.name)
+                        a.toast(S.s.cant_open, e.name)
                     }
             is Entry.ActionE -> e.run(v)
             is Entry.ShortcutE -> {
@@ -3909,14 +3910,14 @@ class Drawer(private val a: MainActivity) {
                 )
             row(
                 if (showHidden) "hide" else "show",
-                a.getString(if (showHidden) R.string.hidden_hide else R.string.hidden_show),
+                a.getString(if (showHidden) S.s.hidden_hide else S.s.hidden_show),
             ) {
                 showHidden = !showHidden
                 refresh()
             }
-            row("sort", a.getString(R.string.set_drawerSort)) {
+            row("sort", a.getString(S.s.set_drawerSort)) {
                 a.sheet()
-                    .setTitle(R.string.set_drawerSort)
+                    .setTitle(S.s.set_drawerSort)
                     .setSingleChoiceItems(
                         SORT_NAMES.map(a::getString).toTypedArray(),
                         a.looks.drawerOrdering().sort.ordinal,
@@ -3929,12 +3930,12 @@ class Drawer(private val a: MainActivity) {
                     }
                     .show()
             }
-            row("drag", a.getString(R.string.arrange_apps)) { arrange() }
-            row("star", a.getString(R.string.favourites)) { a.chooseFavourites() }
-            row("tabs", a.getString(R.string.group_tabs)) { settings(TABS_GROUP) }
-            row("folder", a.getString(R.string.group_drawer_folders)) { settings(DRAWER_FOLDERS) }
-            row("hide", a.getString(R.string.choose_hidden_apps)) { a.hideAppsMenu() }
-            row("settings", a.getString(R.string.launcher_settings)) { settings() }
+            row("drag", a.getString(S.s.arrange_apps)) { arrange() }
+            row("star", a.getString(S.s.favourites)) { a.chooseFavourites() }
+            row("tabs", a.getString(S.s.group_tabs)) { settings(TABS_GROUP) }
+            row("folder", a.getString(S.s.group_drawer_folders)) { settings(DRAWER_FOLDERS) }
+            row("hide", a.getString(S.s.choose_hidden_apps)) { a.hideAppsMenu() }
+            row("settings", a.getString(S.s.action_settings)) { settings() }
         }
     }
 
@@ -3985,7 +3986,7 @@ class Drawer(private val a: MainActivity) {
         private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
         init {
-            contentDescription = context.getString(R.string.letter_index)
+            contentDescription = context.getString(S.s.letter_index)
         }
 
         /** The letters in while the list scrolls ([on]) or a finger is on the edge, out a second after. */

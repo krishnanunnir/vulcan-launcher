@@ -51,9 +51,9 @@ class OverviewCheck(private val test: Instrumentation) {
         }
 
     private fun addTile(): View? =
-        a.overlay?.let { o -> views(o.view).firstOrNull { it.contentDescription == a.getString(R.string.page_add) } }
+        a.overlay?.let { o -> views(o.view).firstOrNull { it.contentDescription == a.getString(S.s.page_add) } }
 
-    private fun tile(page: Int): View = text(a.getString(R.string.page_n, page + 1)).parent as View
+    private fun tile(page: Int): View = text(a.getString(S.s.page_n, page + 1)).parent as View
 
     private fun center(v: View): Pair<Float, Float> {
         val r = Rect()
@@ -97,7 +97,7 @@ class OverviewCheck(private val test: Instrumentation) {
             }
             SystemClock.sleep(150)
         }
-        val remove = text(a.getString(R.string.page_remove)) as TextView
+        val remove = text(a.getString(S.s.page_remove)) as TextView
         if (viaRemove) {
             val overRemove = center(remove)
             move(start, overRemove)
@@ -125,7 +125,7 @@ class OverviewCheck(private val test: Instrumentation) {
         settle()
     }
 
-    private fun remove(page: Int) = drag(page) { text(a.getString(R.string.page_remove)) }
+    private fun remove(page: Int) = drag(page) { text(a.getString(S.s.page_remove)) }
 
     private fun screenshot(name: String) {
         test.uiAutomation.takeScreenshot()?.let { bitmap ->
@@ -215,7 +215,7 @@ class OverviewCheck(private val test: Instrumentation) {
             expect("last page cannot be removed", a.pageLayout.pages == 1 && a.items.any { it.label == "First" })
 
             setup()
-            tap(text(a.getString(R.string.page_n, 3)))
+            tap(text(a.getString(S.s.page_n, 3)))
             expect("page label selects default", a.pageLayout.defaultPage == 2 && a.overlay != null)
             drag(2) { tile(0) }
             expect(
@@ -232,7 +232,7 @@ class OverviewCheck(private val test: Instrumentation) {
 
             setup()
             // Dropping on the title must leave both the overview and the home layout alone.
-            drag(1, viaRemove = true) { text(a.getString(R.string.pages)) }
+            drag(1, viaRemove = true) { text(a.getString(S.s.pages)) }
             expect("stray drop leaves pages intact", a.pageLayout.pages == 3 && a.items == sample && a.overlay != null)
             tap(tile(2))
             expect("thumbnail opens selected page", a.overlay == null && a.workspace.current == 2)
@@ -256,7 +256,7 @@ class OverviewCheck(private val test: Instrumentation) {
                 addTile() == null &&
                     (1..9).all { n ->
                         views(a.overlay!!.view).any {
-                            it is TextView && it.text.toString() == a.getString(R.string.page_n, n)
+                            it is TextView && it.text.toString() == a.getString(S.s.page_n, n)
                         }
                     },
             )
