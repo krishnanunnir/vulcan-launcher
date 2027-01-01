@@ -1507,72 +1507,81 @@ fun MainActivity.openFolderWindow(
                 }
                 return null
             }
+            class FolderSwipeTracker {
+                private val ptr = PointerTrack()
+                private var downX = 0f
+                private var downY = 0f
+                private var swipeTarget: IconView? = null
+                private var claimed: String? = null
+
+                fun onIntercept(ev: MotionEvent, findTarget: (Float, Float) -> IconView?): Boolean {
+                    ptr.onEvent(ev)
+                    when (ev.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downX = ptr.x
+                            downY = ptr.y
+                            claimed = null
+                            swipeTarget = if (drag.dragging) null else findTarget(downX, downY)
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val t = swipeTarget
+                            if (!drag.dragging && t != null && claimed == null && ev.pointerCount == 1) {
+                                val dir =
+                                    folderChildSwipeDir(
+                                        ptr.x - downX,
+                                        ptr.y - downY,
+                                        swipeSlop,
+                                        t.onSwipe != null,
+                                        t.onSwipeDown != null,
+                                    )
+                                if (dir != null) {
+                                    claimed = dir
+                                    return true
+                                }
+                            }
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
+                            swipeTarget = null
+                            claimed = null
+                        }
+                    }
+                    return false
+                }
+
+                fun onTouch(ev: MotionEvent): Boolean {
+                    val dir = claimed ?: return false
+                    ptr.onEvent(ev)
+                    when (ev.actionMasked) {
+                        MotionEvent.ACTION_UP -> {
+                            val dy = ptr.y - downY
+                            val t = swipeTarget
+                            claimed = null
+                            swipeTarget = null
+                            if ((dir == "up" && dy < -swipeSlop) || (dir == "down" && dy > swipeSlop)) {
+                                if (dir == "up") t?.onSwipe?.invoke() else t?.onSwipeDown?.invoke()
+                            }
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            claimed = null
+                            swipeTarget = null
+                        }
+                    }
+                    return true
+                }
+            }
             if (pager != null) {
                 grid = pager
                 val swipeWrap =
                     object : FrameLayout(context) {
-                            private val ptr = PointerTrack()
-                            private var downX = 0f
-                            private var downY = 0f
-                            private var swipeTarget: IconView? = null
-                            private var claimed: String? = null
+                            private val swipe = FolderSwipeTracker()
 
-                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_DOWN -> {
-                                        downX = ptr.x
-                                        downY = ptr.y
-                                        claimed = null
-                                        swipeTarget =
-                                            if (drag.dragging) null else hitSwipeIcon(activeCell(), downX, downY)
-                                    }
-                                    MotionEvent.ACTION_MOVE -> {
-                                        val t = swipeTarget
-                                        if (!drag.dragging && t != null && claimed == null && ev.pointerCount == 1) {
-                                            val dir =
-                                                folderChildSwipeDir(
-                                                    ptr.x - downX,
-                                                    ptr.y - downY,
-                                                    swipeSlop,
-                                                    t.onSwipe != null,
-                                                    t.onSwipeDown != null,
-                                                )
-                                            if (dir != null) {
-                                                claimed = dir
-                                                return true
-                                            }
-                                        }
-                                    }
-                                    MotionEvent.ACTION_UP,
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        swipeTarget = null
-                                        claimed = null
-                                    }
-                                }
-                                return super.onInterceptTouchEvent(ev)
-                            }
+                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onIntercept(ev) { x, y -> hitSwipeIcon(activeCell(), x, y) } ||
+                                    super.onInterceptTouchEvent(ev)
 
-                            override fun onTouchEvent(ev: MotionEvent): Boolean {
-                                val dir = claimed ?: return super.onTouchEvent(ev)
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_UP -> {
-                                        val dy = ptr.y - downY
-                                        val t = swipeTarget
-                                        claimed = null
-                                        swipeTarget = null
-                                        if ((dir == "up" && dy < -swipeSlop) || (dir == "down" && dy > swipeSlop)) {
-                                            if (dir == "up") t?.onSwipe?.invoke() else t?.onSwipeDown?.invoke()
-                                        }
-                                    }
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        claimed = null
-                                        swipeTarget = null
-                                    }
-                                }
-                                return true
-                            }
+                            override fun onTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onTouch(ev) || super.onTouchEvent(ev)
                         }
                         .apply {
                             addView(pager, FrameLayout.LayoutParams(-1, -1))
@@ -1598,68 +1607,14 @@ fun MainActivity.openFolderWindow(
                     else folderScrollHeight(rows, shownRows, cellH, availGridH, full)
                 addView(
                     object : ScrollView(context) {
-                            private val ptr = PointerTrack()
-                            private var downX = 0f
-                            private var downY = 0f
-                            private var swipeTarget: IconView? = null
-                            private var claimed: String? = null
+                            private val swipe = FolderSwipeTracker()
 
-                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_DOWN -> {
-                                        downX = ptr.x
-                                        downY = ptr.y
-                                        claimed = null
-                                        swipeTarget =
-                                            if (drag.dragging) null else hitSwipeIcon(cell!!, downX, downY + scrollY)
-                                    }
-                                    MotionEvent.ACTION_MOVE -> {
-                                        val t = swipeTarget
-                                        if (!drag.dragging && t != null && claimed == null && ev.pointerCount == 1) {
-                                            val dir =
-                                                folderChildSwipeDir(
-                                                    ptr.x - downX,
-                                                    ptr.y - downY,
-                                                    swipeSlop,
-                                                    t.onSwipe != null,
-                                                    t.onSwipeDown != null,
-                                                )
-                                            if (dir != null) {
-                                                claimed = dir
-                                                return true
-                                            }
-                                        }
-                                    }
-                                    MotionEvent.ACTION_UP,
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        swipeTarget = null
-                                        claimed = null
-                                    }
-                                }
-                                return super.onInterceptTouchEvent(ev)
-                            }
+                            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onIntercept(ev) { x, y -> hitSwipeIcon(cell!!, x, y + scrollY) } ||
+                                    super.onInterceptTouchEvent(ev)
 
-                            override fun onTouchEvent(ev: MotionEvent): Boolean {
-                                val dir = claimed ?: return super.onTouchEvent(ev)
-                                ptr.onEvent(ev)
-                                when (ev.actionMasked) {
-                                    MotionEvent.ACTION_UP -> {
-                                        val dy = ptr.y - downY
-                                        val t = swipeTarget
-                                        claimed = null
-                                        swipeTarget = null
-                                        if ((dir == "up" && dy < -swipeSlop) || (dir == "down" && dy > swipeSlop)) {
-                                            if (dir == "up") t?.onSwipe?.invoke() else t?.onSwipeDown?.invoke()
-                                        }
-                                    }
-                                    MotionEvent.ACTION_CANCEL -> {
-                                        claimed = null
-                                        swipeTarget = null
-                                    }
-                                }
-                                return true
-                            }
+                            override fun onTouchEvent(ev: MotionEvent): Boolean =
+                                swipe.onTouch(ev) || super.onTouchEvent(ev)
                         }
                         .apply {
                             addView(cell!!, FrameLayout.LayoutParams(cols * cellW, rows * cellH))

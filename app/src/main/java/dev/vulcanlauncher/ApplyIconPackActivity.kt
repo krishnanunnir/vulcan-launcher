@@ -1,8 +1,6 @@
 package dev.vulcanlauncher
 
-import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -14,7 +12,7 @@ import dev.vulcanlauncher.model.Looks
  * `com.anddoes.launcher.SET_THEME`, `org.adw.launcher.SET_THEME`). Validates the target package against installed icon
  * packs and always confirms with the user before applying.
  */
-class ApplyIconPackActivity : Activity() {
+class ApplyIconPackActivity : RootActivity() {
     companion object {
         const val ACTION_APPLY = "dev.vulcanlauncher.APPLY_ICON_THEME"
         const val ACTION_APEX = "com.anddoes.launcher.SET_THEME"
@@ -29,16 +27,7 @@ class ApplyIconPackActivity : Activity() {
             )
     }
 
-    private val l10n = L10n.Holder()
-    private var localeOverride: String? = null
     private var dialog: AlertDialog? = null
-
-    override fun attachBaseContext(newBase: Context) {
-        localeOverride = L10n.legacyOverride(newBase)
-        super.attachBaseContext(L10n.applyLocaleContext(newBase))
-    }
-
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

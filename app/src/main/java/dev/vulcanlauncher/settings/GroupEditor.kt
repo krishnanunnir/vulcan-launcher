@@ -4,8 +4,6 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -96,6 +94,7 @@ import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.onTextChanged
 import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
@@ -207,19 +206,11 @@ fun VulcanActivity.appSwitches(
     // A long app list is quicker to search than to scroll. Ticks survive the filter: they're kept by app, not by row.
     val search =
         searchField(getString(S.s.search_apps)).apply {
-            addTextChangedListener(
-                object : android.text.TextWatcher {
-                    override fun afterTextChanged(e: android.text.Editable?) {
-                        val q = e.toString().trim()
-                        list = if (q.isEmpty()) all else all.filter { matchScore(home.repo.label(it), q) > 0 }
-                        adapter.notifyDataSetChanged()
-                    }
-
-                    override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
-
-                    override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                },
-            )
+            onTextChanged { raw ->
+                val q = raw.trim()
+                list = if (q.isEmpty()) all else all.filter { matchScore(home.repo.label(it), q) > 0 }
+                adapter.notifyDataSetChanged()
+            }
         }
     val box =
         LinearLayout(this).apply {
@@ -1663,20 +1654,7 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
         scroll.scrollTo(0, 0)
     }
 
-    val searchField =
-        field("", getString(S.s.search_icons)).apply {
-            addTextChangedListener(
-                object : android.text.TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
-                    override fun afterTextChanged(s: android.text.Editable?) {
-                        renderGrid(s?.toString().orEmpty())
-                    }
-                },
-            )
-        }
+    val searchField = field("", getString(S.s.search_icons)).apply { onTextChanged { renderGrid(it) } }
 
     fun customChip(icon: String, label: String, onClick: () -> Unit): View =
         LinearLayout(this).apply {

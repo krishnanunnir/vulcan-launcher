@@ -4,8 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
@@ -157,6 +155,7 @@ import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.onTextChanged
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
@@ -682,18 +681,10 @@ fun SettingsActivity.showPage(
             background = null
             setPaddingRelative((8 * dp).toInt(), 0, 0, 0)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-            addTextChangedListener(
-                object : TextWatcher {
-                    override fun afterTextChanged(s: Editable?) {
-                        onQuery(s.toString())
-                        scrollView.scrollTo(0, 0)
-                    }
-
-                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-
-                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                },
-            )
+            onTextChanged { q ->
+                onQuery(q)
+                scrollView.scrollTo(0, 0)
+            }
         }
     }
     val ime = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
@@ -1438,7 +1429,12 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
 }
 
 /** Restores a backup or applies an older style file off the UI thread, then [restart] rebuilds home. */
-fun VulcanActivity.restoreBackup(uri: android.net.Uri, restart: () -> Unit, onDone: (() -> Unit)? = null) {
+fun VulcanActivity.restoreBackup(
+    uri: android.net.Uri,
+    restart: () -> Unit,
+    onDone: (() -> Unit)? = null,
+    onSuccess: (() -> Unit)? = null,
+) {
     val app = applicationContext
     val tooLarge = getString(S.s.backup_too_large)
     val s = store
@@ -1464,8 +1460,10 @@ fun VulcanActivity.restoreBackup(uri: android.net.Uri, restart: () -> Unit, onDo
             val live = !isFinishing && !isDestroyed
             result
                 .onSuccess { res ->
-                    // Widget IDs this install doesn't own became spots in the restore itself (Store.import).
-                    if (live) toastRestored(res)
+                    if (live) {
+                        onSuccess?.invoke()
+                        toastRestored(res)
+                    }
                     // Android opens a shortcut only for the launcher that pinned it: after a fresh install, none are.
                     h.takeUnless { it.isDestroyed }?.repinShortcuts()
                     if (live) restart()

@@ -147,18 +147,22 @@ fun SettingsActivity.stepperRow(
     min: Int,
     max: Int,
     enabled: Boolean = true,
+    label: String = value.toString(),
+    minLabelWidthDp: Float = 28f,
+    labelSp: Float = 14f,
+    marginDp: Float = 6f,
     onStep: (Int) -> Unit,
 ): View {
     val valView =
-        text(value.toString(), 14f, if (enabled) m3.onSurface else m3.onSurfaceVariant, medium = true).apply {
+        text(label, labelSp, if (enabled) m3.onSurface else m3.onSurfaceVariant, medium = true).apply {
             gravity = Gravity.CENTER
-            minWidth = (28 * dp).roundToInt()
-            contentDescription = "$title: $value"
+            minWidth = (minLabelWidthDp * dp).roundToInt()
+            contentDescription = "$title: $label"
         }
-    fun btn(glyph: String, label: String, canTap: Boolean, delta: Int) =
+    fun btn(glyph: String, btnLabel: String, canTap: Boolean, delta: Int) =
         text(glyph, 16f, if (canTap) m3.onSurface else m3.outline, medium = true).apply {
             gravity = Gravity.CENTER
-            contentDescription = label
+            contentDescription = btnLabel
             minWidth = (48 * dp).roundToInt()
             minHeight = (48 * dp).roundToInt()
             background =
@@ -181,7 +185,7 @@ fun SettingsActivity.stepperRow(
             addView(
                 valView,
                 LinearLayout.LayoutParams(-2, -2).apply {
-                    setMargins((6 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
+                    setMargins((marginDp * dp).roundToInt(), 0, (marginDp * dp).roundToInt(), 0)
                 },
             )
             addView(btn("+", getString(S.s.stepper_increase, title), enabled && value < max, 1))

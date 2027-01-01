@@ -36,16 +36,14 @@ import dev.vulcanlauncher.home.REQ_DOC
 import dev.vulcanlauncher.home.REQ_RESTORE
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.showQuickStart
-import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.importLaunchers
-import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.restoreBackup
-import dev.vulcanlauncher.toastRestored
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.housingFace
+import dev.vulcanlauncher.ui.onTextChanged
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
@@ -466,29 +464,7 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
         .setTitle(S.s.backup_daily_restore_title)
         .setMessage(getString(S.s.restore_auto_confirm, saved))
         .setPositiveButton(S.s.restore) { _, _ ->
-            val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
-            if (h == null) {
-                finish()
-                return@setPositiveButton
-            }
-            val s = store
-            val tooLarge = getString(S.s.backup_too_large)
-            dev.vulcanlauncher.home.backupIoWorker.execute {
-                val res = runCatching {
-                    val raw = file.inputStream().use { it.readAtMost(MAX_BACKUP_BYTES, tooLarge) }.decodeToString()
-                    s.import(raw, h.repo::mainActivity)
-                }
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    res.onSuccess {
-                            onRestored()
-                            toastRestored(it)
-                            h.repinShortcuts()
-                            restartHome()
-                        }
-                        .onFailure { toast(getString(S.s.restore_failed, it.message)) }
-                }
-            }
+            restoreBackup(android.net.Uri.fromFile(file), ::restartHome, onSuccess = onRestored)
         }
         .setNegativeButton(S.s.cancel, null)
         .show()
@@ -882,15 +858,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
         importError.text = msg.orEmpty()
         importError.visibility = if (msg.isNullOrBlank()) View.GONE else View.VISIBLE
     }
-    input.addTextChangedListener(
-        object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
-            override fun afterTextChanged(s: android.text.Editable?) = showImportError(null)
-        },
-    )
+    input.onTextChanged { showImportError(null) }
     val importPage =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

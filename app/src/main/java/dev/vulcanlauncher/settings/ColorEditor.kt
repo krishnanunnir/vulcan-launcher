@@ -2,8 +2,6 @@ package dev.vulcanlauncher.settings
 
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
@@ -27,6 +25,7 @@ import dev.vulcanlauncher.ui.colorKey
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.lowContrast
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.onTextChanged
 import dev.vulcanlauncher.ui.palette
 import dev.vulcanlauncher.ui.parseColorOr
 import dev.vulcanlauncher.ui.pressable
@@ -1125,36 +1124,27 @@ private fun VulcanActivity.colorSheet(
             addView(exact)
             setPadding(0, 0, 0, pad / 2)
         }
-    field.addTextChangedListener(
-        object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-
-            override fun afterTextChanged(s: Editable) {
-                if (updating) return
-                val raw = s.toString()
-                val c = parseHexColor(raw, allowAlpha)
-                if (c == null) {
-                    setHexInvalid(true)
-                    return
-                } // save only what the field shows
-                // Non-alpha pickers strip any #AARRGGBB alpha prefix and normalize the field to #RRGGBB.
-                if (!allowAlpha && raw.trim().removePrefix("#").length == 8) {
-                    val normalized = hexArgb(c, false)
-                    updating = true
-                    field.setText(normalized)
-                    field.setSelection(normalized.length)
-                    updating = false
-                }
-                if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha) || follow || extra) {
-                    follow = false
-                    extraNext = false
-                    update(c, true)
-                } else setHexInvalid(false)
-            }
-        },
-    )
+    field.onTextChanged { raw ->
+        if (updating) return@onTextChanged
+        val c = parseHexColor(raw, allowAlpha)
+        if (c == null) {
+            setHexInvalid(true)
+            return@onTextChanged
+        } // save only what the field shows
+        // Non-alpha pickers strip any #AARRGGBB alpha prefix and normalize the field to #RRGGBB.
+        if (!allowAlpha && raw.trim().removePrefix("#").length == 8) {
+            val normalized = hexArgb(c, false)
+            updating = true
+            field.setText(normalized)
+            field.setSelection(normalized.length)
+            updating = false
+        }
+        if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha) || follow || extra) {
+            follow = false
+            extraNext = false
+            update(c, true)
+        } else setHexInvalid(false)
+    }
     update(color, false)
 
     // The controls scroll beside a fixed sample: under it in portrait, next to it in landscape, where there's no height

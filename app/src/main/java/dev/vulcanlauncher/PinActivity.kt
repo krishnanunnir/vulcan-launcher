@@ -39,18 +39,7 @@ import org.json.JSONObject
  * Accepts "add to home screen" requests from other apps (pinned shortcuts and widgets) and places them on the first
  * free spot.
  */
-class PinActivity : Activity() {
-    private val l10n = L10n.Holder()
-    private var localeOverride: String? = null
-
-    // As VulcanActivity: Android 12 and older keep the app language in Vulcan's own data.
-    override fun attachBaseContext(newBase: android.content.Context) {
-        localeOverride = L10n.legacyOverride(newBase)
-        super.attachBaseContext(L10n.applyLocaleContext(newBase))
-    }
-
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
-
+class PinActivity : RootActivity() {
     /** The widget request and the ID reserved for it, while Android asks to bind or configure it. */
     private var binding: Pair<LauncherApps.PinItemRequest, Int>? = null
     private var dialog: android.app.AlertDialog? = null

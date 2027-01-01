@@ -1,8 +1,6 @@
 package dev.vulcanlauncher
 
-import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,22 +14,13 @@ import kotlin.math.roundToInt
  * Exposes Vulcan's built-in launcher actions via `ACTION_CREATE_SHORTCUT` so external tools (KWGT, Tasker, macro apps)
  * can trigger safe launcher actions (App drawer, Search, Lock screen, Toggle dock, etc.).
  */
-class ActionShortcutActivity : Activity() {
+class ActionShortcutActivity : RootActivity() {
     companion object {
         const val ACTION_RUN = "dev.vulcanlauncher.action.RUN_ACTION"
         const val EXTRA_ACTION = "action"
     }
 
-    private val l10n = L10n.Holder()
-    private var localeOverride: String? = null
     private var dialog: AlertDialog? = null
-
-    override fun attachBaseContext(newBase: Context) {
-        localeOverride = L10n.legacyOverride(newBase)
-        super.attachBaseContext(L10n.applyLocaleContext(newBase))
-    }
-
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {

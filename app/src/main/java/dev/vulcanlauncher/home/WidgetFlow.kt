@@ -41,6 +41,7 @@ import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onHold
+import dev.vulcanlauncher.ui.onTextChanged
 import dev.vulcanlauncher.ui.parseColorOrNull
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.searchField
@@ -1138,18 +1139,7 @@ class WidgetFlow(private val a: MainActivity) {
         val content: View =
             if (flat) scroll
             else {
-                val search =
-                    a.searchField(a.getString(S.s.search_widgets)).apply {
-                        addTextChangedListener(
-                            object : android.text.TextWatcher {
-                                override fun afterTextChanged(e: android.text.Editable?) = fill(e.toString().trim())
-
-                                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
-
-                                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                            },
-                        )
-                    }
+                val search = a.searchField(a.getString(S.s.search_widgets)).apply { onTextChanged { fill(it.trim()) } }
                 LinearLayout(a).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(

@@ -7,8 +7,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Process
@@ -85,35 +83,12 @@ private fun putShortcutIconState(key: String, d: Drawable) {
 }
 
 /** A Drawable slot that starts blank and receives its icon from [menuIconLoader] without changing menu layout. */
-private class AsyncIconDrawable : Drawable() {
-    @Volatile private var inner: Drawable? = null
-
+private class AsyncIconDrawable : android.graphics.drawable.DrawableWrapper(null) {
     fun set(d: Drawable) {
-        inner = d
+        drawable = d
         d.setBounds(bounds)
         invalidateSelf()
     }
-
-    override fun draw(canvas: Canvas) {
-        inner?.let {
-            it.setBounds(bounds)
-            it.draw(canvas)
-        }
-    }
-
-    override fun getIntrinsicWidth() = inner?.intrinsicWidth ?: -1
-
-    override fun getIntrinsicHeight() = inner?.intrinsicHeight ?: -1
-
-    override fun setAlpha(alpha: Int) {
-        inner?.alpha = alpha
-    }
-
-    override fun setColorFilter(colorFilter: ColorFilter?) {
-        inner?.colorFilter = colorFilter
-    }
-
-    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 /** The long-press menu, the home overview and menu, and the actions a gesture or a menu row can run. */

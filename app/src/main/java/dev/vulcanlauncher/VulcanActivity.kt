@@ -47,8 +47,8 @@ import dev.vulcanlauncher.ui.surfaceColors
 import dev.vulcanlauncher.ui.symbol
 import java.util.Calendar
 
-/** What home (MainActivity) and the settings screen (SettingsActivity) share: settings, colours, dialogs. */
-abstract class VulcanActivity : Activity() {
+/** Shared locale-wrapping base for every Activity in Vulcan. */
+abstract class RootActivity : Activity() {
     private val l10n = L10n.Holder()
     private var localeOverride: String? = null
 
@@ -58,7 +58,10 @@ abstract class VulcanActivity : Activity() {
     }
 
     override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
+}
 
+/** What home (MainActivity) and the settings screen (SettingsActivity) share: settings, colours, dialogs. */
+abstract class VulcanActivity : RootActivity() {
     override fun onResume() {
         super.onResume()
         activeCount++

@@ -16,6 +16,7 @@ import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.S
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.drawer.installedBrowsers
 import dev.vulcanlauncher.home.GlyphIcon
@@ -725,12 +726,17 @@ fun SettingsActivity.importBookmarksHtml(uri: Uri) {
         .start()
 }
 
-private fun SettingsActivity.editBookmarkSheet(existing: BookmarkItem?) {
+internal fun VulcanActivity.showBookmarkEditor(
+    existing: BookmarkItem?,
+    prefill: String = "",
+    allowRemove: Boolean = false,
+    onSaved: () -> Unit,
+) {
     val pad = (24 * dp).roundToInt()
     val gap = (12 * dp).roundToInt()
     val titleField = field(existing?.title.orEmpty(), getString(S.s.search_bookmark_title_hint))
     val urlField =
-        field(existing?.url.orEmpty(), getString(S.s.search_bookmark_url_hint)).apply {
+        field(existing?.url ?: prefill, getString(S.s.search_bookmark_url_hint)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
     val folderField = field(existing?.folder.orEmpty(), getString(S.s.search_bookmark_folder_hint))
@@ -748,11 +754,10 @@ private fun SettingsActivity.editBookmarkSheet(existing: BookmarkItem?) {
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton(S.s.save, null)
             .setNegativeButton(S.s.cancel, null)
-    if (existing != null) {
+    if (allowRemove && existing != null) {
         b.setNeutralButton(S.s.remove) { _, _ ->
             store.saveBookmarks(store.bookmarks().filterNot { it.id == existing.id })
-            MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
-            refresh()
+            onSaved()
         }
     }
     val d = b.show()
@@ -774,11 +779,16 @@ private fun SettingsActivity.editBookmarkSheet(existing: BookmarkItem?) {
                 createdAt = existing?.createdAt ?: System.currentTimeMillis(),
             )
         store.saveBookmarks(listOf(item) + list.filterNot { it.url.equals(url, ignoreCase = true) })
-        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
         d.dismiss()
-        refresh()
+        onSaved()
     }
 }
+
+private fun SettingsActivity.editBookmarkSheet(existing: BookmarkItem?) =
+    showBookmarkEditor(existing, allowRemove = true) {
+        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+        refresh()
+    }
 
 private fun View.applyFirstStrongText(): View {
     if (this is android.widget.TextView) {
@@ -790,7 +800,7 @@ private fun View.applyFirstStrongText(): View {
     return this
 }
 
-private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
+internal fun VulcanActivity.showNoteEditor(existing: NoteItem?, onSaved: () -> Unit) {
     val pad = (24 * dp).roundToInt()
     val gap = (12 * dp).roundToInt()
     val titleField = field(existing?.title.orEmpty(), getString(S.s.search_note_title_hint))
@@ -832,8 +842,7 @@ private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
     if (existing != null) {
         b.setNeutralButton(S.s.remove) { _, _ ->
             store.saveNotes(store.notes().filterNot { it.id == existing.id })
-            MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
-            refresh()
+            onSaved()
         }
     }
     val d = b.show()
@@ -853,11 +862,16 @@ private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
                 updatedAt = System.currentTimeMillis(),
             )
         store.saveNotes(listOf(item) + list)
-        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
         d.dismiss()
-        refresh()
+        onSaved()
     }
 }
+
+private fun SettingsActivity.editNoteSheet(existing: NoteItem?) =
+    showNoteEditor(existing) {
+        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+        refresh()
+    }
 
 // ---- Subpage 4: Custom commands & deep links ----
 

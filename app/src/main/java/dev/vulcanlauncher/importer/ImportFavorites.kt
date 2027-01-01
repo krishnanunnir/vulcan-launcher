@@ -74,46 +74,52 @@ private val FAVORITE_COLUMNS =
 
 private val NOVA_EXTRA_COLUMNS = listOf("_id", "novaFlags", "customIconSource", "flingUpIntent", "flingDownIntent")
 
+private fun <T> SQLiteDatabase.queryRows(query: String, row: (android.database.Cursor) -> T): List<T> = runCatching {
+    rawQuery("$query LIMIT $MAX_IMPORT_ROWS", null).use { c ->
+        ArrayList<T>().apply { while (c.moveToNext()) add(row(c)) }
+    }
+}
+    .unlessCorrupt { emptyList() }
+
+private fun android.database.Cursor.s(i: Int) = if (isNull(i)) "" else getString(i)
+
+private fun android.database.Cursor.str(n: String) = getColumnIndex(n).let { if (it < 0) "" else s(it) }
+
+private fun android.database.Cursor.num(n: String, def: Int = 0) =
+    getColumnIndex(n).let { if (it < 0 || isNull(it)) def else getInt(it) }
+
+private fun android.database.Cursor.lng(n: String, def: Long = 0L) =
+    getColumnIndex(n).let { if (it < 0 || isNull(it)) def else getLong(it) }
+
+private fun android.database.Cursor.dbl(n: String, def: Double = 0.0) =
+    getColumnIndex(n).let { if (it < 0 || isNull(it)) def else getDouble(it) }
+
 /** Rows of the `favorites` table in database [db] and page order by screen _id; throws when it has no such table. */
 fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Long, Int>> =
     withDatabase(context, db) { sql ->
         val ranks = HashMap<Long, Int>()
         // fallback: a database without the table orders pages by screen _id; a damaged one is not read
-        runCatching {
-            sql.rawQuery(
-                    "SELECT _id, screenRank FROM workspaceScreens ORDER BY screenRank LIMIT $MAX_IMPORT_ROWS",
-                    null,
-                )
-                .use { c ->
-                    var i = 0
-                    while (c.moveToNext()) ranks[c.getLong(0)] = i++
-                }
-        }
-            .unlessCorrupt {}
+        sql.queryRows("SELECT _id, screenRank FROM workspaceScreens ORDER BY screenRank") { it.getLong(0) }
+            .forEachIndexed { i, id -> ranks[id] = i }
         val rows = ArrayList<ImportRow>()
         val existingCols = tableColumns(sql, "favorites")
         val projected = FAVORITE_COLUMNS.filter { it in existingCols }.ifEmpty { listOf("_id") }
         sql.rawQuery("SELECT ${projected.joinToString(", ")} FROM favorites LIMIT $MAX_IMPORT_ROWS", null).use { c ->
-            fun s(n: String) = c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) "" else c.getString(it) }
-            fun d(n: String, def: Double = 0.0) =
-                c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) def else c.getDouble(it) }
-            fun l(n: String, def: Long = 0) =
-                c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) def else c.getLong(it) }
             while (c.moveToNext()) rows +=
                 ImportRow(
-                    l("_id"),
-                    s("title"),
-                    s("intent"),
-                    l("container"),
-                    l("screen"),
-                    d("cellX", -1.0),
-                    d("cellY", -1.0),
-                    d("spanX").takeIf { it > 0 } ?: 1.0,
-                    d("spanY").takeIf { it > 0 } ?: 1.0,
-                    l("itemType").toInt(),
-                    l("profileId", -1),
-                    l("rank").toInt(),
-                    s("appWidgetProvider"),
+                    c.lng("_id"),
+                    c.str("title"),
+                    c.str("intent"),
+                    c.lng("container"),
+                    c.lng("screen"),
+                    c.dbl("cellX", -1.0),
+                    c.dbl("cellY", -1.0),
+                    c.dbl("spanX").takeIf { it > 0 } ?: 1.0,
+                    c.dbl("spanY").takeIf { it > 0 } ?: 1.0,
+                    c.lng("itemType").toInt(),
+                    c.lng("profileId", -1),
+                    c.lng("rank").toInt(),
+                    c.str("appWidgetProvider"),
                 )
         }
         rows to ranks
@@ -395,27 +401,13 @@ fun <T> Result<T>.unlessCorrupt(fallback: () -> T): T = getOrElse {
 /** [NovaTables] from database [db]; each part empty for a database without it. Throws when it is damaged. */
 fun readNovaTables(context: Context, db: ByteArray): NovaTables =
     withDatabase(context, db) { sql ->
-        // fallback: a table this Nova version doesn't have reads as empty; a damaged database is not read
-        fun <T> rows(query: String, row: (android.database.Cursor) -> T): List<T> = runCatching {
-            sql.rawQuery("$query LIMIT $MAX_IMPORT_ROWS", null).use { c ->
-                ArrayList<T>().apply { while (c.moveToNext()) add(row(c)) }
-            }
-        }
-            .unlessCorrupt { emptyList() }
-        fun android.database.Cursor.s(i: Int) = if (isNull(i)) "" else getString(i)
-        // By name, as columns come and go between Nova versions.
-        fun android.database.Cursor.str(n: String) = getColumnIndex(n).let { if (it < 0) "" else s(it) }
-        fun android.database.Cursor.num(n: String, def: Int = 0) =
-            getColumnIndex(n).let { if (it < 0 || isNull(it)) def else getInt(it) }
-        fun android.database.Cursor.lng(n: String) =
-            getColumnIndex(n).let { if (it < 0 || isNull(it)) 0L else getLong(it) }
         // Each app's (componentName, profileId, title) with its customIconSource.
         val apps =
-            rows("SELECT * FROM allapps") { c ->
+            sql.queryRows("SELECT * FROM allapps") { c ->
                 Triple(c.str("componentName"), c.lng("profileId"), c.str("title")) to c.str("customIconSource")
             }
         val drawerGroups =
-            rows("SELECT * FROM drawer_groups") { c ->
+            sql.queryRows("SELECT * FROM drawer_groups") { c ->
                 NovaGroup(
                     c.lng("_id"),
                     c.str("title"),
@@ -426,7 +418,7 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
                     c.num("hideApps") != 0,
                 )
             }
-        val groupMembers = rows("SELECT groupId, component FROM appgroups") { it.getLong(0) to it.s(1) }
+        val groupMembers = sql.queryRows("SELECT groupId, component FROM appgroups") { it.getLong(0) to it.s(1) }
         val appsByGroup =
             groupMembers.groupBy({ it.first }, { it.second }).mapValues { (_, c) ->
                 c.mapNotNull { componentKey(it) }.distinct()
@@ -443,7 +435,7 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
             novaDrawer(drawerGroups, groupMembers, apps.map { it.first }),
             if (favCols.isEmpty()) emptyMap()
             else
-                rows("SELECT ${favCols.joinToString(", ")} FROM favorites") { c ->
+                sql.queryRows("SELECT ${favCols.joinToString(", ")} FROM favorites") { c ->
                         c.lng("_id") to
                             NovaExtra(
                                 c.num("novaFlags"),
@@ -455,7 +447,7 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
                     .toMap(),
             // An image too big to keep is left in the database, so it can't fill the cursor's window: only its row
             // goes.
-            rows(
+            sql.queryRows(
                     "SELECT _id, source, CASE WHEN LENGTH(icon) <= $MAX_ICON_BYTES THEN icon END FROM customIcons",
                 ) { c ->
                     c.getLong(0) to NovaIcon(c.s(1), c.getBlob(2)?.takeIf { it.size <= MAX_ICON_BYTES })
@@ -526,25 +518,18 @@ fun readLawnchairPrefsDb(
     serial: (Long) -> Long?,
 ): Pair<List<Group>, Map<String, String>> =
     withDatabase(context, db) { sql ->
-        // fallback: a table this Lawnchair version doesn't have reads as empty; a damaged database is not read
-        fun <T> rows(query: String, row: (android.database.Cursor) -> T): List<T> = runCatching {
-            sql.rawQuery("$query LIMIT $MAX_IMPORT_ROWS", null).use { c ->
-                ArrayList<T>().apply { while (c.moveToNext()) add(row(c)) }
-            }
-        }
-            .unlessCorrupt { emptyList() }
         lawnchairFolders(
-            rows("SELECT id, title FROM Folders ORDER BY rank, id") { it.getLong(0) to (it.getString(1) ?: "") },
-            rows("SELECT folderId, item_info FROM FolderItems ORDER BY folderId, rank") {
-                it.getLong(0) to (it.getString(1) ?: "")
+            sql.queryRows("SELECT id, title FROM Folders ORDER BY rank, id") { it.getLong(0) to it.s(1) },
+            sql.queryRows("SELECT folderId, item_info FROM FolderItems ORDER BY folderId, rank") {
+                it.getLong(0) to it.s(1)
             },
             keepInDrawer,
             serial,
         ) to
             lawnchairIcons(
                 // Only an icon as it is: a Calendar or Clock one is drawn by Lawnchair itself.
-                rows("SELECT target, packPackageName, drawableName FROM IconOverride WHERE type = 'Normal'") {
-                    Triple(it.getString(0) ?: "", it.getString(1) ?: "", it.getString(2) ?: "")
+                sql.queryRows("SELECT target, packPackageName, drawableName FROM IconOverride WHERE type = 'Normal'") {
+                    Triple(it.s(0), it.s(1), it.s(2))
                 },
                 serial,
             )
@@ -851,6 +836,23 @@ fun novaCells(value: String?): NovaCells? {
     )
 }
 
+private fun mapped(value: String?, vararg pairs: String): String? {
+    if (value == null) return null
+    var i = 0
+    while (i + 1 < pairs.size) {
+        if (pairs[i] == value) return pairs[i + 1]
+        i += 2
+    }
+    return null
+}
+
+private fun boolMap(value: String?, yes: String = "on", no: String = "off"): String? =
+    when (value) {
+        "true" -> yes
+        "false" -> no
+        else -> null
+    }
+
 /**
  * Vulcan settings from Nova's preferences [values]: icons (pack, shape, size, normalising), labels, home, dock, drawer,
  * folders, the search bar, system bars, badges and night mode. A key [values] doesn't hold leaves that setting as it
@@ -873,12 +875,23 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
         v("adaptive_icon_shape")?.let { set("shape", novaCustomShape(it) ?: NOVA_SHAPES[it] ?: it.lowercase()) }
         set(
             "reshape",
-            mapOf("OFF" to "off", "ON" to "always", "ALWAYS" to "always", "LEGACY" to "unthemed", "AUTO" to "unthemed")[
-                v("adaptive_icon_reshape")],
+            mapped(
+                v("adaptive_icon_reshape"),
+                "OFF",
+                "off",
+                "ON",
+                "always",
+                "ALWAYS",
+                "always",
+                "LEGACY",
+                "unthemed",
+                "AUTO",
+                "unthemed",
+            ),
         )
-        for ((theirs, ours) in NOVA_SWITCHES) set(ours, mapOf("true" to "on", "false" to "off")[v(theirs)])
+        for ((theirs, ours) in NOVA_SWITCHES) set(ours, boolMap(v(theirs)))
         // Stored the other way round: false is "Remember position" on.
-        set("rememberPosition", mapOf("false" to "on", "true" to "off")[v("drawer_user_reset")])
+        set("rememberPosition", boolMap(v("drawer_user_reset"), "off", "on"))
         // An auto-closing dock writes dock_enable=false each time it closes after a launch; the dock is still there.
         if (v("dock_autoclose") == "true") set("dock", "on")
         setting("dockPages", v("dock_pages_count")?.toIntOrNull())?.let { (k, x) -> put(k, x) }
@@ -938,10 +951,10 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
             ?.split(':')
             ?.takeIf { it.size >= 9 }
             ?.let { f ->
-                set("folderWindow", mapOf("WINDOW" to "popup", "IMMERSIVE" to "fullscreen")[f[0]])
+                set("folderWindow", mapped(f[0], "WINDOW", "popup", "IMMERSIVE", "fullscreen"))
                 set("folderRadius", f[3].toIntOrNull()?.let { "${((it.coerceIn(0, 48) + 2) / 4 * 4).coerceIn(0, 48)}" })
                 // Nova shows the name under the icons, as Vulcan's "bottom".
-                set("folderNames", mapOf("true" to "bottom", "false" to "off")[f[5]])
+                set("folderNames", boolMap(f[5], "bottom", "off"))
                 // Rows shown before it scrolls. Nova's columns are a most the window shrinks from, which Vulcan's auto
                 // is;
                 // Vulcan's number is a fixed width.
@@ -957,13 +970,19 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
             ?.let { f ->
                 set(
                     "folderBg",
-                    mapOf(
-                        "DEFAULT" to "icon",
-                        "CIRCLE" to "circle",
-                        "SQUIRCLE" to "squircle",
-                        "SQUARE" to "square",
-                        "FOLDER_PLATFORM" to "platform",
-                    )[f[0]],
+                    mapped(
+                        f[0],
+                        "DEFAULT",
+                        "icon",
+                        "CIRCLE",
+                        "circle",
+                        "SQUIRCLE",
+                        "squircle",
+                        "SQUARE",
+                        "square",
+                        "FOLDER_PLATFORM",
+                        "platform",
+                    ),
                 )
                 set(
                     "folderPreview",
@@ -974,8 +993,8 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
                         else -> f[1].lowercase()
                     },
                 )
-                set("folderClip", mapOf("true" to "on", "false" to "off")[f[2]])
-                if (f.size >= 7) set("folderFirstBig", mapOf("true" to "on", "false" to "off")[f[6]])
+                set("folderClip", boolMap(f[2]))
+                if (f.size >= 7) set("folderFirstBig", boolMap(f[6]))
             }
         // enabled:{corners…}:padding:behindNav.
         v("dock_background")?.let { bg ->
@@ -988,18 +1007,13 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
                 }
             }
             set("dockBg", if (!bg.startsWith("true")) "none" else if (hasRadius) "rounded" else "rect")
-            if (bg.startsWith("true"))
-                set("dockBehindNav", mapOf("true" to "on", "false" to "off")[bg.substringAfterLast(':')])
+            if (bg.startsWith("true")) set("dockBehindNav", boolMap(bg.substringAfterLast(':')))
         }
         set("scrollEffect", NOVA_EFFECTS[v("scroll_effect")])
-        set(
-            "wallpaperScroll",
-            mapOf("ON" to "on", "DISABLED" to "off", "REVERSE" to "reverse")[v("wallpaper_scrolling")],
-        )
+        set("wallpaperScroll", mapped(v("wallpaper_scrolling"), "ON", "on", "DISABLED", "off", "REVERSE", "reverse"))
         set(
             "indicator",
-            mapOf("NONE" to "none", "CIRCLE" to "plain", "DOT" to "plain", "LINE" to "line")[
-                v("desktop_scroll_indicator")],
+            mapped(v("desktop_scroll_indicator"), "NONE", "none", "CIRCLE", "plain", "DOT", "plain", "LINE", "line"),
         )
         // Nova's 2 dp steps to Vulcan's 4.
         set(
@@ -1008,63 +1022,91 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
         )
         set(
             "orientation",
-            mapOf(
-                "NOSENSOR" to "portrait",
-                "PORTRAIT" to "portrait",
-                "UNSPECIFIED" to "auto",
-                "LANDSCAPE" to "landscape",
-            )[v("screen_orientation")],
+            mapped(
+                v("screen_orientation"),
+                "NOSENSOR",
+                "portrait",
+                "PORTRAIT",
+                "portrait",
+                "UNSPECIFIED",
+                "auto",
+                "LANDSCAPE",
+                "landscape",
+            ),
         )
-        set("statusBar", mapOf("true" to "show", "false" to "hide")[v("show_notification_bar")])
+        set("statusBar", boolMap(v("show_notification_bar"), "show", "hide"))
         // Desktop › Screen-edge shadow, under a shown bar.
         if (v("dock_show_shadow") == "true" && v("show_notification_bar") != "false") set("statusBar", "shadow")
-        set("darkStatusIcons", mapOf("AUTO" to "auto", "ON" to "on", "OFF" to "off")[v("notification_bar_dark_icons")])
+        set("darkStatusIcons", mapped(v("notification_bar_dark_icons"), "AUTO", "auto", "ON", "on", "OFF", "off"))
         set(
             "hideClock",
-            mapOf("DISABLED" to "off", "HOMEPAGE" to "page", "DESKTOP" to "on", "ALL" to "on")[
-                v("notification_bar_hide_clock")],
+            mapped(
+                v("notification_bar_hide_clock"),
+                "DISABLED",
+                "off",
+                "HOMEPAGE",
+                "page",
+                "DESKTOP",
+                "on",
+                "ALL",
+                "on",
+            ),
         )
         set("launchAnim", NOVA_LAUNCH_ANIMS[v("activity_animation")])
         // Nova's adaptive-icon animation sways the held icon's picture: Wiggle's "Held icon".
-        set("wiggle", mapOf("true" to "held", "false" to "off")[v("adaptive_icon_anim")])
+        set("wiggle", boolMap(v("adaptive_icon_anim"), "held", "off"))
         set(
             "badges",
             if (v("unread_count") != "true") v("unread_count")?.let { "off" }
-            else mapOf("NUMERIC" to "numeric", "DYNAMIC" to "dynamic")[v("unread_count_provider")] ?: "dots",
+            else mapped(v("unread_count_provider"), "NUMERIC", "numeric", "DYNAMIC", "dynamic") ?: "dots",
         )
         set(
             "badgePos",
-            mapOf(
-                "TOP_LEFT" to "topLeft",
-                "TOP_RIGHT" to "topRight",
-                "BOTTOM_LEFT" to "bottomLeft",
-                "BOTTOM_RIGHT" to "bottomRight",
-            )[v("unread_count_position")],
+            mapped(
+                v("unread_count_position"),
+                "TOP_LEFT",
+                "topLeft",
+                "TOP_RIGHT",
+                "topRight",
+                "BOTTOM_LEFT",
+                "bottomLeft",
+                "BOTTOM_RIGHT",
+                "bottomRight",
+            ),
         )
-        set(
-            "drawerSearch",
-            mapOf("TOP" to "top", "BOTTOM" to "bottom", "NONE" to "off")[v("drawer_searchbar_position")],
-        )
+        set("drawerSearch", mapped(v("drawer_searchbar_position"), "TOP", "top", "BOTTOM", "bottom", "NONE", "off"))
         set(
             "drawerStyle",
-            mapOf(
-                "VERTICAL" to "grid",
-                "HORIZONTAL" to "pages",
-                "HORIZONTAL_PAGINATED" to "pages",
-                "LIST" to "list",
-                "VERTICAL_LIST" to "list",
-            )[v("drawer_style")],
+            mapped(
+                v("drawer_style"),
+                "VERTICAL",
+                "grid",
+                "HORIZONTAL",
+                "pages",
+                "HORIZONTAL_PAGINATED",
+                "pages",
+                "LIST",
+                "list",
+                "VERTICAL_LIST",
+                "list",
+            ),
         )
         set(
             "searchBar",
-            mapOf(
-                "DOCK_ABOVE_ICONS" to "dockAbove",
-                "DOCK_BELOW_ICONS" to "dockBelow",
-                "PERSISTENT" to "top",
+            mapped(
+                v("searchbar_placement"),
+                "DOCK_ABOVE_ICONS",
+                "dockAbove",
+                "DOCK_BELOW_ICONS",
+                "dockBelow",
+                "PERSISTENT",
+                "top",
                 // Nova's own search widget doesn't come over (it's Nova's); a bar at the top is the nearest.
-                "WIDGET" to "top",
-                "NONE" to "off",
-            )[v("searchbar_placement")],
+                "WIDGET",
+                "top",
+                "NONE",
+                "off",
+            ),
         )
         set("searchIcons", novaSearchIcons(v("desktop_searchbar_style")))
         set("drawerAnim", v("drawer_animation")?.lowercase()) // ZOOM, SLIDE, FADE
@@ -1075,7 +1117,7 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
         // Nova's
         // "Classic" tab type is taken to have (its default, BUBBLE, is seen); Vulcan's underline is the nearest.
         val tabBar = v("drawer_tabbar_position")
-        set("tabBar", if (tabBar == "NONE") "off" else mapOf("CLASSIC" to "underline")[v("drawer_tab_style")])
+        set("tabBar", if (tabBar == "NONE") "off" else mapped(v("drawer_tab_style"), "CLASSIC", "underline"))
         if (tabBar == "BOTTOM") set("fillFromBottom", "controls")
         // ROWSxCOLS, as drawer_grid. Left automatic when it's Nova's own, the portrait grid turned round.
         fun grid(g: String?) = Regex("^(\\d+)x(\\d+)").find(g.orEmpty().trim())?.destructured?.let { (r, c) -> r to c }

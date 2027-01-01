@@ -1466,27 +1466,33 @@ class MainActivity : VulcanActivity() {
      */
     fun coverDock() {
         if (!viewsReady) return
-        val overlay = looks.on("dockOverlay")
-        val visible = dockBox.visibility == View.VISIBLE
         val laidOut = dockBox.isLaidOut && dock.isLaidOut && workspace.isLaidOut
-        val dockTop =
-            when {
-                !overlay || landscape || !visible -> Int.MAX_VALUE
-                !laidOut -> return
-                else -> {
-                    var top = dockBox.top + dock.top
-                    val search = looks.str("searchBar")
-                    // A search bar above the dock sits inside dockBox; cover it as part of the dock too.
-                    if (search == "dockAbove" || search == "dockBelow") top = minOf(top, dockBox.top)
-                    top
-                }
-            }
+        var dockTop =
+            dev.vulcanlauncher.home.dockCoverTop(
+                looks.on("dockOverlay"),
+                landscape,
+                dockBox.visibility == View.VISIBLE,
+                laidOut,
+                dockBox.top,
+                dock.top,
+            ) ?: return
+        if (dockTop != Int.MAX_VALUE) {
+            val search = looks.str("searchBar")
+            // A search bar above the dock sits inside dockBox; cover it as part of the dock too.
+            if (search == "dockAbove" || search == "dockBelow") dockTop = minOf(dockTop, dockBox.top)
+        }
         for (cell in pages) for (i in 0 until cell.childCount) {
             val child = cell.getChildAt(i)
             if (child is WidgetFrame || viewItems[child]?.let { it.isWidget || it.isWidgetSlot } == true) continue
             if (dockTop == Int.MAX_VALUE || (cell.isLaidOut && child.isLaidOut)) {
                 val want =
-                    if (workspace.top + cell.top + child.top + child.height / 2 > dockTop) View.INVISIBLE
+                    if (
+                        dev.vulcanlauncher.home.isIconCoveredByDock(
+                            workspace.top + cell.top + child.top + child.height / 2,
+                            dockTop,
+                        )
+                    )
+                        View.INVISIBLE
                     else View.VISIBLE
                 if (child.visibility != want) child.visibility = want
             }

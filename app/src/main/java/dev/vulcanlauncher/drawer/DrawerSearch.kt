@@ -15,13 +15,9 @@ import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.Settings
-import android.text.InputType
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.view.View
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.S
 import dev.vulcanlauncher.home.granted
@@ -61,7 +57,6 @@ import dev.vulcanlauncher.model.engineSearchUrl
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.matchCustomCommands
 import dev.vulcanlauncher.model.matchNormalized
-import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.parseActivityTarget
 import dev.vulcanlauncher.model.phoneNumber
 import dev.vulcanlauncher.model.recordHistory
@@ -76,10 +71,10 @@ import dev.vulcanlauncher.model.urlLabel
 import dev.vulcanlauncher.model.validateCommandTarget
 import dev.vulcanlauncher.model.webLink
 import dev.vulcanlauncher.model.worldClock
+import dev.vulcanlauncher.settings.showBookmarkEditor
+import dev.vulcanlauncher.settings.showNoteEditor
 import dev.vulcanlauncher.showSettings
-import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.listItem
-import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -1332,110 +1327,10 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         }
     }
 
-    fun showBookmarkEditor(existing: BookmarkItem?, prefill: String = "", onSaved: () -> Unit) {
-        val pad = (24 * a.dp).roundToInt()
-        val gap = (12 * a.dp).roundToInt()
-        val titleField = a.field(existing?.title.orEmpty(), a.getString(S.s.search_bookmark_title_hint))
-        val urlField =
-            a.field(existing?.url ?: prefill, a.getString(S.s.search_bookmark_url_hint)).apply {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            }
-        val folderField = a.field(existing?.folder.orEmpty(), a.getString(S.s.search_bookmark_folder_hint))
-        val box =
-            LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(pad, gap, pad, 0)
-                addView(titleField, LinearLayout.LayoutParams(-1, -2))
-                addView(urlField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
-                addView(folderField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
-            }
-        val d =
-            a.sheet()
-                .setTitle(if (existing == null) S.s.search_bookmark_new else S.s.search_edit)
-                .setView(ScrollView(a).apply { addView(box) })
-                .setPositiveButton(S.s.save, null)
-                .setNegativeButton(S.s.cancel, null)
-                .show()
-        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val url = normalizeUrlInput(urlField.text.toString())
-            if (url == null) {
-                a.toast(S.s.open_website_invalid)
-                return@setOnClickListener
-            }
-            val title = titleField.text.toString().trim().ifEmpty { urlLabel(url) }
-            val folder = folderField.text.toString().trim()
-            val list = a.store.bookmarks().filterNot { existing != null && it.id == existing.id }
-            val item =
-                BookmarkItem(
-                    id = existing?.id ?: "bm_${System.currentTimeMillis()}",
-                    title = title,
-                    url = url,
-                    folder = folder,
-                    createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                )
-            a.store.saveBookmarks(listOf(item) + list.filterNot { it.url.equals(url, ignoreCase = true) })
-            d.dismiss()
-            onSaved()
-        }
-    }
+    fun showBookmarkEditor(existing: BookmarkItem?, prefill: String = "", onSaved: () -> Unit) =
+        a.showBookmarkEditor(existing, prefill, allowRemove = false, onSaved = onSaved)
 
-    fun showNoteEditor(existing: NoteItem?, onSaved: () -> Unit) {
-        val pad = (24 * a.dp).roundToInt()
-        val gap = (12 * a.dp).roundToInt()
-        val titleField = a.field(existing?.title.orEmpty(), a.getString(S.s.search_note_title_hint))
-        val bodyField =
-            EditText(a).apply {
-                setText(existing?.body.orEmpty())
-                hint = a.getString(S.s.search_note_body_hint)
-                inputType =
-                    InputType.TYPE_CLASS_TEXT or
-                        InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                minLines = 4
-                maxLines = 10
-                textSize = 15f
-                setTextColor(a.m3.onSurface)
-                setHintTextColor(a.m3.onSurfaceVariant)
-                val p = (14 * a.dp).roundToInt()
-                setPadding(p, p, p, p)
-                gravity = android.view.Gravity.TOP or android.view.Gravity.START
-                background = a.rounded(0, 8 * a.dp, a.m3.outline, a.dp)
-            }
-        val box =
-            LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(pad, gap, pad, 0)
-                addView(titleField, LinearLayout.LayoutParams(-1, -2))
-                addView(bodyField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
-            }
-        val b =
-            a.sheet()
-                .setTitle(if (existing == null) S.s.search_note_new else S.s.search_badge_note)
-                .setView(ScrollView(a).apply { addView(box) })
-                .setPositiveButton(S.s.save) { _, _ ->
-                    val title = titleField.text.toString().trim()
-                    val body = bodyField.text.toString().trim()
-                    if (title.isEmpty() && body.isEmpty()) return@setPositiveButton
-                    val list = a.store.notes().filterNot { existing != null && it.id == existing.id }
-                    val item =
-                        NoteItem(
-                            id = existing?.id ?: "note_${System.currentTimeMillis()}",
-                            title = title,
-                            body = body,
-                            updatedAt = System.currentTimeMillis(),
-                        )
-                    a.store.saveNotes(listOf(item) + list)
-                    onSaved()
-                }
-                .setNegativeButton(S.s.cancel, null)
-        if (existing != null) {
-            b.setNeutralButton(S.s.remove) { _, _ ->
-                a.store.saveNotes(a.store.notes().filterNot { it.id == existing.id })
-                onSaved()
-            }
-        }
-        b.show()
-    }
+    fun showNoteEditor(existing: NoteItem?, onSaved: () -> Unit) = a.showNoteEditor(existing, onSaved)
 
     /** Every app's shortcuts, read on the first search after the drawer opens and dropped when it closes. */
     @Volatile private var shortcuts: List<android.content.pm.ShortcutInfo>? = null
