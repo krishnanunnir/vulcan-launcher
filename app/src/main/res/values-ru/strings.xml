@@ -305,7 +305,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_icon_chat">Чат</string>
     <string name="tab_icon_phone">Телефон</string>
     <string name="tab_icon_mail">Почта</string>
-    <string name="tab_icon_cart">Корзина</string>
+    <string name="tab_icon_cart">Покупки</string>
     <string name="tab_icon_gamepad">Игры</string>
     <string name="tab_icon_heart">Здоровье</string>
     <string name="tab_icon_bolt">Быстро</string>
@@ -1651,7 +1651,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_clipboard_suggest_info">При открытии поиска предлагать открыть или скопировать только что скопированную ссылку, номер или цвет</string>
     <string name="search_clear_history_now">Очистить историю поиска</string>
     <string name="search_add_app_nickname">Добавить псевдоним приложения…</string>
-    <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите здесь, чтобы задать ему псевдонимы для поиска или слово мгновенного триггера.</string>
+    <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите здесь, чтобы задать ему псевдонимы для поиска или мгновенное слово-триггер.</string>
     <string name="search_enable_bookmarks">Искать в закладках</string>
     <string name="search_enable_notes">Искать в быстрых заметках</string>
     <string name="search_import_bookmarks">Импортировать закладки Chrome (.html)</string>
@@ -1735,13 +1735,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="dockLandscape_bottom">Снизу</string>
     <string name="drawer_work_tab">Отдельная вкладка «Работа»</string>
     <string name="drawer_work_tab_separate">Рабочие приложения на отдельной вкладке</string>
-    <string name="drawer_work_tab_merged">Рабочие приложения показаны во «Всех приложениях»</string>
+    <string name="drawer_work_tab_merged">Рабочие приложения отображаются в разделе «Все приложения»</string>
     <string name="tab_catch_new">Собирать новые приложения здесь</string>
     <string name="tab_catch_new_info">Приложения вне других вкладок и папок, включая новые, попадают сюда</string>
     <string name="tab_catch_new_short">Новые</string>
     <string name="folderClip_off">Внутри</string>
     <string name="folderClip_on">Обрезать по краю</string>
-    <string name="folderClip_overhang">Выступать</string>
+    <string name="folderClip_overhang">Выступать за край</string>
     <string name="search_icons">Поиск значков</string>
     <string name="set_iconSwipeHints">Метки свайпов на значках</string>
     <string name="set_iconSwipeHints_info">Показывать тонкую полоску на значках с действием по свайпу вверх или вниз</string>
@@ -1760,8 +1760,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_icon_tag">Тег</string>
     <string name="tab_icon_archive">Архив</string>
     <string name="tab_icon_shield">Защита</string>
-    <string name="tab_icon_refresh">Обнов.</string>
-    <string name="tab_icon_history">История</string>
+    <string name="tab_icon_refresh">Синхр.</string>
+    <string name="tab_icon_history">Недавние</string>
     <string name="tab_icon_bookmark">Закладки</string>
     <string name="tab_icon_note">Заметки</string>
     <string name="tab_icon_image">Фото</string>
